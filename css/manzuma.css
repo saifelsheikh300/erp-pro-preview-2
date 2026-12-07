@@ -791,3 +791,39 @@ body.mz-dark .mz-bal{background:#141926;border-color:rgba(148,163,184,.18)}
 .mz-guard{margin:10px 0 0;padding:10px 14px 10px 30px;border-radius:10px;background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.35);color:#b91c1c;font-size:13px;line-height:1.9}
 .mz-guard li{margin:0}
 .mz-ok{margin:10px 0 0;padding:10px 14px;border-radius:10px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.4);color:#047857;font-size:13px}
+
+/* ===================== Manzuma fidelity pass — قيم مقروءة من الـspec ===================== */
+:root{
+  --mz-side-w:239px; --mz-side-bg:#F7F8FA; --mz-line:#EDEDED; --mz-line-2:#E4E7EC;
+  --mz-ink:#171F23; --mz-ink-2:#475467; --mz-mute:#667085; --mz-top-h:52px;
+  --mz-radius:6px; --mz-radius-card:12px; --mz-radius-sm:6px; --mz-radius-modal:12px;
+  --mz-shadow:none; --mz-shadow-raised:none;
+  --mz-t-ease:cubic-bezier(.4,0,.2,1); --mz-t:.2s;
+}
+body.mz{ font-size:14px; line-height:21.7px; }
+body.mz .num, body.mz .e15-money, body.mz .e15-tbl td.num, body.mz .mz-kpi b{ font-family:var(--mz-mono); font-variant-numeric:tabular-nums; letter-spacing:0; }
+.mz-top{ height:52px; padding:0 20px; background:#fff; border-bottom:1px solid var(--mz-line-2); }
+.mz-top .left, .mz-top .right{ gap:8px; }
+.mz-search{ min-width:0; width:220px; height:34px; padding:6px 12px; border:1px solid var(--mz-line-2);
+  border-radius:6px; background:#F8F9FB; color:#C7C7C7; font-size:13px; letter-spacing:.26px;
+  transition:color var(--mz-t) var(--mz-t-ease), background-color var(--mz-t) var(--mz-t-ease), border-color var(--mz-t) var(--mz-t-ease);}
+.mz-search input{ font-size:13px; letter-spacing:.26px; color:var(--mz-ink); }
+.mz-search .kbd{ font-size:11px; border:0; background:transparent; color:#C7C7C7; padding:0; }
+.mz-icon-btn, .mz-burger{ width:34px; height:34px; border-radius:6px; border:1px solid var(--mz-line-2);
+  background:#fff; color:var(--mz-ink-2); transition:background-color var(--mz-t) var(--mz-t-ease), border-color var(--mz-t) var(--mz-t-ease);}
+.mz-ai{ height:34px; padding:6px 10px; gap:7px; border-radius:6px; border:1px solid var(--mz-line-2);
+  background:#fff; color:var(--mz-ink-2); font-size:12px; font-weight:600; letter-spacing:0;}
+.mz-ai:hover{ background:#F8F9FB; }
+.mz-av{ width:40px; height:40px; padding:4px; border-radius:12px; }
+.mz-side{ width:239px; background:var(--mz-side-bg); border-left:0; box-shadow:none; }
+.mz-side .brand{ height:111px; padding:16px 14px; border-bottom:0; align-items:flex-start; }
+.mz-side .groups{ padding:12px 8px; }
+.mz-grp{ font-size:14px; line-height:21.7px; color:var(--mz-ink-2); font-weight:400; padding:7px 8px; border-radius:6px;
+  transition:color var(--mz-t) var(--mz-t-ease), background-color var(--mz-t) var(--mz-t-ease);}
+.mz-grp:hover{ background:#EFF1F4; }
+.mz-grp.open{ background:#EFF1F4; color:var(--mz-ink); font-weight:500; }
+.mz-it{ font-size:14px; line-height:21.7px; color:var(--mz-ink-2); border-radius:6px; padding:7px 10px;
+  transition:color var(--mz-t) var(--mz-t-ease), background-color var(--mz-t) var(--mz-t-ease);}
+.mz-it:hover{ background:#EFF1F4; }
+.mz-it.active{ background:#EFF1F4; color:var(--mz-ink); font-weight:500; }
+.mz-card, .mz-kpi{ border:1px solid var(--mz-line); border-radius:12px; box-shadow:none; background:#fff; }
