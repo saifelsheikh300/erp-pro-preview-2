@@ -28,6 +28,7 @@
     box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
     users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 5.2a3 3 0 0 1 0 5.6M18 20a5.6 5.6 0 0 0-2-4.2"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 6 4 12l5 6"/><path d="M4 12h16"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
   };
 
   /* ---------------- formatting ---------------- */
@@ -752,7 +753,7 @@
         + '<td><input type="number" min="0" step="0.01" value="' + (l.qty || '') + '" oninput="ERP15.mzNewLine(' + i + ',\'qty\',this.value)"></td>'
         + '<td><input type="number" min="0" step="0.01" value="' + (l.price || '') + '" oninput="ERP15.mzNewLine(' + i + ',\'price\',this.value)"></td>'
         + '<td class="num">' + E.money(lineTotal) + '</td>'
-        + '<td><button class="e15-ib" onclick="ERP15.mzNewDel(' + i + ')" title="حذف السطر">' + I.blocked + '</button></td></tr>';
+        + '<td><button class="e15-ib" onclick="ERP15.mzNewDel(' + i + ')" title="حذف السطر">' + I.trash + '</button></td></tr>';
     }).join('');
     host.innerHTML = '<div class="e15-form-header"><div class="fh-left">'
       + '<button class="e15-ib" onclick="ERP15.mzInvoices()" title="رجوع">' + I.back + '</button>'
@@ -4500,3 +4501,4 @@
   try { setTimeout(function () { E.companyLoad(0); }, 0); } catch (e) {}
 
 })();
+
