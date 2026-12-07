@@ -1224,3 +1224,30 @@ body.mz .mz-side .groups{ min-height:0; }
 body.mz .mz-side .foot{ flex:0 0 auto !important; position:sticky; bottom:0; z-index:2; background:#f7f8fa; }
 body.mz.dark .mz-side .foot{ background:#111827; }
 body.mz.side-collapsed .mz-side .foot{ flex:0 0 auto !important; }
+
+/* ===== v57 — dashboard shell measured against Manzuma live at 1280x720 ===== */
+body.mz{ padding-top:99px !important; background:#f7f8f9 !important; color:#172033; }
+body.mz .mz-trial{ position:fixed; top:0; right:239px; left:0; height:47px; z-index:41;
+  background:#fff7d6; color:#6f4d00; display:flex; align-items:center; justify-content:center; gap:18px;
+  padding:7px 20px; font-size:13px; line-height:1.55; border:0;
+  transition:color .2s cubic-bezier(.4,0,.2,1), background-color .2s cubic-bezier(.4,0,.2,1); }
+body.mz.side-collapsed .mz-trial{ right:64px; }
+body.mz .mz-trial__msg{ display:flex; align-items:center; gap:7px; }
+body.mz .mz-trial__msg svg{ width:15px; height:15px; flex:0 0 auto; }
+body.mz .mz-trial__title{ font-weight:700; }
+body.mz .mz-trial__sub{ font-weight:400; }
+body.mz .mz-trial__action{ display:inline-flex; align-items:center; gap:7px; height:32px; padding:6px 11px;
+  background:#7c3aed; color:#fff; font-size:13px; font-weight:700; border-radius:7px; text-decoration:none;
+  transition:background-color .2s cubic-bezier(.4,0,.2,1); }
+body.mz .mz-trial__action:hover{ background:#6d28d9; }
+body.mz .mz-trial__action svg{ width:13px; height:13px; }
+body.mz .mz-top{ top:47px; right:239px; left:0; height:52px; padding:0 20px; }
+body.mz.side-collapsed .mz-top{ right:64px; }
+body.mz .mz-top-in{ height:52px; padding:0; max-width:none; }
+body.mz .mz-side{ top:0; height:100vh; padding-top:8px; }
+body.mz .e15-page.mz-dash{ padding:24px 24px 40px 32px; background:#fff; border-radius:12px 12px 0 0; }
+body.mz .mz-dash-head{ margin-bottom:38px; }
+body.mz .mz-mods{ padding:0; gap:0; height:44px; border-radius:12px; overflow:hidden; }
+body.mz .mz-mods > *{ height:44px; padding:0 14px; font-size:12.16px; font-weight:650; border-radius:0; }
+body.mz .mz-mods > .on, body.mz .mz-mods > .active{ background:#f0eef8; color:#3d326d; border-radius:8px; }
+@media (max-width:1024px){ body.mz .mz-trial, body.mz .mz-top{ right:0 !important; } body.mz .mz-side{ padding-top:4px; } }
