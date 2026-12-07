@@ -1313,3 +1313,9 @@ body.mz .mz-side .mz-grp.open .chev{ transform:rotate(0deg); }
 body.mz .mz-sec{ margin:-21px 0 0 0 !important; }
 /* v69 - section header sits 15px lower without moving the card below it */
 body.mz .mz-sec{ margin:-21px 0 -15px 0 !important; padding-top:15px !important; }
+/* v70 - quick-action card 123 tall with their 19px vertical padding; search kbd left, magnifier right */
+body.mz .mz-start{ min-height:123px; padding-top:19px; padding-bottom:19px; }
+body.mz .mz-search{ width:217px; height:34px; }
+body.mz .mz-search .kbd{ order:3; }
+body.mz .mz-search .ic{ order:1; }
+body.mz .mz-search input{ order:2; text-align:right; }
