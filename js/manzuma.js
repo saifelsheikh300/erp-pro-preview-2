@@ -235,7 +235,7 @@
 
   function setCrumb(g, n) {
     var c = document.getElementById('mzCrumb');
-    if (c) c.innerHTML = '<span>' + g + '</span><i>/</i><b>' + n + '</b>';
+    if (c) c.innerHTML = '<b>' + (n || g || '') + '</b>';
   }
 
   function clickNew() {
