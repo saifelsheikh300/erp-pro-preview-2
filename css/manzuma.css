@@ -1432,3 +1432,8 @@ body.mz .mz-inv .mz-inv-tbl tbody tr{ height:42px !important; }
 /* v79: white content surface on the invoices list */
 body.mz .mz-inv{ background:#fff; }
 body.mz #app.mz-main{ background:#fff; }
+/* v80: header cells exactly 38 */
+body.mz .mz-inv .mz-inv-tbl thead th{ height:38px !important; min-height:0 !important; max-height:38px !important;
+  line-height:18.6px !important; padding:8px 14px !important; white-space:nowrap; overflow:hidden; }
+body.mz .mz-inv .mz-inv-tbl thead th.cb{ padding:10px 12px !important; }
+body.mz .mz-inv .mz-inv-tbl thead th *{ line-height:18.6px !important; }
