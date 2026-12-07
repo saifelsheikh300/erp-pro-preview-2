@@ -413,6 +413,9 @@
       document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') document.body.classList.remove('drawer-open');
       });
+      window.addEventListener('hashchange', function () {
+        document.body.classList.remove('drawer-open');
+      });
     }
   }
 
