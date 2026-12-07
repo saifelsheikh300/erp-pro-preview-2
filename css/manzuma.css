@@ -1419,3 +1419,10 @@ body.mz .mz-inv .mz-inv-tbl th{ padding:8px 14px !important; line-height:18.6px 
 body.mz .mz-inv .mz-inv-tbl td{ padding:8px 14px !important; line-height:17.55px !important; height:42px !important; box-sizing:border-box; font-size:13px !important; }
 body.mz .mz-inv .mz-inv-tbl th.cb, body.mz .mz-inv .mz-inv-tbl td.cb{ padding:10px 12px !important; width:44px !important; }
 body.mz .mz-inv .mz-inv-tbl tr{ height:42px !important; }
+/* v77 invoices: fit all columns inside the 984 content box, no horizontal scroll */
+body.mz .mz-inv .mz-tblwrap{ overflow-x:hidden; }
+body.mz .mz-inv .mz-inv-tbl{ width:100% !important; min-width:0 !important; table-layout:fixed; }
+body.mz .mz-inv .mz-inv-tbl th.cb, body.mz .mz-inv .mz-inv-tbl td.cb{ width:44px !important; }
+body.mz .mz-inv .mz-inv-tbl th:nth-child(2), body.mz .mz-inv .mz-inv-tbl td:nth-child(2){ width:21.4% !important; }
+body.mz .mz-inv .mz-inv-tbl th:nth-child(n+3), body.mz .mz-inv .mz-inv-tbl td:nth-child(n+3){ width:14.2% !important; }
+body.mz .mz-inv .mz-inv-tbl td, body.mz .mz-inv .mz-inv-tbl th{ overflow:hidden; text-overflow:ellipsis; }
