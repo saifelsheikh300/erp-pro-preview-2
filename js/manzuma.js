@@ -342,15 +342,17 @@
       + '<div class="mz-top-r"><div class="mz-crumb" id="mzCrumb"><b>' + (crumbs.n || 'لوحة التحكم') + '</b></div></div>'
       + '<div class="mz-top-l">'
       + '<div class="mz-search" id="mzSearchBox">'
-      + '<span class="kbd">K\u2318</span>'
-      + '<input id="mzSearch" placeholder="بحث...(K\u2318)" readonly>'
-      + '<span class="ic">' + svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/>') + '</span></div>'
+      + '<span class="ic">' + svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/>') + '</span>'
+      + '<input id="mzSearch" placeholder="بحث (K\u2318)..." readonly>'
+      + '<span class="kbd">\u2318K</span></div>'
       + '<div class="mz-ai" id="mzAI">' + svg('<path d="m12 3 1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/>') + 'مساعدك الذكي</div>'
       + '<button class="mz-icon-btn" id="mzDark">' + svg('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>') + '</button>'
       + '<button class="mz-icon-btn" id="mzBell">' + svg('<path d="M12 3a6 6 0 0 0-6 6v4l-1.6 3h15.2L18 13V9a6 6 0 0 0-6-6z"/><path d="M10 19a2 2 0 0 0 4 0"/>') + '</button>'
-      + '<div class="mz-user" id="mzUser"><span class="mz-av">س</span>'
+      + '<div class="mz-user" id="mzUser"><span class="mz-av">' + svg('<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>') + '</span>'
       + '<div class="mz-umenu" id="mzUMenu"><div class="mi" id="mzAcct">' + svg('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>') + '<span>إعدادات الشركة</span></div></div>'
-      + '</div></div></div>';
+      + '</div>'
+      + '<button class="mz-burger mz-burger-top" id="mzDrawerBtn" aria-label="القائمة">' + svg('<path d="M4 6h16M4 12h16M4 18h16"/>') + '</button>'
+      + '</div></div>';
     var banner = document.getElementById('mzBanner');
     var alerts = sysAlerts();
     if (!alerts.length) {
@@ -382,6 +384,33 @@
     if (dark) dark.addEventListener('click', toggleDark);
     var acct = document.getElementById('mzAcct');
     if (acct) acct.addEventListener('click', function () { go('#hubsettings', 'الإعدادات', 'الإعدادات'); });
+
+    /* ---- mobile drawer ---- */
+    if (!document.getElementById('mzOverlay')) {
+      var ov = document.createElement('div');
+      ov.id = 'mzOverlay'; ov.className = 'mz-overlay';
+      document.body.appendChild(ov);
+      ov.addEventListener('click', function () { document.body.classList.remove('drawer-open'); });
+    }
+    var dbtn = document.getElementById('mzDrawerBtn');
+    if (dbtn) dbtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      document.body.classList.toggle('drawer-open');
+    });
+    if (!window.__mzDrawerBound) {
+      window.__mzDrawerBound = 1;
+      document.addEventListener('click', function (e) {
+        if (!document.body.classList.contains('drawer-open')) return;
+        var t2 = e.target;
+        if (t2.closest && t2.closest('#mzDrawerBtn')) return;
+        var inSide = t2.closest && t2.closest('.mz-side');
+        if (inSide) {
+          if (t2.closest('a,button,[data-grp],[data-foot],.mz-nav-item,.mz-item')) document.body.classList.remove('drawer-open');
+          return;
+        }
+        document.body.classList.remove('drawer-open');
+      }, true);
+    }
   }
 
   function findScreen(q) {
