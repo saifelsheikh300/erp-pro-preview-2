@@ -637,3 +637,26 @@
   E.mzSetActive = function (k) { active = k; render(); };
 })();
 
+
+/* v33 — trial/plan notice bar above the top bar (geometry measured from Manzuma live) */
+(function(){
+  try{
+    if(document.querySelector('.mz-trial')) return;
+    var per = (document.getElementById('hdrPeriodText')||{}).textContent || '';
+    per = (per||'').trim();
+    if(!per || per==='—') per = 'ديسمبر ٢٠٢٦';
+    var d = document.createElement('div');
+    d.className = 'mz-trial';
+    d.setAttribute('role','status');
+    d.innerHTML = '<div class="mz-trial__msg">'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>'
+      + '<span class="mz-trial__title">الفترة المحاسبية الحالية</span>'
+      + '<span class="mz-trial__sub">' + per + '</span>'
+      + '</div>'
+      + '<a class="mz-trial__action" href="#hubsettings">عرض الباقات'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a>';
+    var top = document.querySelector('.mz-top');
+    if(top && top.parentNode) top.parentNode.insertBefore(d, top);
+    else document.body.insertBefore(d, document.body.firstChild);
+  }catch(e){}
+})();
