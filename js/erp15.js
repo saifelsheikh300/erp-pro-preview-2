@@ -698,10 +698,11 @@
     var day = String(d.getDate()); if (day.length < 2) day = '0' + day;
     return d.getFullYear() + '-' + m + '-' + day;
   }
-  E.mzInvoiceNew = function (id) {
+  E.mzInvoiceNew = function (id, pre) {
     var host = document.getElementById('app');
     if (!host) return;
-    MZ_NEW = { customer: '', phone: '', notes: '', lines: [], items: MZ_NEW.items, err: '', busy: false, editing: id || null, doc: null, old: null, loading: !!id };
+    pre = pre || {};
+    MZ_NEW = { customer: pre.customer || '', phone: pre.phone || '', notes: '', lines: [], items: MZ_NEW.items, err: '', busy: false, editing: id || null, doc: null, old: null, loading: !!id };
     host.innerHTML = '<div class="e15-page mz-page mz-form" id="mzNewHost"></div>';
     if (id) { E.mzNewPaint(); mzEditLoad_(); } else { E.mzNewPaint(); }
     E.mzNewLoadItems();
@@ -1095,6 +1096,171 @@
       MZ_IT.busy = false;
       MZ_IT.err = (e && e.message) || 'تعذّر الحفظ';
       E.mzItemPaint();
+    });
+  };
+
+  /* ---------------- new shell: customers (list + form, real RPCs) ---------------- */
+  var MZ_CU = { rows: [], total: 0, page: 1, size: 25, search: '', form: null, busy: false, err: '', msg: '', lists: null };
+
+  E.mzCustomers = function (opts) {
+    opts = opts || {};
+    if (opts.page) MZ_CU.page = opts.page;
+    var host = document.getElementById('app');
+    if (!host) return;
+    host.innerHTML = '<div class="e15-page mz-page"><div class="e15-head">'
+      + '<div class="e15-title">العملاء<span class="e15-count">كل العملاء وأرصدة الائتمان</span></div>'
+      + '<div class="e15-head-actions">'
+      + '<div class="mz-search"><input placeholder="ابحث بالاسم أو التليفون" value="' + E.esc(MZ_CU.search) + '" oninput="ERP15.mzCuSearch(this.value)">' + I.search + '</div>'
+      + '<button class="e15-btn" onclick="ERP15.mzCustomers({page:1})">' + I.refresh + 'تحديث</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.mzCuOpen()">' + I.plus + 'عميل جديد</button>'
+      + '</div></div><div id="mzCuBody"><p class="mz-loading">جاري تحميل العملاء…</p></div></div>';
+    E.mzCuLoad();
+  };
+
+  E.mzCuSearch = function (v) {
+    MZ_CU.search = v || ''; MZ_CU.page = 1;
+    clearTimeout(MZ_CU.t);
+    MZ_CU.t = setTimeout(function () { E.mzCuLoad(); }, 350);
+  };
+
+  E.mzCuLoad = function () {
+    var sb = mzSb_();
+    var body = document.getElementById('mzCuBody');
+    if (!sb || !body) return;
+    sb.rpc('rpc_customers_list', { p_search: MZ_CU.search || null, p_page: MZ_CU.page, p_size: MZ_CU.size }).then(function (res) {
+      if (res.error) { body.innerHTML = '<p class="mz-err">تعذّر تحميل العملاء: ' + E.esc(res.error.message) + '</p>'; return; }
+      var d = res.data || {};
+      MZ_CU.rows = d.rows || [];
+      MZ_CU.total = Number(d.total || 0);
+      E.mzCuPaint();
+    }).catch(function (e) {
+      body.innerHTML = '<p class="mz-err">' + E.esc((e && e.message) || 'خطأ') + '</p>';
+    });
+  };
+
+  E.mzCuPaint = function () {
+    var body = document.getElementById('mzCuBody');
+    if (!body) return;
+    var rows = MZ_CU.rows.map(function (r) {
+      var id = String(r.id || '');
+      var bal = Number(r.balance || r.credit_used || 0);
+      return '<tr>'
+        + '<td>' + E.esc(r.name || '') + '</td>'
+        + '<td dir="ltr" class="num">' + E.esc(r.phone || '') + '</td>'
+        + '<td>' + E.esc(r.address || '') + '</td>'
+        + '<td class="num">' + E.money(r.credit_limit || 0) + '</td>'
+        + '<td class="num">' + E.money(bal) + '</td>'
+        + '<td class="mz-acts">'
+        + '<button class="e15-ib" title="تعديل" onclick="ERP15.mzCuOpen(\'' + id + '\')">' + I.dots + '</button>'
+        + '<button class="e15-ib" title="فاتورة جديدة للعميل" onclick="ERP15.mzCuInvoice(\'' + E.esc(String(r.name || '').replace(/'/g, '')) + '\',\'' + E.esc(String(r.phone || '')) + '\')">' + I.doc + '</button>'
+        + '</td></tr>';
+    }).join('');
+    var pages = Math.max(1, Math.ceil(MZ_CU.total / MZ_CU.size));
+    body.innerHTML = '<div class="mz-tablewrap"><table class="mz-table"><thead><tr>'
+      + '<th>العميل</th><th>التليفون</th><th>العنوان</th><th>حد الائتمان</th><th>الرصيد</th><th></th>'
+      + '</tr></thead><tbody>' + (rows || '<tr><td colspan="6" class="mz-loading">مفيش عملاء مسجلين لسه.</td></tr>') + '</tbody></table></div>'
+      + '<div class="mz-pager"><div class="mz-pager__info">' + MZ_CU.total + ' عميل · صفحة ' + MZ_CU.page + ' من ' + pages + '</div>'
+      + '<div class="mz-pager__btns">'
+      + '<button class="mz-pagebtn" onclick="ERP15.mzCustomers({page:' + Math.max(1, MZ_CU.page - 1) + '})"' + (MZ_CU.page <= 1 ? ' disabled' : '') + '>السابق</button>'
+      + '<span class="mz-pager__cur">' + MZ_CU.page + '</span>'
+      + '<button class="mz-pagebtn" onclick="ERP15.mzCustomers({page:' + Math.min(pages, MZ_CU.page + 1) + '})"' + (MZ_CU.page >= pages ? ' disabled' : '') + '>التالي</button>'
+      + '</div></div>';
+  };
+
+  E.mzCuInvoice = function (name, phone) {
+    E.mzInvoiceNew(null, { customer: name || '', phone: phone || '' });
+  };
+
+  E.mzCuOpen = function (id) {
+    var sb = mzSb_();
+    var host = document.getElementById('app');
+    if (!sb || !host) return;
+    MZ_CU.busy = false; MZ_CU.err = ''; MZ_CU.msg = '';
+    var row = null;
+    (MZ_CU.rows || []).forEach(function (x) { if (!row && String(x.id) === String(id)) row = x; });
+    MZ_CU.form = row ? {
+      id: row.id, name: row.name || '', phone: row.phone || '', address: row.address || '',
+      credit_limit: Number(row.credit_limit || 0), price_list_id: row.price_list_id || ''
+    } : { id: null, name: '', phone: '', address: '', credit_limit: 0, price_list_id: '' };
+    host.innerHTML = '<div class="e15-page mz-page mz-form" id="mzCuHost"></div>';
+    if (MZ_CU.lists) { E.mzCuPaint(); return; }
+    sb.rpc('rpc_price_lists_list', {}).then(function (res) {
+      MZ_CU.lists = (res.data && (res.data.rows || res.data)) || [];
+      E.mzCuPaint();
+    }).catch(function () { MZ_CU.lists = []; E.mzCuPaint(); });
+  };
+
+  E.mzCuSet = function (f, v) { if (MZ_CU.form) { MZ_CU.form[f] = v; MZ_CU.msg = ''; } };
+
+  E.mzCuPaint = function () {
+    var host = document.getElementById('mzCuHost');
+    var f = MZ_CU.form;
+    if (!host || !f) return;
+    var listOpts = '<option value="">القايمة الافتراضية</option>' + (MZ_CU.lists || []).map(function (p) {
+      return '<option value="' + E.esc(p.id) + '"' + (String(f.price_list_id) === String(p.id) ? ' selected' : '') + '>' + E.esc(p.name || p.code) + '</option>';
+    }).join('');
+    host.innerHTML = '<div class="e15-form-header"><div class="fh-left">'
+      + '<button class="e15-ib" onclick="ERP15.mzCustomers()" title="رجوع">' + I.back + '</button>'
+      + '<h1 class="e15-form-title">' + (f.id ? 'تعديل عميل' : 'عميل جديد') + '</h1></div>'
+      + '<div class="fh-actions">'
+      + (f.id ? '<button class="e15-btn" onclick="ERP15.mzCuDel()">حذف</button>' : '')
+      + '<button class="e15-btn" onclick="ERP15.mzCustomers()">إلغاء</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.mzCuSave()"' + (MZ_CU.busy ? ' disabled' : '') + '>حفظ</button>'
+      + '</div></div>'
+      + '<section class="mz-form-section"><h2 class="mz-section-title">بيانات العميل</h2>'
+      + '<div class="mz-grid4">'
+      + '<div class="mz-field"><label>اسم العميل</label><input value="' + E.esc(f.name) + '" oninput="ERP15.mzCuSet(\'name\',this.value)"></div>'
+      + '<div class="mz-field"><label>التليفون</label><input dir="ltr" value="' + E.esc(f.phone) + '" oninput="ERP15.mzCuSet(\'phone\',this.value)"></div>'
+      + '<div class="mz-field"><label>العنوان</label><input value="' + E.esc(f.address) + '" oninput="ERP15.mzCuSet(\'address\',this.value)"></div>'
+      + '<div class="mz-field"><label>حد الائتمان</label><input type="number" step="0.01" value="' + mzPlain_(f.credit_limit) + '" oninput="ERP15.mzCuSet(\'credit_limit\',this.value)"></div>'
+      + '<div class="mz-field"><label>قايمة الأسعار</label><select onchange="ERP15.mzCuSet(\'price_list_id\',this.value)">' + listOpts + '</select></div>'
+      + '</div>'
+      + '<p class="mz-note">التليفون هو مفتاح العميل — لو سجلت رقم موجود قبل كده النظام بيرجع نفس العميل بدل ما يعمل نسخة جديدة.</p>'
+      + (MZ_CU.err ? '<p class="mz-err">' + E.esc(MZ_CU.err) + '</p>' : '')
+      + (MZ_CU.msg ? '<p class="mz-ok">' + E.esc(MZ_CU.msg) + '</p>' : '')
+      + '</section>';
+  };
+
+  E.mzCuSave = function () {
+    var sb = mzSb_();
+    var f = MZ_CU.form;
+    if (!sb || !f) return;
+    if (!String(f.name || '').trim()) { MZ_CU.err = 'اسم العميل مطلوب'; E.mzCuPaint(); return; }
+    MZ_CU.busy = true; MZ_CU.err = ''; MZ_CU.msg = '';
+    E.mzCuPaint();
+    var args = {
+      p_name: f.name, p_phone: f.phone || '', p_address: f.address || '',
+      p_credit_limit: Number(f.credit_limit) || 0, p_price_list_id: f.price_list_id || null
+    };
+    var call = f.id ? sb.rpc('rpc_update_customer', Object.assign({ p_customer_id: f.id }, args)) : sb.rpc('rpc_add_customer', args);
+    call.then(function (res) {
+      if (res.error) throw res.error;
+      MZ_CU.busy = false;
+      MZ_CU.msg = 'اتحفظ العميل';
+      E.mzCuPaint();
+      E.mzCuLoad();
+    }).catch(function (e) {
+      MZ_CU.busy = false;
+      MZ_CU.err = (e && e.message) || 'تعذّر الحفظ';
+      E.mzCuPaint();
+    });
+  };
+
+  E.mzCuDel = function () {
+    var sb = mzSb_();
+    var f = MZ_CU.form;
+    if (!sb || !f || !f.id) return;
+    if (!window.confirm('تحذف العميل ' + (f.name || '') + '؟')) return;
+    MZ_CU.busy = true; MZ_CU.err = '';
+    E.mzCuPaint();
+    sb.rpc('rpc_delete_customer', { p_customer_id: f.id }).then(function (res) {
+      if (res.error) throw res.error;
+      MZ_CU.busy = false;
+      E.mzCustomers();
+    }).catch(function (e) {
+      MZ_CU.busy = false;
+      MZ_CU.err = (e && e.message) || 'تعذّر الحذف';
+      E.mzCuPaint();
     });
   };
 
