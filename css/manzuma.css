@@ -1143,3 +1143,13 @@ body.mz .mz-top{ z-index:70; }
   body.mz.drawer-open .mz-overlay{ background:rgba(16,24,40,.45); }
   body.mz .mz-side .mz-tenant, body.mz .mz-side .mz-side-hd{ background:#f7f8fa; }
 }
+
+/* ---- v49: one menu button at every width; desktop collapse persisted ---- */
+body.mz .mz-side-hd .mz-burger{ display:none !important; }
+body.mz .mz-burger-top{ display:inline-flex !important; align-items:center; justify-content:center;
+  width:44px; height:44px; min-width:44px; min-height:44px; }
+@media (min-width:1025px){
+  body.mz.mz-side-hidden .mz-side{ transform:translateX(100%) !important; width:240px !important; }
+  body.mz.mz-side-hidden .mz-main, body.mz.mz-side-hidden #app{ margin-right:0 !important; }
+  body.mz .mz-overlay{ display:none !important; }
+}
