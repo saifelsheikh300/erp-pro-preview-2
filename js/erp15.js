@@ -987,8 +987,8 @@
     return '<div class="mz-lbl" style="width:' + cfg.w + 'mm;height:' + cfg.h + 'mm">'
       + (cfg.showCompany && nm ? '<div class="mz-lbl__co">' + E.esc(nm) + '</div>' : '')
       + '<div class="mz-lbl__name">' + E.esc(it.name || '') + '</div>'
-      + '<div class="mz-lbl__bc">' + barcodeSVG_(String(it.code || it.barcode || ''), Math.max(18, Math.round(cfg.h * 0.9)), cfg.w > 45 ? 1.5 : 1.2) + '</div>'
-      + '<div class="mz-lbl__code mz-lbl__code--val">' + E.esc(String(it.barcode || it.code || '')) + '</div>'
+      + '<div class="mz-lbl__bc">' + barcodeSVG_(String(it.code || ''), Math.max(18, Math.round(cfg.h * 0.9)), cfg.w > 45 ? 1.5 : 1.2) + '</div>'
+      + '<div class="mz-lbl__code mz-lbl__code--val">' + E.esc(String(it.code || '')) + '</div>'
       + (cfg.showPrice && Number(it.price) > 0 ? '<div class="mz-lbl__price">' + E.money(it.price) + '</div>' : '')
       + '</div>';
   };
