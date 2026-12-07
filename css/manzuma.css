@@ -753,3 +753,11 @@ body.mz .mz-settings select{width:100%; height:38px; border:1px solid #E4E7EC; b
 body.mz .mz-page select, body.mz .mz-modal select, body.mz .mz-settings select, body.mz .mz-field select{display:block !important;}
 body.mz .mz-page select, body.mz .mz-modal select{width:100%; height:34px; border:1px solid #E4E7EC; border-radius:8px; padding:0 8px; font:inherit; background:#fff; color:#111827;}
 body.mz .mz-main{overflow-y:auto !important;}
+
+/* ===== v20: label code line under the barcode + 58mm fine-tuning ===== */
+.mz-lbl__code--val{font-size:7pt; letter-spacing:.5px; margin-top:.4mm;}
+.mz-th--58 .th-tot{border-top:1px dashed #555; border-bottom:0; padding:2px 0; margin:2px 0;}
+.mz-th--58 .th-tot b{font-size:12.5px;}
+.mz-th--58 .th-tot span{font-size:10px;}
+.mz-th--58 .th-qr{margin:1px 0 0;}
+.mz-th--58 .th-foot{margin-top:1px;}
