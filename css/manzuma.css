@@ -747,3 +747,9 @@ body.mz .mz-ok{color:#059669; font-size:13px; margin:10px 0 0;}
 .mz-check input{width:15px; height:15px; accent-color:#111827;}
 body.mz .mz-settings select{width:100%; height:38px; border:1px solid #E4E7EC; border-radius:8px; padding:0 8px;
   font:inherit; background:#fff; color:#111827;}
+
+
+/* ===== v19: native selects must be visible inside the new shell (base style.css hides every select with !important), and the page must scroll ===== */
+body.mz .mz-page select, body.mz .mz-modal select, body.mz .mz-settings select, body.mz .mz-field select{display:block !important;}
+body.mz .mz-page select, body.mz .mz-modal select{width:100%; height:34px; border:1px solid #E4E7EC; border-radius:8px; padding:0 8px; font:inherit; background:#fff; color:#111827;}
+body.mz .mz-main{overflow-y:auto !important;}
