@@ -428,6 +428,28 @@
     }
   }
 
+  /* keep every table inside a horizontal scroll container */
+  function mzWrapTables() {
+    var tables = document.querySelectorAll('#app table, .mz-main table');
+    for (var i = 0; i < tables.length; i++) {
+      var tb = tables[i];
+      if (tb.parentElement && (tb.parentElement.classList.contains('mz-tablewrap') || tb.parentElement.classList.contains('mz-tblwrap'))) continue;
+      if (tb.closest && tb.closest('.mz-tablewrap,.mz-tblwrap')) continue;
+      var d = document.createElement('div');
+      d.className = 'mz-tablewrap';
+      tb.parentNode.insertBefore(d, tb);
+      d.appendChild(tb);
+    }
+  }
+  if (!window.__mzTableObserver) {
+    window.__mzTableObserver = 1;
+    var _mzApp = document.getElementById('app') || document.body;
+    var mo = new MutationObserver(function () { mzWrapTables(); });
+    mo.observe(_mzApp, { childList: true, subtree: true });
+    setTimeout(mzWrapTables, 400);
+    setTimeout(mzWrapTables, 1500);
+  }
+
   function findScreen(q) {
     var hit = null;
     GROUPS.forEach(function (g) { (g.kids || []).forEach(function (k) {
