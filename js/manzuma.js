@@ -345,6 +345,7 @@
       + '<span class="ic">' + svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/>') + '</span>'
       + '<input id="mzSearch" placeholder="ابحث أو اكتب أمرًا (Ctrl + G)" readonly></div>'
       + '<span class="mz-vdiv"></span>'
+      + '<button class="mz-icon-btn" id="mzBell" title="الإشعارات">' + svg('<path d="M12 3a6 6 0 0 0-6 6v4l-1.6 3h15.2L18 13V9a6 6 0 0 0-6-6z"/><path d="M10 19a2 2 0 0 0 4 0"/>') + '</button>'
       + '<div class="mz-user" id="mzUser"><span class="mz-uname">سيف الشيخ</span>'
       + '<span class="mz-uchev">' + svg('<path d="m6 9 6 6 6-6"/>') + '</span><span class="mz-av">س</span>'
       + '<div class="mz-umenu" id="mzUMenu">'
@@ -352,7 +353,6 @@
       + '<div class="mi" id="mzAI">' + svg('<path d="m12 3 1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/>') + '<span>المساعد الذكي</span></div>'
       + '<div class="mi" id="mzAcct">' + svg('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>') + '<span>إعدادات الشركة</span></div>'
       + '</div></div>'
-      + '<button class="mz-icon-btn" id="mzBell" title="الإشعارات">' + svg('<path d="M12 3a6 6 0 0 0-6 6v4l-1.6 3h15.2L18 13V9a6 6 0 0 0-6-6z"/><path d="M10 19a2 2 0 0 0 4 0"/>') + '</button>'
       + '</div></div>';
     var banner = document.getElementById('mzBanner');
     var alerts = sysAlerts();
