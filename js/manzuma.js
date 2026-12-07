@@ -138,6 +138,18 @@
       + '<button class="mz-plus" title="سجل جديد">' + svg(IC.plus) + '</button></div>';
   }
 
+  function coName_() {
+    try {
+      if (E.companyName) { var v = E.companyName(); if (v && String(v).trim()) return String(v).trim(); }
+      var st = E.store || {};
+      var c = st.company || st.settings || st.companySettings || {};
+      var v2 = c.name || c.company_name || c.companyName || c.brand_name;
+      if (v2 && String(v2).trim()) return String(v2).trim();
+    } catch (e) {}
+    return 'شركتي';
+  }
+  function esc_(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+
   function render() {
     if (!document.body.classList.contains('mz')) return;
     var old = document.getElementById('mzSide');
@@ -181,14 +193,15 @@
       var isOpen = !!open[g.n];
       var kids = isOpen ? (g.kids || []).map(function (k) { return row(k, i, 0); }).join('') : '';
       return '<div class="mz-grp' + (isOpen ? ' open' : '') + (g.k && active === g.k ? ' on' : '') + '" data-grp="' + i + '">'
-        + svg(g.ic) + '<span class="lab">' + g.n + '</span>'
+        + ((g.kids && g.kids.length) ? '<span class="lab">' + g.n + '</span>' + svg(g.ic) : svg(g.ic) + '<span class="lab">' + g.n + '</span>')
         + (g.soon ? '<span class="mz-soonchip">قريباً</span>' : '')
         + ((g.kids && g.kids.length) ? '<span class="chev">' + svg('<path d="m6 9 6 6 6-6"/>') + '</span>' : '')
         + '</div>' + kids;
     }).join('');
-    side.innerHTML = '<div class="mz-brandblk"><div class="lg-txt"><b>ERP Pro</b><span>MANZUMA</span></div>'
-      + '<div class="lg-sq">' + svg('<rect x="4" y="4" width="7" height="7" rx="1.4"/><rect x="13" y="4" width="7" height="7" rx="1.4"/><rect x="4" y="13" width="7" height="7" rx="1.4"/><rect x="13" y="13" width="7" height="7" rx="1.4"/>') + '</div></div>'
-      + '<div class="mz-tenant"><span class="av">E</span><span class="nm">Elsharkawy</span><span class="chev">' + svg('<path d="m6 9 6 6 6-6"/>') + '</span></div>'
+    var _co = coName_();
+    side.innerHTML = '<div class="mz-brandblk"><div class="lg-sq">' + svg('<rect x="4" y="4" width="7" height="7" rx="1.4"/><rect x="13" y="4" width="7" height="7" rx="1.4"/><rect x="4" y="13" width="7" height="7" rx="1.4"/><rect x="13" y="13" width="7" height="7" rx="1.4"/>') + '</div>'
+      + '<div class="lg-txt"><b>ERP Pro</b><span>MANZUMA</span></div></div>'
+      + '<div class="mz-tenant"><span class="av">' + esc_(_co.charAt(0) || 'E') + '</span><span class="nm">' + esc_(_co) + '</span><span class="chev">' + svg('<path d="m6 9 6 6 6-6"/>') + '</span></div>'
       + '<div class="brand"><div class="logo"></div><div><div class="t"></div><div class="s"></div></div></div>'
       + '<div class="groups">' + groups + '</div>'
       + '<div class="foot">'
