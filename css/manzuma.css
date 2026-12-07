@@ -1203,8 +1203,10 @@ body.mz.side-collapsed .mz-side .foot .row span{ display:none; }
 body.mz.side-collapsed .mz-foot-row{ display:block; padding:0; height:auto; margin:0; }
 
 /* ---- v53: no page scrollbar strip; sidebar sits flush to the viewport edge like Manzuma ---- */
-html.mz-html{ overflow-y:hidden; }
-html.mz-html body.mz{ overflow:hidden; }
+/* v60 - scroll fix: document is the scroller (was locked by overflow hidden) */
+html.mz-html{ overflow-y:auto; }
+html.mz-html body.mz{ overflow:visible; }
+body.mz .mz-main{ overflow:visible !important; }
 
 /* ---- v55: the drawer is always the full sidebar, never a 64px rail ---- */
 @media (max-width:1024px){
