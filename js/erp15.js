@@ -1091,6 +1091,9 @@
       + (MZ_SET.ok ? '<p class="mz-ok">' + E.esc(MZ_SET.ok) + '</p>' : '')
       + '<div class="mz-savebar"><button class="e15-btn primary" onclick="ERP15.mzSettingsSave()"' + (MZ_SET.saving ? ' disabled' : '') + '>حفظ معلومات الشركة</button>'
       + '<span class="mz-note">الاسم اللي تحفظه هنا هو اللي يظهر في هيدر الفواتير والتقارير والسايدبار وعنوان التبويب.</span></div>';
+    /* v75: the company paint replaces #mzPrintBox, so repaint the print settings after it (race fix) */
+    if (typeof MZ_PRINTSET !== 'undefined' && MZ_PRINTSET.loaded) E.printSettingsPaint();
+    else E.printSettingsLoad(0);
   };
 
   E.mzSettingsSave = function () {
