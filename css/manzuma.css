@@ -948,3 +948,15 @@ body.mz .mz-tenant .chev{ margin-right:auto; color:#98a2b3; display:flex; }
 body.mz .mz-tenant .chev svg{ width:13px; height:13px; }
 body.mz .mz-grp.on{ background:#f3efff; color:#7c3aed; font-weight:600; }
 body.mz .mz-grp.on svg{ color:#7c3aed; }
+
+/* ---- v30: إقفال فروق القياس السبعة مقابل منظومة 1280×720 ---- */
+:root{ --mz-side-w:240px; }
+body.mz .mz-side{ width:240px; }
+body.mz .mz-main, body.mz #app{ margin-right:240px; }
+body.mz .mz-top{ height:52px; }
+body.mz .mz-top-in{ height:52px; }
+body.mz .mz-dash-head h1{ font-size:24.8px !important; font-weight:750 !important; letter-spacing:-.3px; }
+body.mz .mz-sec h2{ font-size:16.8px !important; font-weight:750 !important; }
+body.mz .mz-ops{ gap:12px; }
+body.mz .mz-op{ height:94px; padding:12px 14px; border-radius:12px; }
+body.mz .mz-start .grid > *{ height:84px; }
