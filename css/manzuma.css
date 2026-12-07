@@ -1426,3 +1426,6 @@ body.mz .mz-inv .mz-inv-tbl th.cb, body.mz .mz-inv .mz-inv-tbl td.cb{ width:44px
 body.mz .mz-inv .mz-inv-tbl th:nth-child(2), body.mz .mz-inv .mz-inv-tbl td:nth-child(2){ width:21.4% !important; }
 body.mz .mz-inv .mz-inv-tbl th:nth-child(n+3), body.mz .mz-inv .mz-inv-tbl td:nth-child(n+3){ width:14.2% !important; }
 body.mz .mz-inv .mz-inv-tbl td, body.mz .mz-inv .mz-inv-tbl th{ overflow:hidden; text-overflow:ellipsis; }
+/* v78: header row 38, body rows 42 */
+body.mz .mz-inv .mz-inv-tbl thead tr{ height:38px !important; }
+body.mz .mz-inv .mz-inv-tbl tbody tr{ height:42px !important; }
