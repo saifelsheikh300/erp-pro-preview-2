@@ -665,7 +665,8 @@
       + '<button class="e15-ib" onclick="ERP15.mzInvoices()" title="رجوع">' + I.back + '</button>'
       + '<h1 class="e15-form-title">' + E.esc(r.no) + '</h1>' + mzChip_(r.status)
       + '<span class="e15-docnum">' + E.esc(r.customer) + '</span></div>'
-      + '<div class="fh-actions"><button class="e15-btn" onclick="ERP15.mzInvPrint(\'' + r.id + '\')">' + I.print + 'طباعة</button></div></div>'
+      + '<div class="fh-actions"><button class="e15-btn" onclick="ERP15.mzInvPrint(\'' + r.id + '\')">' + I.print + 'طباعة</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.mzInvoiceNew(\'' + r.id + '\')">تعديل</button></div></div>'
       + '<section class="mz-form-section"><h2 class="mz-section-title">بيانات الفاتورة</h2>'
       + '<div class="mz-grid4">'
       + '<div class="mz-field"><label>رقم الفاتورة</label><input value="' + E.esc(r.no) + '" disabled></div>'
@@ -677,7 +678,7 @@
       + '<div class="mz-field"><label>المدفوع</label><input value="' + mzNum_(r.paid) + '" disabled></div>'
       + '<div class="mz-field"><label>المتبقي</label><input value="' + mzNum_(r.remain) + '" disabled></div>'
       + '</div>'
-      + '<p class="mz-note">القراءة فقط: أي تعديل أو ترحيل على القاعدة متوقف لحد موافقة سيف.</p>'
+      + '<p class="mz-note">لإضافة بنود على الفاتورة اضغط «تعديل» — البنود المسجّلة بتتقرأ من القاعدة زي ما هي.</p>'
       + '</section></div>';
   };
 
@@ -699,11 +700,100 @@
   E.mzInvoiceNew = function (id) {
     var host = document.getElementById('app');
     if (!host) return;
-    MZ_NEW = { customer: '', phone: '', notes: '', lines: [], items: MZ_NEW.items, err: '', busy: false, editing: id || null };
+    MZ_NEW = { customer: '', phone: '', notes: '', lines: [], items: MZ_NEW.items, err: '', busy: false, editing: id || null, doc: null, old: null, loading: !!id };
     host.innerHTML = '<div class="e15-page mz-page mz-form" id="mzNewHost"></div>';
-    E.mzNewPaint();
+    if (id) { E.mzNewPaint(); mzEditLoad_(); } else { E.mzNewPaint(); }
     E.mzNewLoadItems();
   };
+
+  /* ---- edit an existing invoice on the real path (rpc_get_invoice_details + rpc_add_items_to_invoice) ---- */
+  function mzEditLoad_() {
+    var sb = mzSb_();
+    if (!sb) { MZ_NEW.loading = false; MZ_NEW.err = 'طبقة البيانات مش محمّلة'; E.mzNewPaint(); return; }
+    sb.rpc('rpc_get_invoice_details', { p_invoice_id: MZ_NEW.editing }).then(function (res) {
+      if (res.error) throw res.error;
+      var d = res.data || {};
+      var inv = d.invoice || {};
+      var items = d.items || [];
+      MZ_NEW.doc = inv;
+      MZ_NEW.customer = inv.customer_name || '';
+      MZ_NEW.phone = inv.customer_phone || '';
+      MZ_NEW.notes = inv.notes || '';
+      MZ_NEW.old = items.map(function (it) {
+        return {
+          code: it.variant_code || it.code || it.product_code || '',
+          name: it.product_name || it.name || it.variant_name || '',
+          qty: Number(it.qty || it.quantity || 0),
+          price: Number(it.price || it.unit_price || 0)
+        };
+      });
+      MZ_NEW.loading = false;
+      E.mzNewPaint();
+    }).catch(function (e) {
+      MZ_NEW.loading = false;
+      MZ_NEW.err = (e && e.message) || 'تعذّر تحميل الفاتورة';
+      E.mzNewPaint();
+    });
+  }
+
+  function mzEditPaint_() {
+    var host = document.getElementById('mzNewHost');
+    if (!host) return;
+    var d = MZ_NEW.doc || {};
+    var posted = String(d.doc_status || '') === 'posted';
+    var oldRows = (MZ_NEW.old || []).map(function (l) {
+      return '<tr><td>' + E.esc(l.name || l.code) + '</td><td>' + E.esc(l.code) + '</td>'
+        + '<td class="num">' + mzNum_(l.qty) + '</td><td class="num">' + E.money(l.price) + '</td>'
+        + '<td class="num">' + E.money(Math.round(l.qty * l.price * 100) / 100) + '</td></tr>';
+    }).join('');
+    var opts = (MZ_NEW.items || []).map(function (x) {
+      return '<option value="' + E.esc(x.code) + '">' + E.esc(x.name) + ' — ' + E.esc(x.code) + '</option>';
+    }).join('');
+    var newRows = (MZ_NEW.lines || []).map(function (l, i) {
+      var lt = Math.round((Number(l.qty) || 0) * (Number(l.price) || 0) * 100) / 100;
+      return '<tr>'
+        + '<td><select onchange="ERP15.mzNewLine(' + i + ',\'code\',this.value)"><option value="">اختر صنف</option>'
+        + opts.replace('value="' + E.esc(l.code) + '"', 'value="' + E.esc(l.code) + '" selected') + '</select></td>'
+        + '<td><input type="number" min="0" step="0.01" value="' + (l.qty || '') + '" oninput="ERP15.mzNewLine(' + i + ',\'qty\',this.value)"></td>'
+        + '<td><input type="number" min="0" step="0.01" value="' + (l.price || '') + '" oninput="ERP15.mzNewLine(' + i + ',\'price\',this.value)"></td>'
+        + '<td class="num">' + E.money(lt) + '</td>'
+        + '<td><button class="e15-ib" onclick="ERP15.mzNewDel(' + i + ')" title="حذف السطر">' + I.trash + '</button></td></tr>';
+    }).join('');
+    host.innerHTML = '<div class="e15-form-header"><div class="fh-left">'
+      + '<button class="e15-ib" onclick="ERP15.mzInvoices()" title="رجوع">' + I.back + '</button>'
+      + '<h1 class="e15-form-title">تعديل فاتورة ' + E.esc(d.invoice_number || '') + '</h1>' + mzChip_(d.status)
+      + (posted ? '<span class="mz-chip mz-chip--warn">مرحّلة</span>' : '')
+      + '</div><div class="fh-actions">'
+      + '<button class="e15-btn" onclick="ERP15.mzInvoices()">إلغاء</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.mzNewSave()"' + (MZ_NEW.busy || posted || MZ_NEW.loading ? ' disabled' : '') + '>حفظ البنود الجديدة</button>'
+      + '</div></div>'
+      + (MZ_NEW.loading ? '<section class="mz-form-section"><p class="mz-loading">جاري تحميل الفاتورة…</p></section>' : '')
+      + '<section class="mz-form-section"><h2 class="mz-section-title">بيانات الفاتورة</h2>'
+      + '<div class="mz-grid4">'
+      + '<div class="mz-field"><label>رقم الفاتورة</label><input value="' + E.esc(d.invoice_number || '') + '" disabled></div>'
+      + '<div class="mz-field"><label>العميل</label><input value="' + E.esc(MZ_NEW.customer) + '" disabled></div>'
+      + '<div class="mz-field"><label>التليفون</label><input value="' + E.esc(MZ_NEW.phone) + '" disabled></div>'
+      + '<div class="mz-field"><label>التاريخ</label><input value="' + E.esc(mzDay_(d.invoice_date)) + '" disabled></div>'
+      + '<div class="mz-field"><label>الإجمالي</label><input value="' + mzNum_(d.total) + '" disabled></div>'
+      + '<div class="mz-field"><label>المدفوع</label><input value="' + mzNum_(d.paid) + '" disabled></div>'
+      + '<div class="mz-field"><label>المتبقي</label><input value="' + mzNum_(d.remaining) + '" disabled></div>'
+      + '<div class="mz-field"><label>الحالة</label><input value="' + E.esc(d.doc_status === 'posted' ? 'مرحّلة' : 'مسودة') + '" disabled></div>'
+      + '</div>'
+      + (posted ? '<p class="mz-err">الفاتورة مرحّلة — التعديل مقفول. لازم ترجعها مسودة الأول.</p>' : '')
+      + '</section>'
+      + '<section class="mz-form-section"><h2 class="mz-section-title">البنود المسجّلة</h2>'
+      + '<table class="mz-table mz-lines"><thead><tr><th>الصنف</th><th>الكود</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead>'
+      + '<tbody>' + (oldRows || '<tr><td colspan="5" class="mz-loading">مفيش بنود مسجّلة على الفاتورة دي.</td></tr>') + '</tbody></table>'
+      + '<p class="mz-note">البنود المسجّلة للقراءة فقط — التعديل الحقيقي بيتم بإضافة بنود جديدة على نفس الفاتورة.</p>'
+      + '</section>'
+      + '<section class="mz-form-section"><h2 class="mz-section-title">إضافة بنود</h2>'
+      + '<div class="mz-linebar"><button class="e15-btn" onclick="ERP15.mzNewAdd()"' + (posted ? ' disabled' : '') + '>' + I.plus + 'إضافة سطر</button></div>'
+      + '<table class="mz-table mz-lines"><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th></th></tr></thead>'
+      + '<tbody>' + (newRows || '<tr><td colspan="5" class="mz-loading">أضف سطر عشان تضيف بنود جديدة.</td></tr>') + '</tbody></table>'
+      + '<div class="mz-totals"><div><span>إجمالي البنود الجديدة</span><b>' + E.money(mzNewTotal_()) + '</b></div></div>'
+      + (MZ_NEW.err ? '<p class="mz-err">' + E.esc(MZ_NEW.err) + '</p>' : '')
+      + '</section>';
+  }
   E.mzNewLoadItems = function () {
     var sb = mzSb_();
     if (!sb || MZ_NEW.items) return;
@@ -741,6 +831,7 @@
   E.mzNewPaint = function () {
     var host = document.getElementById('mzNewHost');
     if (!host) return;
+    if (MZ_NEW.editing) return mzEditPaint_();
     var sub = mzNewTotal_();
     var opts = (MZ_NEW.items || []).map(function (x) {
       return '<option value="' + E.esc(x.code) + '">' + E.esc(x.name) + ' — ' + E.esc(x.code) + '</option>';
@@ -781,12 +872,28 @@
   };
   E.mzNewSave = function () {
     var lines = (MZ_NEW.lines || []).filter(function (l) { return l.code && Number(l.qty) > 0; });
-    if (!String(MZ_NEW.customer || '').trim()) { MZ_NEW.err = 'اسم العميل مطلوب'; E.mzNewPaint(); return; }
+    if (!MZ_NEW.editing && !String(MZ_NEW.customer || '').trim()) { MZ_NEW.err = 'اسم العميل مطلوب'; E.mzNewPaint(); return; }
     if (!lines.length) { MZ_NEW.err = 'لازم بند واحد على الأقل'; E.mzNewPaint(); return; }
     if (mzNewTotal_() <= 0) { MZ_NEW.err = 'الإجمالي لازم يكون أكبر من صفر'; E.mzNewPaint(); return; }
     var sb = mzSb_();
     if (!sb) { MZ_NEW.err = 'طبقة البيانات مش محمّلة'; E.mzNewPaint(); return; }
     MZ_NEW.busy = true; MZ_NEW.err = ''; E.mzNewPaint();
+    if (MZ_NEW.editing) {
+      sb.rpc('rpc_add_items_to_invoice', {
+        p_invoice_id: MZ_NEW.editing,
+        p_items: lines.map(function (l) { return { variant_code: l.code, qty: Number(l.qty), price: Number(l.price) }; })
+      }).then(function (r2) {
+        if (r2.error) throw r2.error;
+        MZ_NEW.busy = false;
+        E.toast ? E.toast('اتضافت البنود على الفاتورة ' + ((MZ_NEW.doc || {}).invoice_number || '')) : null;
+        E.mzInvoices();
+      }).catch(function (e) {
+        MZ_NEW.busy = false;
+        MZ_NEW.err = (e && e.message) || 'تعذّر الحفظ';
+        E.mzNewPaint();
+      });
+      return;
+    }
     sb.rpc('rpc_open_invoice', { p_customer_name: MZ_NEW.customer, p_customer_phone: MZ_NEW.phone || '', p_notes: MZ_NEW.notes || '' })
       .then(function (res) {
         if (res.error) throw res.error;
