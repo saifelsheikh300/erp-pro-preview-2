@@ -4952,6 +4952,256 @@
       anchor.parentNode.insertBefore(d, anchor);
     } catch (e) {}
   }
+  /* ===================== قيود اليومية — الشل الجديد ===================== */
+  var MZ_JN = { rows: [], total: 0, err: '', loading: true, q: '', acc: null, accErr: '' };
+  var MZ_JNEW = null;
+
+  function jnSb_() { return (typeof mzSb_ === 'function') ? mzSb_() : (window.supabaseClient || null); }
+  function jnR_(v) { return Math.round((Number(v) || 0) * 100) / 100; }
+
+  E.mzJournal = function () {
+    var host = document.getElementById('app');
+    if (!host) return;
+    host.innerHTML = '<div class="e15-page mz-page"><div class="e15-head">'
+      + '<div class="e15-title">قيود اليومية<span class="e15-count">دفتر اليومية — مدين ودائن</span></div>'
+      + '<div class="e15-head-actions">'
+      + '<div class="mz-search"><input placeholder="ابحث برقم القيد أو المرجع أو الحساب" value="' + E.esc(MZ_JN.q) + '" oninput="ERP15.mzJnSearch(this.value)">' + I.search + '</div>'
+      + '<button class="e15-btn" onclick="ERP15.mzJnLoad()">' + I.refresh + 'تحديث</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.mzJournalNew()">' + I.plus + 'قيد جديد</button>'
+      + '</div></div><div id="mzJnBody"><p class="mz-loading">جاري تحميل القيود…</p></div></div>';
+    MZ_JN.loading = true;
+    E.mzJnLoad();
+  };
+
+  E.mzJnSearch = function (v) {
+    MZ_JN.q = v || '';
+    clearTimeout(MZ_JN.t);
+    MZ_JN.t = setTimeout(function () { E.mzJnPaint(); }, 250);
+  };
+
+  E.mzJnLoad = function () {
+    var sb = jnSb_();
+    var body = document.getElementById('mzJnBody');
+    if (!sb) { if (body) body.innerHTML = '<p class="mz-err">طبقة البيانات مش محمّلة</p>'; return; }
+    MZ_JN.loading = true;
+    E.mzJnPaint();
+    sb.from('journal_headers')
+      .select('id,entry_number,entry_date,reference,description,source,lines:journal_lines(line_no,debit,credit,description,account:accounts(name,code))', { count: 'exact' })
+      .order('entry_date', { ascending: false })
+      .order('entry_number', { ascending: false })
+      .limit(300)
+      .then(function (r) {
+        if (r.error) { MZ_JN.err = r.error.message; MZ_JN.rows = []; }
+        else {
+          MZ_JN.err = '';
+          MZ_JN.rows = (r.data || []).map(function (h) {
+            var lines = (h.lines || []).slice().sort(function (a, b) { return (a.line_no || 0) - (b.line_no || 0); })
+              .map(function (l) {
+                return { acc: (l.account && l.account.name) || '', code: (l.account && l.account.code) || '',
+                  d: jnR_(l.debit), c: jnR_(l.credit), desc: l.description || '' };
+              });
+            var d = 0, c = 0;
+            lines.forEach(function (l) { d += l.d; c += l.c; });
+            return { id: h.id, no: h.entry_number || '', date: String(h.entry_date || '').slice(0, 10),
+              ref: h.reference || '', desc: h.description || '', src: h.source || '', lines: lines,
+              d: jnR_(d), c: jnR_(c) };
+          });
+          MZ_JN.total = Number(r.count || MZ_JN.rows.length);
+        }
+        MZ_JN.loading = false;
+        E.mzJnPaint();
+      }, function (e) {
+        MZ_JN.err = (e && e.message) || 'خطأ'; MZ_JN.loading = false; E.mzJnPaint();
+      });
+  };
+
+  E.mzJnPaint = function () {
+    var body = document.getElementById('mzJnBody');
+    if (!body) return;
+    var q = String(MZ_JN.q || '').toLowerCase().trim();
+    var list = MZ_JN.rows.filter(function (e) {
+      if (!q) return true;
+      if (String(e.no).toLowerCase().indexOf(q) > -1 || String(e.ref).toLowerCase().indexOf(q) > -1 || String(e.desc).toLowerCase().indexOf(q) > -1) return true;
+      return e.lines.some(function (l) { return String(l.acc).toLowerCase().indexOf(q) > -1; });
+    });
+    var td = 0, tc = 0;
+    list.forEach(function (e) { td += e.d; tc += e.c; });
+    var kpi = '<div class="mz-kpis">'
+      + '<div class="mz-kpi"><span>عدد القيود</span><b>' + int_(list.length) + '</b></div>'
+      + '<div class="mz-kpi"><span>إجمالي المدين</span><b>' + E.money(td) + '</b></div>'
+      + '<div class="mz-kpi"><span>إجمالي الدائن</span><b>' + E.money(tc) + '</b></div>'
+      + '<div class="mz-kpi"><span>الفرق</span><b>' + E.money(jnR_(td - tc)) + '</b></div>'
+      + '</div>';
+    var rows = '';
+    if (MZ_JN.loading) rows = '<tr><td colspan="7" class="mz-loading">جاري تحميل القيود…</td></tr>';
+    else if (MZ_JN.err) rows = '<tr><td colspan="7" class="mz-err">تعذّر تحميل القيود: ' + E.esc(MZ_JN.err) + '</td></tr>';
+    else if (!list.length) rows = '<tr><td colspan="7" class="mz-empty">مفيش قيود مسجّلة لحد دلوقتي. أول قيد هيتعمل من زرار «قيد جديد» فوق.</td></tr>';
+    else rows = list.map(function (e) {
+      return '<tr class="mz-rowlink" onclick="ERP15.mzJnView(\'' + e.id + '\')">'
+        + '<td>' + E.esc(mzDay_(e.date)) + '</td>'
+        + '<td><b>' + E.esc(e.no) + '</b></td>'
+        + '<td>' + E.esc(e.ref) + '</td>'
+        + '<td>' + E.esc(e.desc) + '</td>'
+        + '<td class="num">' + E.money(e.d) + '</td>'
+        + '<td class="num">' + E.money(e.c) + '</td>'
+        + '<td class="num">' + int_(e.lines.length) + ' سطر</td></tr>';
+    }).join('');
+    body.innerHTML = kpi
+      + '<div class="mz-card"><table class="mz-table"><thead><tr><th>التاريخ</th><th>رقم القيد</th><th>المرجع</th><th>البيان</th><th>مدين</th><th>دائن</th><th>البنود</th></tr></thead>'
+      + '<tbody>' + rows + '</tbody></table></div>';
+  };
+
+  E.mzJnView = function (id) {
+    var e = null;
+    (MZ_JN.rows || []).forEach(function (x) { if (x.id === id) e = x; });
+    if (!e) return;
+    var host = document.getElementById('app');
+    if (!host) return;
+    var rows = e.lines.map(function (l, i) {
+      return '<tr><td class="num">' + (i + 1) + '</td><td>' + E.esc(l.code) + '</td><td>' + E.esc(l.acc) + '</td>'
+        + '<td>' + E.esc(l.desc) + '</td><td class="num">' + E.money(l.d) + '</td><td class="num">' + E.money(l.c) + '</td></tr>';
+    }).join('');
+    host.innerHTML = '<div class="e15-page mz-page"><div class="e15-form-header"><div class="fh-left">'
+      + '<button class="e15-ib" onclick="ERP15.mzJournal()" title="رجوع">' + I.back + '</button>'
+      + '<h1 class="e15-form-title">قيد ' + E.esc(e.no) + '</h1></div></div>'
+      + '<section class="mz-form-section"><h2 class="mz-section-title">بيانات القيد</h2><div class="mz-grid4">'
+      + '<div class="mz-field"><label>رقم القيد</label><input value="' + E.esc(e.no) + '" disabled></div>'
+      + '<div class="mz-field"><label>التاريخ</label><input value="' + E.esc(mzDay_(e.date)) + '" disabled></div>'
+      + '<div class="mz-field"><label>المرجع</label><input value="' + E.esc(e.ref) + '" disabled></div>'
+      + '<div class="mz-field"><label>المصدر</label><input value="' + E.esc(e.src || 'يدوي') + '" disabled></div>'
+      + '</div>' + (e.desc ? '<p class="mz-note">' + E.esc(e.desc) + '</p>' : '') + '</section>'
+      + '<section class="mz-form-section"><h2 class="mz-section-title">بنود القيد</h2>'
+      + '<table class="mz-table mz-lines"><thead><tr><th>#</th><th>كود الحساب</th><th>الحساب</th><th>البيان</th><th>مدين</th><th>دائن</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      + '<div class="mz-totals"><div><span>مدين</span><b>' + E.money(e.d) + '</b></div><div><span>دائن</span><b>' + E.money(e.c) + '</b></div>'
+      + '<div><span>الفرق</span><b>' + E.money(jnR_(e.d - e.c)) + '</b></div></div></section></div>';
+  };
+
+  E.mzJnAccLoad = function () {
+    var sb = jnSb_();
+    if (!sb) return Promise.resolve([]);
+    return sb.from('accounts').select('id,code,name,is_group,active,deleted_at').eq('active', true).eq('is_group', false).is('deleted_at', null)
+      .order('code', { ascending: true }).limit(1000).then(function (r) {
+        if (r.error) { MZ_JN.accErr = r.error.message; MZ_JN.acc = []; }
+        else { MZ_JN.acc = r.data || []; MZ_JN.accErr = ''; }
+        return MZ_JN.acc;
+      });
+  };
+
+  E.mzJournalNew = function () {
+    var host = document.getElementById('app');
+    if (!host) return;
+    var d = new Date(), p = function (v) { return (v < 10 ? '0' : '') + v; };
+    MZ_JNEW = { date: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), ref: '', desc: '',
+      lines: [{ acc: '', d: '', c: '', desc: '' }, { acc: '', d: '', c: '', desc: '' }], err: '', busy: false };
+    host.innerHTML = '<div class="e15-page mz-page mz-form" id="mzJnNewHost"></div>';
+    E.mzJnNewPaint();
+    E.mzJnAccLoad().then(function () { E.mzJnNewPaint(); });
+  };
+
+  E.mzJnSet = function (f, v) {
+    if (!MZ_JNEW) return;
+    MZ_JNEW[f] = v;
+    E.mzJnNewPaint();
+  };
+
+  E.mzJnLine = function (i, f, v) {
+    if (!MZ_JNEW || !MZ_JNEW.lines[i]) return;
+    if (f === 'd') { MZ_JNEW.lines[i].d = v; MZ_JNEW.lines[i].c = ''; }
+    else if (f === 'c') { MZ_JNEW.lines[i].c = v; MZ_JNEW.lines[i].d = ''; }
+    else MZ_JNEW.lines[i][f] = v;
+    E.mzJnNewPaint();
+  };
+
+  E.mzJnAddLine = function () {
+    if (!MZ_JNEW) return;
+    MZ_JNEW.lines.push({ acc: '', d: '', c: '', desc: '' });
+    E.mzJnNewPaint();
+  };
+
+  E.mzJnDelLine = function (i) {
+    if (!MZ_JNEW) return;
+    MZ_JNEW.lines.splice(i, 1);
+    if (!MZ_JNEW.lines.length) MZ_JNEW.lines.push({ acc: '', d: '', c: '', desc: '' });
+    E.mzJnNewPaint();
+  };
+
+  function jnTot_(f) {
+    var d = 0, c = 0;
+    (f.lines || []).forEach(function (l) { d += Number(l.d) || 0; c += Number(l.c) || 0; });
+    return { d: jnR_(d), c: jnR_(c), diff: jnR_(d - c) };
+  }
+
+  function jnCheck_(f) {
+    var t = jnTot_(f), msgs = [];
+    var used = (f.lines || []).filter(function (l) { return l.acc && ((Number(l.d) || 0) + (Number(l.c) || 0)) > 0; });
+    (f.lines || []).forEach(function (l, i) {
+      var d = Number(l.d) || 0, c = Number(l.c) || 0;
+      if (!l.acc && (d || c)) msgs.push('سطر ' + (i + 1) + ': اختر الحساب الأول.');
+      if (d > 0 && c > 0) msgs.push('سطر ' + (i + 1) + ': مينفعش يكون مدين ودائن في نفس السطر.');
+      if (d < 0 || c < 0) msgs.push('سطر ' + (i + 1) + ': المبلغ بالسالب مش مسموح.');
+    });
+    if (used.length < 2) msgs.push('القيد محتاج سطرين على الأقل: حساب مدين وحساب دائن.');
+    if (t.d <= 0 && t.c <= 0) msgs.push('الإجمالي لازم يكون أكبر من صفر.');
+    else if (t.diff !== 0) msgs.push('القيد غير متوازن — مدين ' + E.moneyPlain(t.d) + ' / دائن ' + E.moneyPlain(t.c) + ' والفرق ' + E.moneyPlain(Math.abs(t.diff)) + '. لازم يتساووا قبل الترحيل.');
+    return { tot: t, msgs: msgs, ok: msgs.length === 0 };
+  }
+
+  E.mzJnNewPaint = function () {
+    var host = document.getElementById('mzJnNewHost');
+    if (!host || !MZ_JNEW) return;
+    var f = MZ_JNEW;
+    var chk = jnCheck_(f);
+    var accs = (MZ_JN.acc || []).map(function (a) {
+      return '<option value="' + E.esc(a.id) + '">' + E.esc((a.code ? a.code + ' — ' : '') + a.name) + '</option>';
+    }).join('');
+    var rows = f.lines.map(function (l, i) {
+      var opts = '<option value="">اختر حساب</option>' + accs.replace('value="' + E.esc(l.acc) + '"', 'value="' + E.esc(l.acc) + '" selected');
+      return '<tr>'
+        + '<td><select onchange="ERP15.mzJnLine(' + i + ',\'acc\',this.value)">' + opts + '</select></td>'
+        + '<td><input value="' + E.esc(l.desc) + '" placeholder="بيان السطر" oninput="ERP15.mzJnLine(' + i + ',\'desc\',this.value)"></td>'
+        + '<td><input type="number" min="0" step="0.01" value="' + (l.d === '' ? '' : l.d) + '" oninput="ERP15.mzJnLine(' + i + ',\'d\',this.value)"></td>'
+        + '<td><input type="number" min="0" step="0.01" value="' + (l.c === '' ? '' : l.c) + '" oninput="ERP15.mzJnLine(' + i + ',\'c\',this.value)"></td>'
+        + '<td><button class="e15-ib" onclick="ERP15.mzJnDelLine(' + i + ')" title="حذف السطر">' + I.trash + '</button></td></tr>';
+    }).join('');
+    var balCls = chk.ok ? 'mz-bal mz-bal--ok' : 'mz-bal mz-bal--bad';
+    host.innerHTML = '<div class="e15-form-header"><div class="fh-left">'
+      + '<button class="e15-ib" onclick="ERP15.mzJournal()" title="رجوع">' + I.back + '</button>'
+      + '<h1 class="e15-form-title">قيد يومية جديد</h1><span class="mz-chip mz-chip--draft">مسودة</span></div>'
+      + '<div class="fh-actions"><button class="e15-btn" onclick="ERP15.mzJournal()">إلغاء</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.mzJnSave()"' + (chk.ok && !f.busy ? '' : ' disabled') + '>ترحيل القيد</button></div></div>'
+      + '<section class="mz-form-section"><h2 class="mz-section-title">بيانات القيد</h2><div class="mz-grid4">'
+      + '<div class="mz-field"><label>التاريخ</label><input type="date" value="' + E.esc(f.date) + '" onchange="ERP15.mzJnSet(\'date\',this.value)"></div>'
+      + '<div class="mz-field"><label>المرجع</label><input value="' + E.esc(f.ref) + '" placeholder="مثال: JV-001" oninput="ERP15.mzJnSet(\'ref\',this.value)"></div>'
+      + '<div class="mz-field" style="grid-column:span 2"><label>البيان</label><input value="' + E.esc(f.desc) + '" placeholder="بيان القيد" oninput="ERP15.mzJnSet(\'desc\',this.value)"></div>'
+      + '</div>' + (MZ_JN.accErr ? '<p class="mz-err">تعذّر تحميل الحسابات: ' + E.esc(MZ_JN.accErr) + '</p>' : '') + '</section>'
+      + '<section class="mz-form-section"><h2 class="mz-section-title">بنود القيد</h2>'
+      + '<table class="mz-table mz-lines"><thead><tr><th>الحساب</th><th>البيان</th><th>مدين</th><th>دائن</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>'
+      + '<div class="mz-linebar"><button class="e15-btn" onclick="ERP15.mzJnAddLine()">' + I.plus + 'إضافة سطر</button></div>'
+      + '<div class="' + balCls + '"><div><span>إجمالي المدين</span><b>' + E.money(chk.tot.d) + '</b></div>'
+      + '<div><span>إجمالي الدائن</span><b>' + E.money(chk.tot.c) + '</b></div>'
+      + '<div><span>الفرق</span><b>' + E.money(chk.tot.diff) + '</b></div></div>'
+      + (chk.ok ? '<p class="mz-ok">القيد متوازن — جاهز للترحيل.</p>' : '<ul class="mz-guard">' + chk.msgs.map(function (m) { return '<li>' + E.esc(m) + '</li>'; }).join('') + '</ul>')
+      + (f.err ? '<p class="mz-err">' + E.esc(f.err) + '</p>' : '')
+      + '</section>';
+  };
+
+  E.mzJnSave = function () {
+    if (!MZ_JNEW) return;
+    var chk = jnCheck_(MZ_JNEW);
+    if (!chk.ok) { MZ_JNEW.err = 'مش هينفع يترحّل: ' + chk.msgs[0]; E.mzJnNewPaint(); return; }
+    var sb = jnSb_();
+    if (!sb) { MZ_JNEW.err = 'طبقة البيانات مش محمّلة'; E.mzJnNewPaint(); return; }
+    var lines = MZ_JNEW.lines.filter(function (l) { return l.acc && ((Number(l.d) || 0) + (Number(l.c) || 0)) > 0; })
+      .map(function (l) { return { account_id: l.acc, debit: jnR_(l.d), credit: jnR_(l.c), description: l.desc || '' }; });
+    MZ_JNEW.busy = true; MZ_JNEW.err = ''; E.mzJnNewPaint();
+    sb.rpc('rpc_post_manual_journal', { p_date: MZ_JNEW.date, p_reference: MZ_JNEW.ref || null, p_description: MZ_JNEW.desc || null, p_lines: lines })
+      .then(function (r) {
+        MZ_JNEW.busy = false;
+        if (r.error) { MZ_JNEW.err = 'الترحيل ما تمّش: ' + r.error.message; E.mzJnNewPaint(); return; }
+        E.mzJournal();
+      }, function (e) { MZ_JNEW.busy = false; MZ_JNEW.err = (e && e.message) || 'خطأ'; E.mzJnNewPaint(); });
+  };
+
   document.addEventListener('DOMContentLoaded', polish_);
   window.addEventListener('load', polish_);
   try { new MutationObserver(polish_).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
