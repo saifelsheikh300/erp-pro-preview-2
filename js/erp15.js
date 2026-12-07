@@ -2968,7 +2968,7 @@
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
           try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'home'); }); } catch (e) {}
-          if (E.homeShortcuts) return E.homeShortcuts();
+          if (E.dashboard) return E.dashboard();
         }
         if (key === 'kpi') { if (E.dashboard) return E.dashboard(); }
         if (key === 'quotations') {
