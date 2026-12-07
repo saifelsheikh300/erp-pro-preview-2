@@ -235,7 +235,9 @@
           var col = document.body.classList.contains('side-collapsed');
           LS.set('mz_collapsed', col);
           try { localStorage.setItem('mzSideHidden', col ? '1' : '0'); } catch (err2) {}
-          render();
+          var sn = document.getElementById('mzSide');
+          if (sn) { sn.style.transition = 'width .2s cubic-bezier(.4,0,.2,1)'; sn.style.width = col ? '64px' : '240px'; }
+          setTimeout(render, 190);
         }
         else toast('واجهة English هتتفعّل مع ملفات الترجمة');
       });
@@ -582,6 +584,7 @@
 
   function boot() {
     document.body.classList.add('mz');
+    document.documentElement.classList.add('mz-html');
     if (LS.get('mz_dark', false)) document.body.classList.add('dark');
     if (LS.get('mz_collapsed', false)) document.body.classList.add('side-collapsed');
     var a = app();
