@@ -140,11 +140,11 @@
 
   function coName_() {
     try {
-      if (E.companyName) { var v = E.companyName(); if (v && String(v).trim()) return String(v).trim(); }
-      var st = E.store || {};
-      var c = st.company || st.settings || st.companySettings || {};
-      var v2 = c.name || c.company_name || c.companyName || c.brand_name;
+      var c = E.CO || {};
+      var v2 = c.name || c.nameEn;
       if (v2 && String(v2).trim()) return String(v2).trim();
+      if (c.brand && String(c.brand).trim()) return String(c.brand).trim();
+      if (E.companyName) { var v = E.companyName(); if (v && String(v).trim()) return String(v).trim(); }
     } catch (e) {}
     return 'شركتي';
   }
@@ -291,6 +291,7 @@
       if (k && HUBS[k]) return hub(k);
       if (k === 'home' && E.dashboard) { E.dashboard(); return; }
       if (k === 'kpi' && E.dashboard) { E.dashboard(); return; }
+      if (k === 'invoices' && E.mzInvoices) { document.body.classList.remove('ex-noside'); E.mzInvoices(); return; }
       if (k && k.charAt(0) !== '#') { window.navigate(k); return; }
       if (!k) return soon(label, group);
       hub(k);
