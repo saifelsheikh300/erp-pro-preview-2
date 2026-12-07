@@ -2986,7 +2986,7 @@
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
           try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'journal'); }); } catch (e) {}
-          return E.journal();
+          return E.mzJournal();
         }
         if (key === 'capital') {
           document.body.classList.remove('ex-noside');
