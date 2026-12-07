@@ -1355,3 +1355,54 @@ body.mz .mz-side .mz-grp.on{ background:#f3efff; color:#7c3aed; border-top:0; he
   padding:6px 32px 6px 12px; border-radius:12px; margin:0 8px 2px; }
 body.mz .mz-side .mz-grp.on svg{ color:#7c3aed; }
 body.mz .mz-side .mz-grp.on .lab{ color:#7c3aed; font-weight:400 !important; }
+body.mz .mz-side .mz-brandblk{ height:56px !important; min-height:56px; flex:none; box-sizing:border-box; }
+
+/* ===== v73 sales invoices list, measured live 1280x720 ===== */
+body.mz .mz-inv-head{ display:flex; align-items:center; justify-content:space-between; height:38px; margin-bottom:20px; }
+body.mz .mz-inv-head .rh{ display:flex; align-items:center; gap:8px; }
+body.mz .mz-inv-head .rh .ic{ width:28px; height:28px; border-radius:8px; background:#f7f8fa; color:#667085; display:grid; place-items:center; }
+body.mz .mz-inv-head .rh .ic svg{ width:16px; height:16px; }
+body.mz .mz-inv-head h1{ margin:0; font-size:24px; font-weight:700; line-height:37.2px; color:#172033; letter-spacing:-.3px; }
+body.mz .mz-inv-head .cnt{ height:16px; padding:2px 8px; border-radius:9999px; background:#f7f8fa; color:#475467; font-size:12px; font-weight:600; line-height:16px; }
+body.mz .mz-inv-head .lh{ display:flex; align-items:center; gap:8px; }
+body.mz .mz-btn{ height:36.1px; padding:7px 14px; border:1px solid #e4e7ec; background:#fff; border-radius:8px;
+  font-size:13px; font-weight:500; color:#475467; display:inline-flex; align-items:center; gap:6px; font-family:inherit; cursor:pointer; }
+body.mz .mz-btn svg{ width:15px; height:15px; }
+body.mz .mz-btn.primary{ background:#7c3aed; border-color:#7c3aed; color:#fff; }
+body.mz .mz-inv-kpis{ display:flex; gap:12px; padding:10px 24px 6px; }
+body.mz .mz-kcard{ position:relative; flex:1; height:76.6px; background:#fff; border:1px solid #e4e7ec; border-radius:8px;
+  padding:12px 16px; display:flex; flex-direction:column; gap:4px; box-sizing:border-box; }
+body.mz .mz-kcard .v{ font-size:16px; font-weight:700; color:#172033; line-height:28px; }
+body.mz .mz-kcard .l{ font-size:12px; font-weight:500; color:#667085; line-height:18.6px; }
+body.mz .mz-kcard .kic{ position:absolute; left:16px; top:12px; width:32px; height:32px; border-radius:8px; display:grid; place-items:center; color:#475467; }
+body.mz .mz-kcard .kic svg{ width:16px; height:16px; }
+body.mz .mz-inv-tools{ display:flex; align-items:center; gap:6px; margin-top:12px; }
+body.mz .mz-isearch{ position:relative; flex:1; max-width:480px; height:42px; border:1px solid #e4e7ec; border-radius:6px; background:#fff; }
+body.mz .mz-isearch svg{ position:absolute; right:12px; top:12px; width:16px; height:16px; color:#98a2b3; }
+body.mz .mz-isearch input{ width:100%; height:100%; border:0; background:transparent; padding:8px 36px 8px 12px;
+  font-size:14px; color:#172033; font-family:inherit; outline:none; }
+body.mz .mz-tbtn{ height:38.1px; padding:8px 12px; border:1px solid #e4e7ec; border-radius:6px; background:#fff;
+  font-size:13px; font-weight:500; color:#475467; display:inline-flex; align-items:center; gap:6px; font-family:inherit; cursor:pointer; }
+body.mz .mz-tbtn svg{ width:15px; height:15px; }
+body.mz .mz-vbtn{ width:36px; height:36px; border:1px solid #e4e7ec; border-radius:6px; background:#fff; color:#667085;
+  display:grid; place-items:center; padding:0; cursor:pointer; }
+body.mz .mz-vbtn svg{ width:16px; height:16px; }
+body.mz .mz-vbtn.on{ background:#f3efff; color:#7c3aed; border-color:transparent; box-shadow:inset 0 0 0 1px rgba(124,58,237,.12); }
+body.mz .mz-inv-tabs{ display:flex; gap:8px; justify-content:flex-start; margin-top:14px; }
+body.mz .mz-ftab{ height:34.1px; padding:6px 12px; border:1px solid #e4e7ec; border-radius:6px; background:#fff;
+  font-size:13px; font-weight:400; color:#475467; font-family:inherit; cursor:pointer; }
+body.mz .mz-ftab.on{ background:#f3efff; color:#7c3aed; border-color:rgba(124,58,237,.2); }
+body.mz .mz-tblwrap{ margin-top:13px; overflow-x:auto; }
+body.mz .mz-inv-tbl{ width:100%; min-width:1234px; border-collapse:separate; border-spacing:0; font-size:13px; }
+body.mz .mz-inv-tbl th{ height:38px; background:#f8f9fb; font-size:12px; font-weight:600; color:#475467;
+  padding:8px 14px; text-align:right; white-space:nowrap; border:0; }
+body.mz .mz-inv-tbl td{ height:42px; padding:8px 14px; color:#172033; border-bottom:1px solid #eef0f3; white-space:nowrap; }
+body.mz .mz-inv-tbl th.cb, body.mz .mz-inv-tbl td.cb{ width:44px; padding:10px 12px; }
+body.mz .mz-inv-tbl th:nth-child(2), body.mz .mz-inv-tbl td:nth-child(2){ width:210px; }
+body.mz .mz-inv-tbl th:nth-child(n+3), body.mz .mz-inv-tbl td:nth-child(n+3){ width:140px; }
+body.mz .mz-inv-tbl tbody tr:hover td{ background:#f8f9fb; }
+body.mz .mz-chip{ display:inline-flex; align-items:center; height:24px; padding:2px 8px; border:1px solid;
+  border-radius:9999px; font-size:12px; font-weight:600; line-height:18px; background:transparent; }
+body.mz .mz-chan{ display:inline-flex; align-items:center; height:20.8px; padding:2px 10px; border-radius:12px;
+  background:rgba(107,114,128,.094); border:1px solid rgba(107,114,128,.2); color:#6b7280; font-size:11px; font-weight:600; }
+body.mz .mz-inv-tbl .box{ width:16px; height:16px; border:1px solid #d0d5dd; border-radius:4px; display:inline-block; background:#fff; }
