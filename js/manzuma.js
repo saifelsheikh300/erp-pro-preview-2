@@ -405,7 +405,7 @@
     }
     var dbtn = document.getElementById('mzDrawerBtn');
     try {
-      if (LS.get('mz_collapsed', false) === true && window.innerWidth > 1024) document.body.classList.add('side-collapsed');
+      /* v34: never restore collapsed on load - always start expanded */ LS.set('mz_collapsed', false);
     } catch (err) {}
     if (dbtn) dbtn.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -444,7 +444,7 @@
         _lastNarrow = narrow;
         document.body.classList.remove('drawer-open');
         if (narrow) document.body.classList.remove('side-collapsed');
-        else if (LS.get('mz_collapsed', false) === true) document.body.classList.add('side-collapsed');
+        /* v34: no restore */;
         render();
       });
     }
@@ -597,7 +597,7 @@
     document.documentElement.classList.add('mz-html');
     document.body.classList.remove('mz-side-hidden');
     if (LS.get('mz_dark', false)) document.body.classList.add('dark');
-    if (LS.get('mz_collapsed', false)) document.body.classList.add('side-collapsed');
+    /* v34: no restore on boot */ LS.set('mz_collapsed', false);
     var a = app();
     if (a && !a.classList.contains('mz-main')) a.classList.add('mz-main');
     topbar();
@@ -659,4 +659,24 @@
     if(top && top.parentNode) top.parentNode.insertBefore(d, top);
     else document.body.insertBefore(d, document.body.firstChild);
   }catch(e){}
+})();
+
+
+/* v34 - rail must never trap the user: bigger toggle with a tooltip, logo click expands */
+(function(){
+  function bind(){
+    var t=document.querySelector('#mzSide [data-foot="collapse"]');
+    if(t){ t.title='توسيع أو طي القائمة'; t.setAttribute('aria-label','توسيع أو طي القائمة'); }
+    var b=document.querySelector('.mz-brandblk, .mz-side .brand');
+    if(b){ b.title='توسيع القائمة'; b.style.cursor='pointer'; }
+  }
+  document.addEventListener('click', function(e){
+    var b=e.target.closest && e.target.closest('.mz-brandblk, .mz-side .brand');
+    if(b && document.body.classList.contains('side-collapsed')){
+      var t=document.querySelector('#mzSide [data-foot="collapse"]');
+      if(t) t.click();
+    }
+  }, true);
+  if(document.readyState!=='loading') bind(); else document.addEventListener('DOMContentLoaded', bind);
+  setInterval(bind, 1500);
 })();
