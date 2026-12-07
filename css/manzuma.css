@@ -1406,3 +1406,6 @@ body.mz .mz-chip{ display:inline-flex; align-items:center; height:24px; padding:
 body.mz .mz-chan{ display:inline-flex; align-items:center; height:20.8px; padding:2px 10px; border-radius:12px;
   background:rgba(107,114,128,.094); border:1px solid rgba(107,114,128,.2); color:#6b7280; font-size:11px; font-weight:600; }
 body.mz .mz-inv-tbl .box{ width:16px; height:16px; border:1px solid #d0d5dd; border-radius:4px; display:inline-block; background:#fff; }
+/* v74 invoices: content box matches their 32 left / 24 right */
+body.mz .mz-inv.e15-page{ padding:0 24px 0 32px; }
+body.mz .mz-inv .mz-inv-head{ padding:0; }
