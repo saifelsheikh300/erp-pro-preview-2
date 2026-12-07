@@ -1429,3 +1429,6 @@ body.mz .mz-inv .mz-inv-tbl td, body.mz .mz-inv .mz-inv-tbl th{ overflow:hidden;
 /* v78: header row 38, body rows 42 */
 body.mz .mz-inv .mz-inv-tbl thead tr{ height:38px !important; }
 body.mz .mz-inv .mz-inv-tbl tbody tr{ height:42px !important; }
+/* v79: white content surface on the invoices list */
+body.mz .mz-inv{ background:#fff; }
+body.mz #app.mz-main{ background:#fff; }
