@@ -22,6 +22,7 @@
     if (typeof E.amt === 'function') { try { return Number(E.amt(r)) || 0; } catch (e) {} }
     return (r.items || []).reduce(function (s, it) { return s + (Number(it.q) || 0) * (Number(it.r) || 0); }, 0);
   }
+  function docNo(r) { var n = String(r.no || r.id || ''); return /^ACC-/.test(n) ? n : 'ACC-' + n; }
   function dateAr(d) {
     if (!d) return '—';
     var dt = new Date(d); if (isNaN(dt)) return esc(d);
@@ -96,7 +97,7 @@
     var body = rows.map(function (r) {
       var s = ST[r.status] || ST.unpaid;
       return '<tr data-id="' + esc(r.id) + '"><td class="cb"><span class="box"></span></td>'
-        + '<td class="no">' + esc(r.no || r.id) + '</td>'
+        + '<td class="no">' + esc(docNo(r)) + '</td>'
         + '<td>' + esc(r.customer || '—') + '</td>'
         + '<td><span class="mz-chip" style="color:' + s.c + ';border-color:' + s.c + '">' + s.t + '</span></td>'
         + '<td><span class="mz-chan">يدوي</span></td>'
