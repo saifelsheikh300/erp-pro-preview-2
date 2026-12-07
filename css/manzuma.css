@@ -1217,3 +1217,10 @@ html.mz-html body.mz{ overflow:hidden; }
   body.mz.side-collapsed .mz-side .foot .mz-foot-row .mz-collapse-row{ width:28px !important; height:28px !important; padding:6px !important; }
   body.mz.side-collapsed .mz-side .foot .row span{ display:inline !important; }
 }
+
+/* ---- v56: the sidebar footer can never be pushed out of the rail ---- */
+body.mz .mz-side{ overflow-x:hidden; }
+body.mz .mz-side .groups{ min-height:0; }
+body.mz .mz-side .foot{ flex:0 0 auto !important; position:sticky; bottom:0; z-index:2; background:#f7f8fa; }
+body.mz.dark .mz-side .foot{ background:#111827; }
+body.mz.side-collapsed .mz-side .foot{ flex:0 0 auto !important; }
