@@ -37,7 +37,7 @@
     return v.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   }
   function int_(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  function qty_(n) { return int_(n); }
+  function qty_(n) { return nf_(n); }
   E.money = function (n, cur) { return '<span class="e15-ltr" dir="ltr"><bdi>' + (cur || 'ج.م') + '</bdi> ' + nf_(n) + '</span>'; };
   E.moneyPlain = function (n) { return nf_(n); };
   E.fmtDate = function (d) {
