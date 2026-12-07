@@ -1025,7 +1025,7 @@ body.mz .mz-period{ display:flex; align-items:center; gap:2px; }
 body.mz .mz-ptab{ height:32px; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:500; color:#475467; background:transparent; border:0; display:inline-flex; align-items:center; cursor:pointer; font-family:inherit; }
 body.mz .mz-ptab.on{ background:#fff; color:#7c3aed; font-weight:600; }
 body.mz .mz-mods{ display:flex; gap:8px; }
-body.mz .mz-mtab{ height:44px; border-radius:8px; padding:10px 14px; font-size:12.16px; font-weight:650; color:#475467; background:transparent; border:0; display:flex; flex:0 0 auto; align-items:center; justify-content:flex-start; gap:8px; cursor:pointer; font-family:inherit; }
+body.mz .mz-mtab{ height:44px; border-radius:8px; padding:10px 14px; font-size:12.16px; font-weight:650; color:#475467; background:transparent; border:0; display:flex; flex:1 1 auto; align-items:center; justify-content:center; gap:8px; cursor:pointer; font-family:inherit; }
 body.mz .mz-mtab.on{ background:#f0eef8; color:#3d326d; }
 body.mz .mz-mtab .ic svg, body.mz .mz-mtab svg{ width:15px; height:15px; }
 body.mz .mz-mtab .ic{ width:24px; height:24px; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; }
