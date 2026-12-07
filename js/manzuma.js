@@ -405,11 +405,14 @@
         if (t2.closest && t2.closest('#mzDrawerBtn')) return;
         var inSide = t2.closest && t2.closest('.mz-side');
         if (inSide) {
-          if (t2.closest('a,button,[data-grp],[data-foot],.mz-nav-item,.mz-item')) document.body.classList.remove('drawer-open');
+          if (t2.closest('a,button,.mz-nav-item,.mz-item,[data-foot]')) document.body.classList.remove('drawer-open');
           return;
         }
         document.body.classList.remove('drawer-open');
       }, true);
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') document.body.classList.remove('drawer-open');
+      });
     }
   }
 
