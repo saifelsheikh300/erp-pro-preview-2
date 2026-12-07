@@ -922,3 +922,8 @@ body.mz .mz-grp{ font-size:13px; color:var(--mz-gray-7); padding:7px 8px; }
 body.mz .mz-grp .lab{ font-size:13px; }
 body.mz .mz-grp.open .chev svg{ transform:rotate(180deg); }
 body.mz .mz-grp .chev svg{ transform:none; }
+
+/* ---- v27: كارت مرن بعرض أقصى 1044 ونسبة الحشو زي المرجع ---- */
+body.mz .mz-home{ padding:65px 0 24px; }
+body.mz .mz-hcard{ width:100%; max-width:1044px; margin:0 auto; padding:16px 20px 20px; }
+@media (max-width:1100px){ body.mz .mz-home{ padding:40px 8px 24px; } }
