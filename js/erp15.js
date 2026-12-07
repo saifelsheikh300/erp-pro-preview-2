@@ -5423,7 +5423,8 @@
     if (MZ_PER.summary) {
       var SUM_LBL = { period: 'الفترة', closed: 'مقفولة؟', sales: 'فواتير بيع', sales_total: 'إجمالي المبيعات',
         sales_voided: 'فواتير ملغاة', expenses: 'مصروفات', entries: 'قيود يومية',
-        empty_entries: 'قيود من غير بنود', bad_entries: 'قيود غير متوازنة', stock_moves: 'حركات مخزون' };
+        empty_entries: 'قيود من غير بنود', bad_entries: 'قيود غير متوازنة', stock_moves: 'حركات مخزون',
+        expenses_total: 'إجمالي المصروفات', entries_total: 'إجمالي القيود' };
       var keys = Object.keys(MZ_PER.summary).filter(function (k) { return MZ_PER.summary[k] !== null && typeof MZ_PER.summary[k] !== 'object'; });
       sum = '<div class="mz-card" style="padding:12px 14px;margin-bottom:14px"><b>ملخص ' + E.esc(MZ_PER.month) + '</b><div class="mz-bal" style="margin-top:8px">'
         + keys.slice(0, 12).map(function (k) {
