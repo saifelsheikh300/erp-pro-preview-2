@@ -1414,3 +1414,8 @@ body.mz .mz-inv.e15-page{ padding:24px 24px 0 32px; }
 body.mz .mz-inv .mz-inv-head h1{ font-size:24px !important; font-weight:700 !important; line-height:37.2px !important; }
 body.mz .mz-inv .mz-inv-tbl th{ height:38px !important; }
 body.mz .mz-inv .mz-inv-tbl td{ height:42px !important; }
+/* v76 invoices: force cell metrics past the global table rules */
+body.mz .mz-inv .mz-inv-tbl th{ padding:8px 14px !important; line-height:18.6px !important; height:38px !important; box-sizing:border-box; font-size:12px !important; font-weight:600 !important; }
+body.mz .mz-inv .mz-inv-tbl td{ padding:8px 14px !important; line-height:17.55px !important; height:42px !important; box-sizing:border-box; font-size:13px !important; }
+body.mz .mz-inv .mz-inv-tbl th.cb, body.mz .mz-inv .mz-inv-tbl td.cb{ padding:10px 12px !important; width:44px !important; }
+body.mz .mz-inv .mz-inv-tbl tr{ height:42px !important; }
