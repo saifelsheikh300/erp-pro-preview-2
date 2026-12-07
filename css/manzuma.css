@@ -1205,3 +1205,15 @@ body.mz.side-collapsed .mz-foot-row{ display:block; padding:0; height:auto; marg
 /* ---- v53: no page scrollbar strip; sidebar sits flush to the viewport edge like Manzuma ---- */
 html.mz-html{ overflow-y:hidden; }
 html.mz-html body.mz{ overflow:hidden; }
+
+/* ---- v55: the drawer is always the full sidebar, never a 64px rail ---- */
+@media (max-width:1024px){
+  body.mz .mz-side, body.mz.side-collapsed .mz-side{ width:239px !important; }
+  body.mz.side-collapsed .mz-side .foot{ padding:8px !important; margin:0 -8px !important; }
+  body.mz.side-collapsed .mz-side .foot .row{ width:100% !important; height:32px !important; margin:0 !important;
+    padding:8px 12px !important; justify-content:flex-start !important; }
+  body.mz.side-collapsed .mz-side .foot .mz-foot-row{ display:flex !important; height:28px !important; margin:4px 0 0 !important; padding:0 8px !important; }
+  body.mz.side-collapsed .mz-side .foot .mz-foot-row .row{ width:auto !important; height:26px !important; padding:6px 12px !important; }
+  body.mz.side-collapsed .mz-side .foot .mz-foot-row .mz-collapse-row{ width:28px !important; height:28px !important; padding:6px !important; }
+  body.mz.side-collapsed .mz-side .foot .row span{ display:inline !important; }
+}
