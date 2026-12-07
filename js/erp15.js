@@ -764,7 +764,7 @@
     }).join('');
     host.innerHTML = '<div class="e15-form-header"><div class="fh-left">'
       + '<button class="e15-ib" onclick="ERP15.mzInvoices()" title="رجوع">' + I.back + '</button>'
-      + '<h1 class="e15-form-title">تعديل فاتورة ' + E.esc(d.invoice_number || '') + '</h1>' + mzChip_(d.status)
+      + '<h1 class="e15-form-title">تعديل فاتورة ' + E.esc(d.invoice_number || '') + '</h1>' + mzChip_(posted ? 'مرحّلة' : 'مسودة')
       + (posted ? '<span class="mz-chip mz-chip--warn">مرحّلة</span>' : '')
       + '</div><div class="fh-actions">'
       + '<button class="e15-btn" onclick="ERP15.mzInvoices()">إلغاء</button>'
@@ -5098,9 +5098,27 @@
     E.mzJnAccLoad().then(function () { E.mzJnNewPaint(); });
   };
 
+  E.mzJnIso = function (txt) {
+    var m = String(txt || '').trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+    if (!m) return '';
+    var d = +m[1], mo = +m[2], y = +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return '';
+    return y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2);
+  };
+
   E.mzJnSet = function (f, v) {
     if (!MZ_JNEW) return;
     MZ_JNEW[f] = v;
+    E.mzJnNewPaint();
+  };
+
+  E.mzJnDate = function (v) {
+    if (!MZ_JNEW) return;
+    MZ_JNEW.dateTxt = v;
+    var iso = E.mzJnIso(v);
+    if (iso) MZ_JNEW.date = iso;
     E.mzJnNewPaint();
   };
 
@@ -5170,7 +5188,7 @@
       + '<div class="fh-actions"><button class="e15-btn" onclick="ERP15.mzJournal()">إلغاء</button>'
       + '<button class="e15-btn primary" onclick="ERP15.mzJnSave()"' + (chk.ok && !f.busy ? '' : ' disabled') + '>ترحيل القيد</button></div></div>'
       + '<section class="mz-form-section"><h2 class="mz-section-title">بيانات القيد</h2><div class="mz-grid4">'
-      + '<div class="mz-field"><label>التاريخ</label><input type="date" value="' + E.esc(f.date) + '" onchange="ERP15.mzJnSet(\'date\',this.value)"></div>'
+      + '<div class="mz-field"><label>التاريخ</label><input type="text" inputmode="numeric" placeholder="يوم/شهر/سنة" value="' + E.esc(f.dateTxt != null ? f.dateTxt : mzDay_(f.date)) + '" oninput="ERP15.mzJnDate(this.value)"></div>'
       + '<div class="mz-field"><label>المرجع</label><input value="' + E.esc(f.ref) + '" placeholder="مثال: JV-001" oninput="ERP15.mzJnSet(\'ref\',this.value)"></div>'
       + '<div class="mz-field" style="grid-column:span 2"><label>البيان</label><input value="' + E.esc(f.desc) + '" placeholder="بيان القيد" oninput="ERP15.mzJnSet(\'desc\',this.value)"></div>'
       + '</div>' + (MZ_JN.accErr ? '<p class="mz-err">تعذّر تحميل الحسابات: ' + E.esc(MZ_JN.accErr) + '</p>' : '') + '</section>'
