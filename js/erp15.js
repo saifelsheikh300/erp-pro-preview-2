@@ -324,7 +324,7 @@
         + '<div class="mz-start"><div class="side"><b>ابدأ من هنا</b><h3>أنشئ أعمالك اليومية</h3>'
         + '<span>اتبع أكثر السجلات استخدامًا دون مغادرة مخلص الأعمال.</span></div>'
         + '<div class="grid">'
-        + qa(I.plus, 'فاتورة مبيعات', 'إصدار فاتورة مبيعات', "ERP15.newInvoice()")
+        + qa(I.plus, 'فاتورة جديدة', 'إنشاء فاتورة مبيعات', "ERP15.newInvoice()")
         + qa(I.doc, 'عرض سعر جديد', 'إنشاء عرض سعر', "navigate('quotations')")
         + qa(I.doc, 'سند جديد', 'تسجيل سند', "navigate('treasury')")
         + qa(I.cart, 'أمر شراء جديد', 'أمر شراء', "navigate('purchaseorders')")
