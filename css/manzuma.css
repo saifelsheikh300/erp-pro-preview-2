@@ -974,3 +974,6 @@ body.mz .mz-search .ic{ order:2; }
 /* ---- v32: إلغاء الحشو المزدوج ---- */
 body.mz .e15-page.mz-dash{ padding:28px; }
 body.mz .mz-dash .mz-ops{ gap:12px; }
+
+/* ---- v33: body كان شايل حشو يمين 48px قديم — ده اللي كان بياكل الـ56px ---- */
+body.mz{ padding:48px 0 0 0 !important; }
