@@ -913,3 +913,12 @@ body.mz .mz-hhead{ display:block; }
 body.mz .mz-hcnts{ margin-top:18px; display:flex; align-items:center; justify-content:space-between; gap:24px; }
 body.mz .mz-hcnt .b{ min-width:26px; text-align:center; padding:2px 8px; border-radius:6px; }
 body.mz .mz-hlead{ margin-top:22px; text-align:right; }
+
+/* ---- v26: توپ بار بترتيب الصورة + هيدر السايدبار بدون خلفية ---- */
+body.mz .mz-side-hd{ background:transparent; margin:10px 0 16px; padding:0 2px; height:auto; }
+body.mz .mz-side-hd .t{ font-size:16px; font-weight:700; }
+body.mz .mz-side-hd .mz-burger{ width:26px; height:26px; color:var(--mz-gray-7); }
+body.mz .mz-grp{ font-size:13px; color:var(--mz-gray-7); padding:7px 8px; }
+body.mz .mz-grp .lab{ font-size:13px; }
+body.mz .mz-grp.open .chev svg{ transform:rotate(180deg); }
+body.mz .mz-grp .chev svg{ transform:none; }
