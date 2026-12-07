@@ -1265,3 +1265,18 @@ body.mz .mz-mods > *{ height:46px; padding:0 14px; font-size:12.16px; font-weigh
 body.mz .mz-mods > .on, body.mz .mz-mods > .active{ height:44px; border-radius:8px; background:#f0eef8; color:#3d326d; }
 body.mz .mz-start .ic{ width:31px; height:31px; border-radius:7px; display:grid; place-items:center; background:#f0eef8; color:#3d326d; }
 body.mz .mz-kpi{ padding:20px 20px 16px; border-radius:16px; border-color:#e4e7ec; box-shadow:0 14px 30px rgba(15,23,42,.043); }
+/* v61 - specificity fixes: chip box 31x31, mini KPI card padding/radius/shadow (values from Manzuma live) */
+body.mz .mz-start .ic{ height:31px !important; width:31px !important; min-height:31px; border-radius:7px; background:#f0eef8; color:#3d326d; display:grid; place-items:center; }
+body.mz .mz-kpi.mini{ padding:20px 20px 16px; border-radius:16px; border-color:#e4e7ec; box-shadow:0 14px 30px rgba(15,23,42,.043); }
+/* v62 - sidebar: footer always reachable at any height, rail toggle 36x36 */
+body.mz .mz-side{ display:flex; flex-direction:column; }
+body.mz .mz-side .groups{ flex:1 1 auto; min-height:0; }
+body.mz .mz-side .foot{ flex:0 0 auto; }
+body.mz.side-collapsed #mzSide [data-foot="collapse"]{ width:36px !important; height:36px !important; min-width:36px; }
+/* v63 - type: 14px base, rgb(23,32,51); kill the 13.3333px inline-size leak; no legacy family overrides */
+body.mz .e15-page.mz-dash{ font-size:14px !important; color:#172033 !important; }
+body.mz .e15-page.mz-dash *{ font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif !important; }
+body.mz .e15-page.mz-dash :where(span,div,p,b,strong,a,button,td,th,label,li){ font-size:inherit; }
+body.mz .e15-page.mz-dash .mz-qa, body.mz .e15-page.mz-dash .mz-qa *{ font-size:13px; }
+body.mz .e15-page.mz-dash .mz-kpi *, body.mz .e15-page.mz-dash .mz-ops *{ font-size:13px; }
+body.mz.side-collapsed #mzSide [data-foot="collapse"]{ width:36px !important; height:36px !important; }
