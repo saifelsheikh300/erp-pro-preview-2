@@ -1201,3 +1201,7 @@ body.mz.side-collapsed .mz-side .foot .row{ width:28px !important; height:28px; 
   margin:0 auto 4px; justify-content:center; border-radius:12px; }
 body.mz.side-collapsed .mz-side .foot .row span{ display:none; }
 body.mz.side-collapsed .mz-foot-row{ display:block; padding:0; height:auto; margin:0; }
+
+/* ---- v53: no page scrollbar strip; sidebar sits flush to the viewport edge like Manzuma ---- */
+html.mz-html{ overflow-y:hidden; }
+html.mz-html body.mz{ overflow:hidden; }
