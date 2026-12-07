@@ -682,3 +682,24 @@
   }
   setInterval(paint, 1200);
 })();
+
+
+/* v37 - pending count on the bell, robust selector */
+(function(){
+  function paint(){
+    var bell=document.getElementById('mzBell'); if(!bell) return;
+    var n=0, cards=document.querySelectorAll('.mz-kpi, .mz-ops > *');
+    cards.forEach(function(c){
+      var t=c.textContent||'';
+      if(t.indexOf('مراجعة')>-1 || t.indexOf('اعتماد')>-1){
+        var m=t.match(/([0-9]+)/g);
+        if(m) n += parseInt(m[m.length-1],10)||0;
+      }
+    });
+    var b=bell.querySelector('.mz-badge');
+    if(!n){ if(b) b.remove(); return; }
+    if(!b){ b=document.createElement('span'); b.className='mz-badge'; bell.appendChild(b); }
+    b.textContent = n>99?'99+':String(n);
+  }
+  setInterval(paint,1000); paint();
+})();
