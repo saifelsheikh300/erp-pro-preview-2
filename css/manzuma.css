@@ -1180,7 +1180,7 @@ body.mz .mz-menu-btn{ display:none; }
 }
 
 /* footer geometry (Manzuma: 8px padding, 81px tall, flush to the bottom) */
-body.mz .mz-side .foot{ padding:8px; border-top:1px solid #e4e7ec; }
+body.mz .mz-side .foot{ padding:8px; margin:0 -8px; border-top:1px solid #e4e7ec; }
 body.mz .mz-side .foot .row{ display:flex; align-items:center; gap:8px; height:32px; padding:8px 12px;
   border-radius:12px; font-size:13px; font-weight:500; color:#475467; background:transparent; border:0;
   width:100%; text-align:right; cursor:pointer; transition:color .15s, background .15s, border-color .15s; }
@@ -1188,9 +1188,9 @@ body.mz .mz-side .foot .row svg{ width:16px; height:16px; color:#475467; flex:0 
 body.mz .mz-side .foot .row:hover{ background:#f2f4f7; color:#172033; }
 body.mz .mz-foot-settings{ text-decoration:none; }
 body.mz .mz-foot-row{ display:flex; align-items:center; gap:4px; height:28px; padding:0 8px; margin-top:4px; }
-body.mz .mz-foot-row .row{ height:26px; padding:6px 12px; width:auto; }
-body.mz .mz-foot-row .mz-collapse-row{ width:28px; height:28px; min-width:28px; padding:6px; border-radius:12px;
-  justify-content:center; align-items:center; }
+body.mz .mz-side .foot .mz-foot-row .row{ height:26px; padding:6px 12px; width:auto; }
+body.mz .mz-side .foot .mz-foot-row .mz-collapse-row{ width:28px !important; height:28px !important; min-width:28px;
+  padding:6px !important; border-radius:12px; justify-content:center; align-items:center; flex:0 0 28px; }
 body.mz .mz-foot-row .mz-collapse-row svg{ width:16px; height:16px; stroke-width:2; }
 body.mz .mz-foot-sp{ flex:1 1 auto; }
 body.mz .mz-collapse-row span{ display:none; }
