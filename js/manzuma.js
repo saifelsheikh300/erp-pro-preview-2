@@ -393,9 +393,17 @@
       ov.addEventListener('click', function () { document.body.classList.remove('drawer-open'); });
     }
     var dbtn = document.getElementById('mzDrawerBtn');
+    try {
+      if (localStorage.getItem('mzSideHidden') === '1') document.body.classList.add('mz-side-hidden');
+    } catch (err) {}
     if (dbtn) dbtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      document.body.classList.toggle('drawer-open');
+      if (window.innerWidth > 1024) {
+        var hidden = document.body.classList.toggle('mz-side-hidden');
+        try { localStorage.setItem('mzSideHidden', hidden ? '1' : '0'); } catch (err) {}
+      } else {
+        document.body.classList.toggle('drawer-open');
+      }
     });
     if (!window.__mzDrawerBound) {
       window.__mzDrawerBound = 1;
