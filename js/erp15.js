@@ -919,6 +919,185 @@
 
 
 
+  /* ---------------- new shell: items (real list + form + label) ---------------- */
+  var MZ_IT = { rows: [], page: 1, size: 25, total: 0, search: '', status: 'active', loading: false, err: '', cur: null, busy: false, msg: '' };
+
+  E.mzItems = function (opts) {
+    opts = opts || {};
+    if (opts.page) MZ_IT.page = opts.page;
+    var host = document.getElementById('app');
+    if (!host) return;
+    host.innerHTML = '<div class="e15-page mz-page"><div class="e15-head">'
+      + '<div class="e15-title">الأصناف<span class="e15-count">كل الأصناف والمتغيرات</span></div>'
+      + '<div class="e15-head-actions">'
+      + '<div class="mz-search"><input id="mzItSearch" placeholder="ابحث بالكود أو الاسم" value="' + E.esc(MZ_IT.search) + '" oninput="ERP15.mzItSearch(this.value)">' + I.search + '</div>'
+      + '<button class="e15-btn" onclick="ERP15.mzItems({page:1})">' + I.refresh + 'تحديث</button>'
+      + '</div></div>'
+      + '<div class="mz-pills" id="mzItPills"></div>'
+      + '<div id="mzItBody"><p class="mz-loading">جاري تحميل الأصناف…</p></div></div>';
+    E.mzItLoad();
+  };
+
+  E.mzItSearch = function (v) {
+    MZ_IT.search = v || ''; MZ_IT.page = 1;
+    clearTimeout(MZ_IT.t);
+    MZ_IT.t = setTimeout(function () { E.mzItLoad(); }, 350);
+  };
+  E.mzItStatus = function (s) { MZ_IT.status = s; MZ_IT.page = 1; E.mzItLoad(); };
+
+  E.mzItLoad = function () {
+    var sb = mzSb_();
+    var body = document.getElementById('mzItBody');
+    if (!sb || !body) return;
+    MZ_IT.loading = true;
+    sb.rpc('rpc_items_list', {
+      p_search: MZ_IT.search || null, p_category_code: null, p_warehouse_id: null,
+      p_status: MZ_IT.status, p_low_stock: false, p_sort: 'code', p_dir: 'asc',
+      p_page: MZ_IT.page, p_size: MZ_IT.size, p_supplier_id: null
+    }).then(function (res) {
+      MZ_IT.loading = false;
+      if (res.error) { body.innerHTML = '<p class="mz-err">تعذّر تحميل الأصناف: ' + E.esc(res.error.message) + '</p>'; return; }
+      var d = res.data || {};
+      MZ_IT.rows = d.rows || [];
+      MZ_IT.total = Number(d.total || 0);
+      E.mzItPaint();
+    }).catch(function (e) {
+      MZ_IT.loading = false;
+      body.innerHTML = '<p class="mz-err">' + E.esc((e && e.message) || 'خطأ') + '</p>';
+    });
+  };
+
+  E.mzItPaint = function () {
+    var body = document.getElementById('mzItBody');
+    if (!body) return;
+    var pills = document.getElementById('mzItPills');
+    if (pills) {
+      pills.innerHTML = [['active', 'النشط'], ['', 'الكل'], ['inactive', 'الموقوف']].map(function (p) {
+        return '<button class="mz-pill' + (MZ_IT.status === p[0] ? ' on' : '') + '" onclick="ERP15.mzItStatus(\'' + p[0] + '\')">' + p[1] + '</button>';
+      }).join('');
+    }
+    var rows = MZ_IT.rows.map(function (r) {
+      var code = String(r.variant_code || '');
+      return '<tr>'
+        + '<td>' + E.esc(r.product_name || '') + (r.variant_label ? ' <span class="mz-sub">' + E.esc(r.variant_label) + '</span>' : '') + '</td>'
+        + '<td class="num e15-ltr" dir="ltr">' + E.esc(code) + '</td>'
+        + '<td>' + E.esc(r.sub_category_name || r.category_name || '') + '</td>'
+        + '<td class="num">' + mzPlain_(r.quantity) + '</td>'
+        + '<td class="num">' + E.money(r.item_price) + '</td>'
+        + '<td>' + (r.is_low_stock ? '<span class="mz-chip mz-chip--warn">تحت الحد</span>' : '<span class="mz-chip">متاح</span>') + '</td>'
+        + '<td class="mz-acts">'
+        + '<button class="e15-ib" title="تعديل" onclick="ERP15.mzItemOpen(\'' + E.esc(code) + '\')">' + I.dots + '</button>'
+        + '<button class="e15-ib" title="طباعة ليبل" onclick="ERP15.mzItemLabel(\'' + E.esc(code) + '\')">' + I.print + '</button>'
+        + '</td></tr>';
+    }).join('');
+    var pages = Math.max(1, Math.ceil(MZ_IT.total / MZ_IT.size));
+    body.innerHTML = '<div class="mz-tablewrap"><table class="mz-table"><thead><tr>'
+      + '<th>الصنف</th><th>الكود</th><th>الفئة</th><th>الكمية</th><th>سعر البيع</th><th>الحالة</th><th></th>'
+      + '</tr></thead><tbody>' + (rows || '<tr><td colspan="7" class="mz-loading">مفيش أصناف مطابقة.</td></tr>') + '</tbody></table></div>'
+      + '<div class="mz-pager"><div class="mz-pager__info">' + MZ_IT.total + ' صنف · صفحة ' + MZ_IT.page + ' من ' + pages + '</div>'
+      + '<div class="mz-pager__btns">'
+      + '<button class="mz-pagebtn" onclick="ERP15.mzItems({page:' + Math.max(1, MZ_IT.page - 1) + '})"' + (MZ_IT.page <= 1 ? ' disabled' : '') + '>السابق</button>'
+      + '<span class="mz-pager__cur">' + MZ_IT.page + '</span>'
+      + '<button class="mz-pagebtn" onclick="ERP15.mzItems({page:' + Math.min(pages, MZ_IT.page + 1) + '})"' + (MZ_IT.page >= pages ? ' disabled' : '') + '>التالي</button>'
+      + '</div></div>';
+  };
+
+  E.mzItemLabel = function (code) {
+    var r = null;
+    (MZ_IT.rows || []).forEach(function (x) { if (!r && String(x.variant_code) === String(code)) r = x; });
+    if (!r) return;
+    E.printLabel({ name: r.product_name || '', code: String(r.variant_code || ''), price: Number(r.item_price || 0) });
+  };
+
+  E.mzItemOpen = function (code) {
+    var sb = mzSb_();
+    var host = document.getElementById('app');
+    if (!sb || !host) return;
+    MZ_IT.cur = null; MZ_IT.busy = false; MZ_IT.msg = ''; MZ_IT.err = '';
+    host.innerHTML = '<div class="e15-page mz-page mz-form" id="mzItemHost"><p class="mz-loading">جاري تحميل الصنف…</p></div>';
+    sb.from('product_variants').select('code,special_price,price_override,low_stock_threshold,barcode,products(code,name,base_price,description)').eq('code', code).limit(1)
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var v = (res.data || [])[0];
+        if (!v) throw new Error('الصنف مش موجود');
+        MZ_IT.cur = {
+          variant_code: v.code,
+          product_code: (v.products && v.products.code) || '',
+          name: (v.products && v.products.name) || '',
+          base_price: Number((v.products && v.products.base_price) || 0),
+          price: Number(v.price_override || v.special_price || 0),
+          barcode: v.barcode || '',
+          description: (v.products && v.products.description) || '',
+          sub_category_code: ''
+        };
+        return sb.from('products').select('sub_category_code').eq('code', MZ_IT.cur.product_code).limit(1).then(function (r2) {
+          MZ_IT.cur.sub_category_code = ((r2.data || [])[0] || {}).sub_category_code || '';
+          E.mzItemPaint();
+        });
+      }).catch(function (e) {
+        var h = document.getElementById('mzItemHost');
+        if (h) h.innerHTML = '<p class="mz-err">' + E.esc((e && e.message) || 'تعذّر تحميل الصنف') + '</p>';
+      });
+  };
+
+  E.mzItemSet = function (f, v) { if (MZ_IT.cur) { MZ_IT.cur[f] = v; MZ_IT.msg = ''; } };
+
+  E.mzItemPaint = function () {
+    var host = document.getElementById('mzItemHost');
+    var c = MZ_IT.cur;
+    if (!host || !c) return;
+    host.innerHTML = '<div class="e15-form-header"><div class="fh-left">'
+      + '<button class="e15-ib" onclick="ERP15.mzItems()" title="رجوع">' + I.back + '</button>'
+      + '<h1 class="e15-form-title">' + E.esc(c.name || 'صنف') + '</h1>'
+      + '<span class="e15-docnum e15-ltr" dir="ltr">' + E.esc(c.variant_code) + '</span></div>'
+      + '<div class="fh-actions">'
+      + '<button class="e15-btn" onclick="ERP15.mzItemLabel(\'' + E.esc(c.variant_code) + '\')">' + I.print + 'طباعة ليبل</button>'
+      + '<button class="e15-btn" onclick="ERP15.mzItems()">إلغاء</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.mzItemSave()"' + (MZ_IT.busy ? ' disabled' : '') + '>حفظ</button>'
+      + '</div></div>'
+      + '<section class="mz-form-section"><h2 class="mz-section-title">بيانات الصنف</h2>'
+      + '<div class="mz-grid4">'
+      + '<div class="mz-field"><label>اسم الصنف</label><input value="' + E.esc(c.name) + '" oninput="ERP15.mzItemSet(\'name\',this.value)"></div>'
+      + '<div class="mz-field"><label>كود المنتج</label><input value="' + E.esc(c.product_code) + '" disabled></div>'
+      + '<div class="mz-field"><label>كود المتغير</label><input value="' + E.esc(c.variant_code) + '" disabled></div>'
+      + '<div class="mz-field"><label>الباركود</label><input value="' + E.esc(c.barcode) + '" oninput="ERP15.mzItemSet(\'barcode\',this.value)" dir="ltr"></div>'
+      + '<div class="mz-field"><label>سعر الشراء (الأساسي)</label><input type="number" step="0.01" value="' + mzPlain_(c.base_price) + '" oninput="ERP15.mzItemSet(\'base_price\',this.value)"></div>'
+      + '<div class="mz-field"><label>سعر البيع</label><input type="number" step="0.01" value="' + mzPlain_(c.price) + '" oninput="ERP15.mzItemSet(\'price\',this.value)"></div>'
+      + '</div>'
+      + '<p class="mz-note">الباركود هنا اختياري — لو سيبته فاضي، الليبل بيطبع ويشفّر كود الصنف نفسه.</p>'
+      + (MZ_IT.err ? '<p class="mz-err">' + E.esc(MZ_IT.err) + '</p>' : '')
+      + (MZ_IT.msg ? '<p class="mz-ok">' + E.esc(MZ_IT.msg) + '</p>' : '')
+      + '</section>';
+  };
+
+  E.mzItemSave = function () {
+    var sb = mzSb_();
+    var c = MZ_IT.cur;
+    if (!sb || !c) return;
+    if (!String(c.name || '').trim()) { MZ_IT.err = 'اسم الصنف مطلوب'; E.mzItemPaint(); return; }
+    MZ_IT.busy = true; MZ_IT.err = ''; MZ_IT.msg = '';
+    E.mzItemPaint();
+    var steps = [];
+    steps.push(sb.rpc('rpc_update_product', {
+      p_code: c.product_code, p_name: c.name, p_base_price: Number(c.base_price) || 0,
+      p_sub_category_code: c.sub_category_code || null, p_image: null, p_description: c.description || null
+    }));
+    steps.push(sb.rpc('rpc_set_variant_sale_price', { p_code: c.variant_code, p_price: Number(c.price) || 0 }));
+    steps.push(sb.rpc('rpc_set_variant_barcode', { p_variant_code: c.variant_code, p_barcode: String(c.barcode || '').trim() || null }));
+    Promise.all(steps).then(function (rs) {
+      var bad = rs.filter(function (r) { return r && r.error; })[0];
+      if (bad) throw bad.error;
+      MZ_IT.busy = false;
+      MZ_IT.msg = 'اتحفظ الصنف';
+      E.mzItemPaint();
+      E.mzItLoad();
+    }).catch(function (e) {
+      MZ_IT.busy = false;
+      MZ_IT.err = (e && e.message) || 'تعذّر الحفظ';
+      E.mzItemPaint();
+    });
+  };
+
   /* ---------------- label printing (sizes + barcode) ---------------- */
   E.LABEL_PRESETS = {
     '50x30': { label: '50 × 30 مم', w: 50, h: 30, cols: 3 },
