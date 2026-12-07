@@ -638,28 +638,7 @@
 })();
 
 
-/* v33 — trial/plan notice bar above the top bar (geometry measured from Manzuma live) */
-(function(){
-  try{
-    if(document.querySelector('.mz-trial')) return;
-    var per = (document.getElementById('hdrPeriodText')||{}).textContent || '';
-    per = (per||'').trim();
-    if(!per || per==='—') per = 'ديسمبر ٢٠٢٦';
-    var d = document.createElement('div');
-    d.className = 'mz-trial';
-    d.setAttribute('role','status');
-    d.innerHTML = '<div class="mz-trial__msg">'
-      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>'
-      + '<span class="mz-trial__title">الفترة المحاسبية الحالية</span>'
-      + '<span class="mz-trial__sub">' + per + '</span>'
-      + '</div>'
-      + '<a class="mz-trial__action" href="#hubsettings">عرض الباقات'
-      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg></a>';
-    var top = document.querySelector('.mz-top');
-    if(top && top.parentNode) top.parentNode.insertBefore(d, top);
-    else document.body.insertBefore(d, document.body.firstChild);
-  }catch(e){}
-})();
+/* v36 - the top notice bar was removed at Saif's request: no yellow strip above the top bar, ever */
 
 
 /* v34 - rail must never trap the user: bigger toggle with a tooltip, logo click expands */
@@ -679,4 +658,27 @@
   }, true);
   if(document.readyState!=='loading') bind(); else document.addEventListener('DOMContentLoaded', bind);
   setInterval(bind, 1500);
+})();
+
+
+/* v36 - pending count as a badge on the bell, instead of a yellow strip */
+(function(){
+  function count(){
+    var n=0;
+    document.querySelectorAll('.mz-ops .mz-kpi, .mz-kpi').forEach(function(c){
+      var t=(c.textContent||'');
+      if(t.indexOf('مراجعة')>-1 || t.indexOf('اعتماد')>-1){
+        var m=t.match(/(\d+)/); if(m) n+=parseInt(m[1],10)||0;
+      }
+    });
+    return n;
+  }
+  function paint(){
+    var b=document.getElementById('mzBell'); if(!b) return;
+    var n=count(); var badge=b.querySelector('.mz-badge');
+    if(!n){ if(badge) badge.remove(); return; }
+    if(!badge){ badge=document.createElement('span'); badge.className='mz-badge'; b.appendChild(badge); }
+    badge.textContent=n>99?'99+':String(n);
+  }
+  setInterval(paint, 1200);
 })();
