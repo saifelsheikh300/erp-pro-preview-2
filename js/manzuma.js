@@ -179,7 +179,7 @@
       return '<div class="mz-grp' + (isOpen ? ' open' : '') + (g.k && active === g.k ? ' on' : '') + '" data-grp="' + i + '">'
         + svg(g.ic) + '<span class="lab">' + g.n + '</span>'
         + (g.soon ? '<span class="mz-soonchip">قريباً</span>' : '')
-        + ((g.kids && g.kids.length) ? '<span class="chev">' + svg(IC.chev) + '</span>' : '')
+        + ((g.kids && g.kids.length) ? '<span class="chev">' + svg('<path d="m6 9 6 6 6-6"/>') + '</span>' : '')
         + '</div>' + kids;
     }).join('');
     side.innerHTML = '<div class="mz-side-hd"><span class="t">' + (crumbs.n || 'الصفحة الرئيسية') + '</span>'
@@ -341,6 +341,10 @@
     bar.innerHTML = '<div class="mz-top-in">'
       + '<div class="mz-top-r"><a class="mz-logo-e" id="mzLogo" title="ERP Pro">E</a></div>'
       + '<div class="mz-top-l">'
+      + '<div class="mz-search" id="mzSearchBox">'
+      + '<span class="ic">' + svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/>') + '</span>'
+      + '<input id="mzSearch" placeholder="ابحث أو اكتب أمرًا (Ctrl + G)" readonly></div>'
+      + '<span class="mz-vdiv"></span>'
       + '<div class="mz-user" id="mzUser"><span class="mz-uname">سيف الشيخ</span>'
       + '<span class="mz-uchev">' + svg('<path d="m6 9 6 6 6-6"/>') + '</span><span class="mz-av">س</span>'
       + '<div class="mz-umenu" id="mzUMenu">'
@@ -349,10 +353,6 @@
       + '<div class="mi" id="mzAcct">' + svg('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>') + '<span>إعدادات الشركة</span></div>'
       + '</div></div>'
       + '<button class="mz-icon-btn" id="mzBell" title="الإشعارات">' + svg('<path d="M12 3a6 6 0 0 0-6 6v4l-1.6 3h15.2L18 13V9a6 6 0 0 0-6-6z"/><path d="M10 19a2 2 0 0 0 4 0"/>') + '</button>'
-      + '<div class="mz-search" id="mzSearchBox">'
-      + '<span class="ic">' + svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/>') + '</span>'
-      + '<input id="mzSearch" placeholder="ابحث أو اكتب أمرًا (Ctrl + G)" readonly></div>'
-      + '<span class="mz-vdiv"></span>'
       + '</div></div>';
     var banner = document.getElementById('mzBanner');
     var alerts = sysAlerts();
