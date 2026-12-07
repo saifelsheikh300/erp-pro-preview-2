@@ -970,3 +970,7 @@ body.mz .mz-search .kbd{ display:inline-flex; align-items:center; justify-conten
   font-size:10.5px; color:#98a2b3; font-family:var(--mz-mono); }
 body.mz .mz-search input{ order:1; }
 body.mz .mz-search .ic{ order:2; }
+
+/* ---- v32: إلغاء الحشو المزدوج ---- */
+body.mz .e15-page.mz-dash{ padding:28px; }
+body.mz .mz-dash .mz-ops{ gap:12px; }
