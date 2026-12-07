@@ -33,7 +33,7 @@
   function S(n, sub) { return { n: n, sub: sub }; }
 
   var GROUPS = [
-    { n: 'لوحة التحكم', ic: IC.dash, k: 'desktop', kids: [] },
+    { n: 'الصفحة الرئيسية', ic: IC.dash, k: 'home', kids: [] },
     { n: 'المبيعات', ic: IC.sales, kids: [
       I('customers', 'العملاء'), I('quotations', 'عروض الأسعار'), I('orders', 'أوامر البيع'),
       I(null, 'إذونات التسليم'), I('invoices', 'فواتير المبيعات'), I(null, 'إشعارات دائنة'),
@@ -182,7 +182,10 @@
         + ((g.kids && g.kids.length) ? '<span class="chev">' + svg(IC.chev) + '</span>' : '')
         + '</div>' + kids;
     }).join('');
-    side.innerHTML = '<div class="brand"><div class="logo"></div><div><div class="t"></div><div class="s"></div></div></div>'
+    side.innerHTML = '<div class="mz-side-hd"><span class="t">' + (crumbs.n || 'الصفحة الرئيسية') + '</span>'
+      + '<button class="mz-burger" data-foot="collapse" title="طي القائمة الجانبية">'
+      + svg('<path d="M4 7h16M4 12h16M4 17h16"/>') + '</button></div>'
+      + '<div class="brand"><div class="logo"></div><div><div class="t"></div><div class="s"></div></div></div>'
       + '<div class="groups">' + groups + '</div>'
       + '<div class="foot"><div class="row" data-foot="settings">' + svg(IC.gear) + '<span>الإعدادات</span></div>'
       + '<div class="row" data-foot="lang">' + svg(IC.globe) + '<span>English</span></div>'
@@ -261,7 +264,8 @@
     render();
     try {
       if (k && HUBS[k]) return hub(k);
-      if (k === 'desktop' && E.dashboard) { E.dashboard(); return; }
+      if (k === 'home' && E.homeShortcuts) { E.homeShortcuts(); return; }
+      if (k === 'kpi' && E.dashboard) { E.dashboard(); return; }
       if (k && k.charAt(0) !== '#') { window.navigate(k); return; }
       if (!k) return soon(label, group);
       hub(k);
@@ -334,15 +338,21 @@
     var bar = document.createElement('div');
     bar.id = 'mzTop';
     bar.className = 'mz-top';
-    bar.innerHTML = '<div class="right">'
-      + '<div class="mz-crumb" id="mzCrumb"><b>لوحة التحكم</b></div></div>'
-      + '<div class="left"><div class="mz-search" id="mzSearchBox"><span>' + svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/>') + '</span>'
-      + '<input id="mzSearch" placeholder="ابحث في الصفحات، الإجراءات، الإعدادات…" readonly><span class="kbd">⌘K</span></div>'
-      + '<div class="mz-ai" id="mzAI">' + svg('<path d="m12 3 1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/>') + 'مساعدك الذكي</div>'
+    bar.innerHTML = '<div class="mz-top-in">'
+      + '<div class="mz-top-r"><a class="mz-logo-e" id="mzLogo" title="ERP Pro">E</a></div>'
+      + '<div class="mz-top-l">'
+      + '<div class="mz-user" id="mzUser"><span class="mz-av">س</span><span class="mz-uname">سيف الشيخ</span>'
+      + '<span class="mz-uchev">' + svg('<path d="m6 9 6 6 6-6"/>') + '</span>'
+      + '<div class="mz-umenu" id="mzUMenu">'
+      + '<div class="mi" id="mzDark">' + svg('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>') + '<span>الوضع الداكن</span></div>'
+      + '<div class="mi" id="mzAI">' + svg('<path d="m12 3 1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/>') + '<span>المساعد الذكي</span></div>'
+      + '<div class="mi" id="mzAcct">' + svg('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>') + '<span>إعدادات الشركة</span></div>'
+      + '</div></div>'
       + '<button class="mz-icon-btn" id="mzBell" title="الإشعارات">' + svg('<path d="M12 3a6 6 0 0 0-6 6v4l-1.6 3h15.2L18 13V9a6 6 0 0 0-6-6z"/><path d="M10 19a2 2 0 0 0 4 0"/>') + '</button>'
-      + '<button class="mz-icon-btn" id="mzDark" title="الوضع الداكن">' + svg('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>') + '</button>'
-      + '<button class="mz-icon-btn" id="mzAcct" title="حساب الشركة">' + svg('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>') + '</button>'
-      + '</div>';
+      + '<div class="mz-search" id="mzSearchBox">'
+      + '<input id="mzSearch" placeholder="ابحث أو اكتب أمرًا (Ctrl + G)" readonly>'
+      + '<span class="ic">' + svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/>') + '</span></div>'
+      + '</div></div>';
     var banner = document.getElementById('mzBanner');
     var alerts = sysAlerts();
     if (!alerts.length) {
@@ -363,6 +373,9 @@
 
     var box = document.getElementById('mzSearchBox');
     if (box) box.addEventListener('click', openCmd);
+    var user = document.getElementById('mzUser');
+    if (user) user.addEventListener('click', function (e) { e.stopPropagation(); user.classList.toggle('open'); });
+    document.addEventListener('click', function () { var u = document.getElementById('mzUser'); if (u) u.classList.remove('open'); });
     var ai = document.getElementById('mzAI');
     if (ai) ai.addEventListener('click', function () { toast('المساعد الذكي هيفتح مع باقة منجز'); });
     var bell = document.getElementById('mzBell');
@@ -507,9 +520,9 @@
         if (document.querySelector('.mz-dash')) return;
         var t = (document.getElementById('pageTitle') || {}).textContent || '';
         if (/سطح المكتب|Desktop|الرئيسية/.test(t) || !document.querySelector('#app .e15-page')) {
-          active = 'desktop'; open['لوحة التحكم'] = true; crumbs = { g: 'لوحة التحكم', n: 'لوحة التحكم' };
-          LS.set('mz_active', 'desktop'); LS.set('mz_crumb', crumbs);
-          E.dashboard(); render();
+          active = 'home'; crumbs = { g: '', n: 'الصفحة الرئيسية' };
+          LS.set('mz_active', 'home'); LS.set('mz_crumb', crumbs);
+          if (E.homeShortcuts) E.homeShortcuts(); render();
         }
       } catch (e) {}
     }, 600);
@@ -535,3 +548,4 @@
   E.mzSoon = soon;
   E.mzSetActive = function (k) { active = k; render(); };
 })();
+
