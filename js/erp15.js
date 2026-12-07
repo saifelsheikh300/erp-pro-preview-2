@@ -151,6 +151,13 @@
 
   /* ---------------- منظومة dashboard — rebuilt to their real page (11 sections) ---------------- */
   var DASH_TABS = [['overview', 'نظرة عامة'], ['sales', 'المبيعات'], ['purchases', 'المشتريات'], ['finance', 'المالية'], ['inventory', 'المخزون']];
+  var MZ_TAB_ICON = {
+    overview: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M3 19h18"/></svg>',
+    sales: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18.5h16M6.5 15l3-3 2.5 2 5-6"/><path d="M14 8h3v3"/></svg>',
+    purchases: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h2l1.5 9h9.5l2-6H7"/><circle cx="9.5" cy="18" r="1.3"/><circle cx="16.5" cy="18" r="1.3"/></svg>',
+    finance: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16M6 8V6l6-3 6 3v2M6 18h12M5 21h14M8 9v7M12 9v7M16 9v7"/></svg>',
+    inventory: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 8 8-4 8 4-8 4zM4 8v8l8 4 8-4V8M12 12v8"/></svg>'
+  };
   var DASH_PERIODS = ['هذا الشهر', 'هذا الربع', 'هذا العام', 'مخصص'];
   var _dashTab = 'overview', _dashPeriod = 'هذا الشهر';
 
@@ -289,7 +296,7 @@
 
     var mods = '<div class="mz-mods">' + DASH_TABS.map(function (t) {
       return '<button class="mz-mtab' + (tab === t[0] ? ' on' : '') + '" onclick="ERP15.dashTab(\'' + t[0] + '\')">'
-        + '<span class="ic">' + I.doc + '</span>' + t[1] + '</button>';
+        + '<span class="ic">' + (MZ_TAB_ICON[t[0]] || I.doc) + '</span>' + t[1] + '</button>';
     }).join('') + '</div>';
 
     var body = '';
