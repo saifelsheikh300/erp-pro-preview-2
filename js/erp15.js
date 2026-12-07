@@ -486,6 +486,7 @@
     return '<span class="e15-chip ' + cls + '"><i class="dot"></i>' + E.esc(s || 'غير مسدد') + '</span>';
   }
   function mzNum_(v) { return E.money(Number(v) || 0); }
+  function mzPlain_(v) { return nf_(Number(v) || 0); }
   function mzDay_(d) { return d ? E.date(String(d).slice(0, 10)) : '—'; }
 
   var MZ_INV_FILTERS = [
@@ -674,9 +675,9 @@
       + '<div class="mz-field"><label>التاريخ</label><input value="' + mzDay_(r.date) + '" disabled></div>'
       + '<div class="mz-field"><label>تاريخ الاستحقاق</label><input value="' + mzDay_(r.due) + '" disabled></div>'
       + '<div class="mz-field"><label>قناة البيع</label><input value="' + (r.channel === 'pos' ? 'نقطة بيع' : 'يدوي') + '" disabled></div>'
-      + '<div class="mz-field"><label>الإجمالي</label><input value="' + mzNum_(r.total) + '" disabled></div>'
-      + '<div class="mz-field"><label>المدفوع</label><input value="' + mzNum_(r.paid) + '" disabled></div>'
-      + '<div class="mz-field"><label>المتبقي</label><input value="' + mzNum_(r.remain) + '" disabled></div>'
+      + '<div class="mz-field"><label>الإجمالي</label><input value="' + mzPlain_(r.total) + '" disabled></div>'
+      + '<div class="mz-field"><label>المدفوع</label><input value="' + mzPlain_(r.paid) + '" disabled></div>'
+      + '<div class="mz-field"><label>المتبقي</label><input value="' + mzPlain_(r.remain) + '" disabled></div>'
       + '</div>'
       + '<p class="mz-note">لإضافة بنود على الفاتورة اضغط «تعديل» — البنود المسجّلة بتتقرأ من القاعدة زي ما هي.</p>'
       + '</section></div>';
@@ -743,7 +744,7 @@
     var posted = String(d.doc_status || '') === 'posted';
     var oldRows = (MZ_NEW.old || []).map(function (l) {
       return '<tr><td>' + E.esc(l.name || l.code) + '</td><td>' + E.esc(l.code) + '</td>'
-        + '<td class="num">' + mzNum_(l.qty) + '</td><td class="num">' + E.money(l.price) + '</td>'
+        + '<td class="num">' + mzPlain_(l.qty) + '</td><td class="num">' + E.money(l.price) + '</td>'
         + '<td class="num">' + E.money(Math.round(l.qty * l.price * 100) / 100) + '</td></tr>';
     }).join('');
     var opts = (MZ_NEW.items || []).map(function (x) {
@@ -774,9 +775,9 @@
       + '<div class="mz-field"><label>العميل</label><input value="' + E.esc(MZ_NEW.customer) + '" disabled></div>'
       + '<div class="mz-field"><label>التليفون</label><input value="' + E.esc(MZ_NEW.phone) + '" disabled></div>'
       + '<div class="mz-field"><label>التاريخ</label><input value="' + E.esc(mzDay_(d.invoice_date)) + '" disabled></div>'
-      + '<div class="mz-field"><label>الإجمالي</label><input value="' + mzNum_(d.total) + '" disabled></div>'
-      + '<div class="mz-field"><label>المدفوع</label><input value="' + mzNum_(d.paid) + '" disabled></div>'
-      + '<div class="mz-field"><label>المتبقي</label><input value="' + mzNum_(d.remaining) + '" disabled></div>'
+      + '<div class="mz-field"><label>الإجمالي</label><input value="' + mzPlain_(d.total) + '" disabled></div>'
+      + '<div class="mz-field"><label>المدفوع</label><input value="' + mzPlain_(d.paid) + '" disabled></div>'
+      + '<div class="mz-field"><label>المتبقي</label><input value="' + mzPlain_(d.remaining) + '" disabled></div>'
       + '<div class="mz-field"><label>الحالة</label><input value="' + E.esc(d.doc_status === 'posted' ? 'مرحّلة' : 'مسودة') + '" disabled></div>'
       + '</div>'
       + (posted ? '<p class="mz-err">الفاتورة مرحّلة — التعديل مقفول. لازم ترجعها مسودة الأول.</p>' : '')
