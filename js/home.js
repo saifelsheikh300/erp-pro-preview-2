@@ -52,7 +52,7 @@
       + '</div>';
     html += '</div></div>';
     document.getElementById('app').innerHTML = html;
-    var sb = window.supabaseClient;
+    var sb = (typeof supabaseClient !== 'undefined') ? supabaseClient : null;
     if (!sb) return;
     ['products', 'suppliers'].forEach(function (t) {
       try {
