@@ -33,10 +33,11 @@
 
   /* ---------------- formatting ---------------- */
   function nf_(n) {
-    var v = Number(n) || 0;
-    return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    var v = Math.round((Number(n) || 0) * 100) / 100;
+    return v.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   }
-  function int_(n) { return (Number(n) || 0).toLocaleString('en-US'); }
+  function int_(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function qty_(n) { return int_(n); }
   E.money = function (n, cur) { return '<span class="e15-ltr" dir="ltr"><bdi>' + (cur || 'ج.م') + '</bdi> ' + nf_(n) + '</span>'; };
   E.moneyPlain = function (n) { return nf_(n); };
   E.fmtDate = function (d) {
@@ -745,7 +746,7 @@
     var posted = String(d.doc_status || '') === 'posted';
     var oldRows = (MZ_NEW.old || []).map(function (l) {
       return '<tr><td>' + E.esc(l.name || l.code) + '</td><td>' + E.esc(l.code) + '</td>'
-        + '<td class="num">' + mzPlain_(l.qty) + '</td><td class="num">' + E.money(l.price) + '</td>'
+        + '<td class="num">' + qty_(l.qty) + '</td><td class="num">' + E.money(l.price) + '</td>'
         + '<td class="num">' + E.money(Math.round(l.qty * l.price * 100) / 100) + '</td></tr>';
     }).join('');
     var opts = (MZ_NEW.items || []).map(function (x) {
@@ -756,7 +757,7 @@
       return '<tr>'
         + '<td><select onchange="ERP15.mzNewLine(' + i + ',\'code\',this.value)"><option value="">اختر صنف</option>'
         + opts.replace('value="' + E.esc(l.code) + '"', 'value="' + E.esc(l.code) + '" selected') + '</select></td>'
-        + '<td><input type="number" min="0" step="0.01" value="' + (l.qty || '') + '" oninput="ERP15.mzNewLine(' + i + ',\'qty\',this.value)"></td>'
+        + '<td><input type="number" min="0" step="1" value="' + (l.qty ? qty_(l.qty) : '') + '" oninput="ERP15.mzNewLine(' + i + ',\'qty\',this.value)"></td>'
         + '<td><input type="number" min="0" step="0.01" value="' + (l.price || '') + '" oninput="ERP15.mzNewLine(' + i + ',\'price\',this.value)"></td>'
         + '<td class="num">' + E.money(lt) + '</td>'
         + '<td><button class="e15-ib" onclick="ERP15.mzNewDel(' + i + ')" title="حذف السطر">' + I.trash + '</button></td></tr>';
@@ -843,7 +844,7 @@
       return '<tr>'
         + '<td><select onchange="ERP15.mzNewLine(' + i + ',\'code\',this.value)"><option value="">اختر صنف</option>'
         + opts.replace('value="' + E.esc(l.code) + '"', 'value="' + E.esc(l.code) + '" selected') + '</select></td>'
-        + '<td><input type="number" min="0" step="0.01" value="' + (l.qty || '') + '" oninput="ERP15.mzNewLine(' + i + ',\'qty\',this.value)"></td>'
+        + '<td><input type="number" min="0" step="1" value="' + (l.qty ? qty_(l.qty) : '') + '" oninput="ERP15.mzNewLine(' + i + ',\'qty\',this.value)"></td>'
         + '<td><input type="number" min="0" step="0.01" value="' + (l.price || '') + '" oninput="ERP15.mzNewLine(' + i + ',\'price\',this.value)"></td>'
         + '<td class="num">' + E.money(lineTotal) + '</td>'
         + '<td><button class="e15-ib" onclick="ERP15.mzNewDel(' + i + ')" title="حذف السطر">' + I.trash + '</button></td></tr>';
@@ -983,7 +984,7 @@
         + '<td>' + E.esc(r.product_name || '') + (r.variant_label ? ' <span class="mz-sub">' + E.esc(r.variant_label) + '</span>' : '') + '</td>'
         + '<td class="num e15-ltr" dir="ltr">' + E.esc(code) + '</td>'
         + '<td>' + E.esc(r.sub_category_name || r.category_name || '') + '</td>'
-        + '<td class="num">' + mzPlain_(r.quantity) + '</td>'
+        + '<td class="num">' + qty_(r.quantity) + '</td>'
         + '<td class="num">' + E.money(r.item_price) + '</td>'
         + '<td>' + (r.is_low_stock ? '<span class="mz-chip mz-chip--warn">تحت الحد</span>' : '<span class="mz-chip">متاح</span>') + '</td>'
         + '<td class="mz-acts">'
@@ -1132,13 +1133,13 @@
       var d = res.data || {};
       MZ_CU.rows = d.rows || [];
       MZ_CU.total = Number(d.total || 0);
-      E.mzCuPaint();
+      E.mzCuListPaint();
     }).catch(function (e) {
       body.innerHTML = '<p class="mz-err">' + E.esc((e && e.message) || 'خطأ') + '</p>';
     });
   };
 
-  E.mzCuPaint = function () {
+  E.mzCuListPaint = function () {
     var body = document.getElementById('mzCuBody');
     if (!body) return;
     var rows = MZ_CU.rows.map(function (r) {
