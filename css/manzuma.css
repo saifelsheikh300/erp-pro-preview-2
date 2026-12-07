@@ -1160,3 +1160,44 @@ body.mz .mz-main table{ max-width:100%; }
 @media (max-width:820px){
   body.mz .mz-tablewrap table, body.mz .mz-tblwrap table{ min-width:620px; }
 }
+
+/* ---- v51: Manzuma footer + collapse control in the sidebar, no top-bar burger on desktop ---- */
+body.mz .mz-side{ transition: width .2s cubic-bezier(.4,0,.2,1); }
+body.mz .mz-main{ transition: margin-right .2s cubic-bezier(.4,0,.2,1); }
+
+/* the only open control below 1025: top bar start edge, never next to the avatar */
+body.mz .mz-menu-btn{ display:none; }
+@media (max-width:1024px){
+  body.mz .mz-menu-btn{ display:grid; place-items:center; width:44px; height:44px; min-width:44px; min-height:44px;
+    border:0; background:transparent; color:#475467; padding:0; cursor:pointer; border-radius:10px; }
+  body.mz .mz-menu-btn svg{ width:20px; height:20px; stroke-width:1.8; }
+  body.mz .mz-menu-btn:hover{ background:#f2f4f7; }
+  body.mz .mz-top-r{ gap:6px; }
+}
+@media (min-width:1025px){
+  body.mz .mz-menu-btn{ display:none !important; }
+  body.mz.side-collapsed .mz-side{ transform:none; }
+}
+
+/* footer geometry (Manzuma: 8px padding, 81px tall, flush to the bottom) */
+body.mz .mz-side .foot{ padding:8px; border-top:1px solid #e4e7ec; }
+body.mz .mz-side .foot .row{ display:flex; align-items:center; gap:8px; height:32px; padding:8px 12px;
+  border-radius:12px; font-size:13px; font-weight:500; color:#475467; background:transparent; border:0;
+  width:100%; text-align:right; cursor:pointer; transition:color .15s, background .15s, border-color .15s; }
+body.mz .mz-side .foot .row svg{ width:16px; height:16px; color:#475467; flex:0 0 16px; }
+body.mz .mz-side .foot .row:hover{ background:#f2f4f7; color:#172033; }
+body.mz .mz-foot-settings{ text-decoration:none; }
+body.mz .mz-foot-row{ display:flex; align-items:center; gap:4px; height:28px; padding:0 8px; margin-top:4px; }
+body.mz .mz-foot-row .row{ height:26px; padding:6px 12px; width:auto; }
+body.mz .mz-foot-row .mz-collapse-row{ width:28px; height:28px; min-width:28px; padding:6px; border-radius:12px;
+  justify-content:center; align-items:center; }
+body.mz .mz-foot-row .mz-collapse-row svg{ width:16px; height:16px; stroke-width:2; }
+body.mz .mz-foot-sp{ flex:1 1 auto; }
+body.mz .mz-collapse-row span{ display:none; }
+
+/* collapsed 64px rail: the same three controls, stacked and centred */
+body.mz.side-collapsed .mz-side .foot{ padding:8px 0; }
+body.mz.side-collapsed .mz-side .foot .row{ width:28px !important; height:28px; min-width:28px; padding:6px;
+  margin:0 auto 4px; justify-content:center; border-radius:12px; }
+body.mz.side-collapsed .mz-side .foot .row span{ display:none; }
+body.mz.side-collapsed .mz-foot-row{ display:block; padding:0; height:auto; margin:0; }
