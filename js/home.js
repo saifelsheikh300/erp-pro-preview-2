@@ -20,16 +20,16 @@
   E.homeShortcuts = function () {
     var S = E.store || {};
     var cnt = [
-      ['السلعة', n(S.items), 'inventory'],
-      ['العميل', n(S.customers), 'customers'],
-      ['المورد', n(S.suppliers), 'suppliers'],
-      ['فاتورة مبيعات', n(S.invoices), 'invoices']
+      ['السلعة', n(S.items), 'inventory', 'products'],
+      ['العميل', n(S.customers), 'customers', null],
+      ['المورد', n(S.suppliers), 'suppliers', 'suppliers'],
+      ['فاتورة مبيعات', n(S.invoices), 'invoices', null]
     ];
     var html = '<div class="mz-home"><div class="mz-hcard">';
     html += '<div class="mz-hhead"><div class="mz-htitle">اختصاراتك</div><div class="mz-hcnts">';
     cnt.forEach(function (c) {
       html += '<a class="mz-hcnt" href="javascript:void(0)" onclick="navigate(\'' + c[2] + '\')">'
-        + '<span class="l">' + c[0] + '</span><i class="ar">\u2197</i><b class="b">' + c[1] + '</b></a>';
+        + '<span class="l">' + c[0] + '</span><i class="ar">\u2197</i><b class="b" data-t="' + (c[3] || '') + '">' + c[1] + '</b></a>';
     });
     html += '</div></div>';
     html += '<div class="mz-hlead">المتصدرين</div>';
@@ -52,5 +52,16 @@
       + '</div>';
     html += '</div></div>';
     document.getElementById('app').innerHTML = html;
+    var sb = window.supabaseClient;
+    if (!sb) return;
+    ['products', 'suppliers'].forEach(function (t) {
+      try {
+        sb.from(t).select('id', { count: 'exact', head: true }).then(function (r) {
+          if (!r || r.error || typeof r.count !== 'number') return;
+          var b = document.querySelector('.mz-hcnt .b[data-t="' + t + '"]');
+          if (b) b.textContent = r.count;
+        });
+      } catch (e) {}
+    });
   };
 })();
