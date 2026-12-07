@@ -960,3 +960,13 @@ body.mz .mz-sec h2{ font-size:16.8px !important; font-weight:750 !important; }
 body.mz .mz-ops{ gap:12px; }
 body.mz .mz-op{ height:94px; padding:12px 14px; border-radius:12px; }
 body.mz .mz-start .grid > *{ height:84px; }
+
+/* ---- v31: آخر فرقين في الداشبورد + شريحة K⌘ ---- */
+body.mz .mz-dash{ padding:28px; }
+body.mz .mz-ops{ gap:12px; }
+body.mz .mz-op{ min-width:0; }
+body.mz .mz-search .kbd{ display:inline-flex; align-items:center; justify-content:center; order:0;
+  min-width:24px; height:20px; padding:0 5px; border:1px solid #e4e7ec; border-radius:5px; background:#fff;
+  font-size:10.5px; color:#98a2b3; font-family:var(--mz-mono); }
+body.mz .mz-search input{ order:1; }
+body.mz .mz-search .ic{ order:2; }
