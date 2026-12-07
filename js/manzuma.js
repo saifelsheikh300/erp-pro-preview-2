@@ -142,7 +142,7 @@
     try {
       var c = E.CO || {};
       var v2 = c.name || c.nameEn;
-      if (v2 && String(v2).trim()) return String(v2).trim();
+      if (v2 && String(v2).trim() && String(v2).trim() !== 'الشركة') return String(v2).trim();
       if (c.brand && String(c.brand).trim()) return String(c.brand).trim();
       if (E.companyName) { var v = E.companyName(); if (v && String(v).trim()) return String(v).trim(); }
     } catch (e) {}
