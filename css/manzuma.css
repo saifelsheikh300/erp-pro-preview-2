@@ -1319,3 +1319,5 @@ body.mz .mz-search{ width:217px; height:34px; }
 body.mz .mz-search .kbd{ order:3; }
 body.mz .mz-search .ic{ order:1; }
 body.mz .mz-search input{ order:2; text-align:right; }
+/* v71 - quick-action card exactly 123 tall, border-box */
+body.mz .mz-start{ height:123px !important; min-height:0 !important; box-sizing:border-box; padding:19px 24px !important; }
