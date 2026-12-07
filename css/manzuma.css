@@ -761,3 +761,14 @@ body.mz .mz-main{overflow-y:auto !important;}
 .mz-th--58 .th-tot span{font-size:10px;}
 .mz-th--58 .th-qr{margin:1px 0 0;}
 .mz-th--58 .th-foot{margin-top:1px;}
+
+/* ===== v21: items screen bits (pills, row actions, warn chip) ===== */
+body.mz .mz-pills{display:flex; gap:8px; flex-wrap:wrap; margin:0 0 14px;}
+body.mz .mz-pill{font:inherit; font-size:12.5px; padding:7px 14px; border-radius:9999px; border:1px solid #E4E7EC;
+  background:#fff; color:#475467; cursor:pointer;}
+body.mz .mz-pill.on{background:#111827; border-color:#111827; color:#fff; font-weight:700;}
+body.mz .mz-acts{display:flex; gap:4px; justify-content:flex-start;}
+body.mz .mz-acts .e15-ib{width:28px; height:28px;}
+body.mz .mz-chip--warn{background:#FEF3C7; color:#92400E; border-color:#FDE68A;}
+body.mz .mz-chip{display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:9999px;
+  font-size:11.5px; border:1px solid #E4E7EC; background:#F9FAFB; color:#475467;}
