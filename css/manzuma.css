@@ -1003,3 +1003,16 @@ body.mz .num, body.mz .e15-money, body.mz .mz-kpi .val, body.mz .mz-op b, body.m
 
 /* ---- v36: تباعد حروف الترحيب زي منظومة (-0.62px على 24.8) ---- */
 body.mz .mz-dash-head h1{ letter-spacing:-0.62px !important; }
+
+/* v37 items 2-7 */
+body.mz .mz-top-l{ gap:10px; }
+body.mz .mz-icon-btn{ width:28px; height:28px; }
+body.mz .mz-ai{ height:30px; padding:0 11px; border-radius:8px; font-size:12px; }
+body.mz .mz-dash-head .acts > *:first-child{ min-height:38px; background:#fff; border:1px solid #eef0f3; border-radius:10px; padding:7px 13px; font-size:13px; font-weight:600; color:#475467; display:inline-flex; align-items:center; gap:8px; }
+body.mz .mz-dash-head .acts svg{ width:16px; height:16px; }
+body.mz .mz-dash-head [class*=pill]{ height:32px; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:500; color:#475467; background:transparent; border:0; display:inline-flex; align-items:center; }
+body.mz .mz-dash-head [class*=pill].on{ background:#fff; color:#7c3aed; font-weight:600; border:0; box-shadow:none; }
+body.mz .mz-dash [class*=tabs]{ display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+body.mz .mz-tab{ height:44px; border-radius:8px; padding:10px 14px; font-size:12.16px; font-weight:650; color:#475467; background:transparent; display:flex; align-items:center; justify-content:center; gap:8px; }
+body.mz .mz-tab.on{ background:#f0eef8; color:#3d326d; }
+body.mz .mz-tab svg{ width:16px; height:16px; }
