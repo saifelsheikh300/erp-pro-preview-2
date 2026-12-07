@@ -1153,3 +1153,10 @@ body.mz .mz-burger-top{ display:inline-flex !important; align-items:center; just
   body.mz.mz-side-hidden .mz-main, body.mz.mz-side-hidden #app{ margin-right:0 !important; }
   body.mz .mz-overlay{ display:none !important; }
 }
+
+/* ---- v50: tables always scroll inside their own container ---- */
+body.mz .mz-tablewrap, body.mz .mz-tblwrap{ overflow-x:auto !important; max-width:100%; -webkit-overflow-scrolling:touch; }
+body.mz .mz-main table{ max-width:100%; }
+@media (max-width:820px){
+  body.mz .mz-tablewrap table, body.mz .mz-tblwrap table{ min-width:620px; }
+}
