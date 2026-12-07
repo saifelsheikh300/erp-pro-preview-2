@@ -1280,3 +1280,8 @@ body.mz .e15-page.mz-dash :where(span,div,p,b,strong,a,button,td,th,label,li){ f
 body.mz .e15-page.mz-dash .mz-qa, body.mz .e15-page.mz-dash .mz-qa *{ font-size:13px; }
 body.mz .e15-page.mz-dash .mz-kpi *, body.mz .e15-page.mz-dash .mz-ops *{ font-size:13px; }
 body.mz.side-collapsed #mzSide [data-foot="collapse"]{ width:36px !important; height:36px !important; }
+/* v64 - no yellow strip; pending count lives as a badge on the bell */
+body.mz .mz-trial{ display:none !important; }
+body.mz .mz-icon-btn{ position:relative; }
+body.mz .mz-badge{ position:absolute; top:2px; left:2px; min-width:15px; height:15px; padding:0 4px; border-radius:999px;
+  background:#dc2626; color:#fff; font-size:10px; font-weight:700; line-height:15px; text-align:center; }
