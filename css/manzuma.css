@@ -1043,3 +1043,10 @@ body.mz .mz-start .side h3{ font-size:15.2px !important; font-weight:750 !import
 body.mz .mz-period{ display:inline-flex; align-items:center; gap:4px; padding:3px; border-radius:10px; background:#f7f8fa; height:38px; }
 body.mz .mz-ptab{ height:32px; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:500; color:#475467; background:transparent; border:0; }
 body.mz .mz-ptab.on{ background:#fff; color:#7c3aed; font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+
+/* ---- v44: top bar control sizes matched to live Manzuma (avatar 40, icons 34, ai 34, search 220) ---- */
+body.mz .mz-top .mz-av{ width:40px; height:40px; border-radius:12px; }
+body.mz .mz-icon-btn{ width:34px; height:34px; }
+body.mz .mz-icon-btn svg{ width:18px; height:18px; }
+body.mz .mz-ai{ height:34px; padding:0 12px; font-size:12.8px; }
+body.mz .mz-top .mz-search{ width:220px; min-width:220px; flex:0 0 220px; height:34px; }
