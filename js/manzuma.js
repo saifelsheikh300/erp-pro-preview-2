@@ -151,9 +151,11 @@
         + '<div class="groups">' + GROUPS.map(function (g, i) {
             return '<div class="mz-grp ico' + (g.k && active === g.k ? ' on' : '') + '" data-grp="' + i + '" title="' + g.n + '">' + svg(g.ic) + '</div>';
           }).join('') + '</div>'
-        + '<div class="foot"><div class="row" data-foot="settings" title="الإعدادات">' + svg(IC.gear) + '</div>'
-        + '<div class="row mz-collapse-row" data-foot="collapse" title="توسيع القائمة الجانبية">'
-        + svg('<path d="M9 6l6 6-6 6"/><path d="M4 4v16"/>') + '</div></div>';
+        + '<div class="foot">'
+        + '<button class="row" data-foot="settings" title="الإعدادات" aria-label="الإعدادات">' + svg(IC.gear) + '</button>'
+        + '<button class="row" data-foot="lang" title="English" aria-label="English">' + svg(IC.globe) + '</button>'
+        + '<button class="row mz-collapse-row" data-foot="collapse" title="توسيع القائمة" aria-label="توسيع القائمة">'
+        + svg('<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m10 15-3-3 3-3"/>') + '</button></div>';
       document.body.appendChild(side);
       side.querySelectorAll('.mz-grp').forEach(function (el) {
         el.addEventListener('click', function () {
@@ -168,7 +170,9 @@
         el.addEventListener('click', function () {
           var f = el.getAttribute('data-foot');
           if (f === 'settings') go('#hubsettings', 'الإعدادات', 'الإعدادات');
-          else { document.body.classList.remove('side-collapsed'); LS.set('mz_collapsed', false); render(); }
+          else if (f === 'lang') toast('واجهة English هتتفعّل مع ملفات الترجمة');
+          else if (window.innerWidth <= 1024) { document.body.classList.remove('drawer-open'); }
+          else { document.body.classList.remove('side-collapsed'); LS.set('mz_collapsed', false); try { localStorage.setItem('mzSideHidden','0'); } catch (e) {} render(); }
         });
       });
       return;
@@ -187,10 +191,13 @@
       + '<div class="mz-tenant"><span class="av">E</span><span class="nm">Elsharkawy</span><span class="chev">' + svg('<path d="m6 9 6 6 6-6"/>') + '</span></div>'
       + '<div class="brand"><div class="logo"></div><div><div class="t"></div><div class="s"></div></div></div>'
       + '<div class="groups">' + groups + '</div>'
-      + '<div class="foot"><div class="row" data-foot="settings">' + svg(IC.gear) + '<span>الإعدادات</span></div>'
-      + '<div class="row" data-foot="lang">' + svg(IC.globe) + '<span>English</span></div>'
-      + '<div class="row mz-collapse-row" data-foot="collapse" title="طي القائمة الجانبية">'
-      + svg('<path d="M15 6l-6 6 6 6"/><path d="M20 4v16"/>') + '<span>طي القائمة</span></div></div>';
+      + '<div class="foot">'
+      + '<a class="row mz-foot-settings" data-foot="settings" href="#hubsettings">' + svg(IC.gear) + '<span>الإعدادات</span></a>'
+      + '<div class="mz-foot-row">'
+      + '<button class="row mz-foot-lang" data-foot="lang">' + svg(IC.globe) + '<span>English</span></button>'
+      + '<span class="mz-foot-sp"></span>'
+      + '<button class="row mz-collapse-row" data-foot="collapse" title="طي القائمة" aria-label="طي القائمة">'
+      + svg('<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m8 9 3 3-3 3"/>') + '</button></div></div>';
     document.body.appendChild(side);
 
     side.querySelectorAll('.mz-grp').forEach(function (el) {
@@ -219,12 +226,15 @@
       });
     });
     side.querySelectorAll('[data-foot]').forEach(function (el) {
-      el.addEventListener('click', function () {
+      el.addEventListener('click', function (e) {
         var f = el.getAttribute('data-foot');
-        if (f === 'settings') go('#hubsettings', 'الإعدادات', 'الإعدادات');
+        if (f === 'settings') { e.preventDefault(); go('#hubsettings', 'الإعدادات', 'الإعدادات'); }
         else if (f === 'collapse') {
+          if (window.innerWidth <= 1024) { document.body.classList.remove('drawer-open'); return; }
           document.body.classList.toggle('side-collapsed');
-          LS.set('mz_collapsed', document.body.classList.contains('side-collapsed'));
+          var col = document.body.classList.contains('side-collapsed');
+          LS.set('mz_collapsed', col);
+          try { localStorage.setItem('mzSideHidden', col ? '1' : '0'); } catch (err2) {}
           render();
         }
         else toast('واجهة English هتتفعّل مع ملفات الترجمة');
@@ -339,7 +349,7 @@
     bar.id = 'mzTop';
     bar.className = 'mz-top';
     bar.innerHTML = '<div class="mz-top-in">'
-      + '<div class="mz-top-r"><div class="mz-crumb" id="mzCrumb"><b>' + (crumbs.n || 'لوحة التحكم') + '</b></div></div>'
+      + '<div class="mz-top-r"><button class="mz-menu-btn" id="mzDrawerBtn" aria-label="القائمة" title="القائمة">' + svg('<path d="M4 6h16M4 12h16M4 18h16"/>') + '</button><div class="mz-crumb" id="mzCrumb"><b>' + (crumbs.n || 'لوحة التحكم') + '</b></div></div>'
       + '<div class="mz-top-l">'
       + '<div class="mz-search" id="mzSearchBox">'
       + '<span class="kbd">\u2318K</span>'
@@ -351,7 +361,6 @@
       + '<div class="mz-user" id="mzUser"><span class="mz-av">' + svg('<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>') + '</span>'
       + '<div class="mz-umenu" id="mzUMenu"><div class="mi" id="mzAcct">' + svg('<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>') + '<span>إعدادات الشركة</span></div></div>'
       + '</div>'
-      + '<button class="mz-burger mz-burger-top" id="mzDrawerBtn" aria-label="القائمة">' + svg('<path d="M4 6h16M4 12h16M4 18h16"/>') + '</button>'
       + '</div></div>';
     var banner = document.getElementById('mzBanner');
     var alerts = sysAlerts();
@@ -394,13 +403,14 @@
     }
     var dbtn = document.getElementById('mzDrawerBtn');
     try {
-      if (localStorage.getItem('mzSideHidden') === '1') document.body.classList.add('mz-side-hidden');
+      if (LS.get('mz_collapsed', false) === true && window.innerWidth > 1024) document.body.classList.add('side-collapsed');
     } catch (err) {}
     if (dbtn) dbtn.addEventListener('click', function (e) {
       e.stopPropagation();
       if (window.innerWidth > 1024) {
-        var hidden = document.body.classList.toggle('mz-side-hidden');
-        try { localStorage.setItem('mzSideHidden', hidden ? '1' : '0'); } catch (err) {}
+        document.body.classList.toggle('side-collapsed');
+        LS.set('mz_collapsed', document.body.classList.contains('side-collapsed'));
+        render();
       } else {
         document.body.classList.toggle('drawer-open');
       }
