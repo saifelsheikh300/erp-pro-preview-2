@@ -1038,3 +1038,8 @@ body.mz .mz-dash-head p{ font-size:12.8px !important; line-height:1.55 !importan
 body.mz .mz-sec .mz-eyebrow{ font-size:9.92px; line-height:1.55; }
 body.mz .mz-sec h2{ color:#172033 !important; line-height:1.55 !important; margin:3.6px 0 0 !important; }
 body.mz .mz-start .side h3{ font-size:15.2px !important; font-weight:750 !important; line-height:1.55; }
+
+/* ---- v43: period group track matched to live Manzuma ---- */
+body.mz .mz-period{ display:inline-flex; align-items:center; gap:4px; padding:3px; border-radius:10px; background:#f7f8fa; height:38px; }
+body.mz .mz-ptab{ height:32px; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:500; color:#475467; background:transparent; border:0; }
+body.mz .mz-ptab.on{ background:#fff; color:#7c3aed; font-weight:600; box-shadow:0 1px 3px rgba(0,0,0,.08); }
