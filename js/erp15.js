@@ -282,7 +282,7 @@
       + eyebrow('مركز إدارة الأعمال')
       + '<h1>' + greet + '، سيف</h1>'
       + '<p>' + E.esc((E.companyName() ? E.companyName() + ' — ' : '') + 'ملخص مالي وتشغيلي مباشر') + '</p></div>'
-      + '<div class="acts"><button class="mz-customize" onclick="ERP15.mzGo(\'#hubsettings\',\'الإعدادات\',\'الإعدادات\')">تخصيص لوحة المعلومات</button>'
+      + '<div class="acts"><button class="mz-customize" onclick="ERP15.mzGo(\'#hubsettings\',\'الإعدادات\',\'الإعدادات\')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span>تخصيص لوحة المعلومات</button>'
       + '<div class="mz-period">' + DASH_PERIODS.map(function (p) {
           return '<button class="mz-ptab' + (period === p ? ' on' : '') + '" onclick="ERP15.dashPeriod(\'' + p + '\')">' + p + '</button>';
         }).join('') + '</div></div></div>';
