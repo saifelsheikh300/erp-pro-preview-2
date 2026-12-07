@@ -145,7 +145,7 @@
     var side = document.createElement('aside');
     side.id = 'mzSide';
     side.className = 'mz-side';
-    var collapsed = document.body.classList.contains('side-collapsed');
+    var collapsed = document.body.classList.contains('side-collapsed') && window.innerWidth > 1024;
     if (collapsed) {
       side.innerHTML = '<div class="brand"><div class="logo"></div></div>'
         + '<div class="groups">' + GROUPS.map(function (g, i) {
@@ -437,6 +437,16 @@
       window.addEventListener('hashchange', function () {
         document.body.classList.remove('drawer-open');
       });
+      var _lastNarrow = window.innerWidth <= 1024;
+      window.addEventListener('resize', function () {
+        var narrow = window.innerWidth <= 1024;
+        if (narrow === _lastNarrow) return;
+        _lastNarrow = narrow;
+        document.body.classList.remove('drawer-open');
+        if (narrow) document.body.classList.remove('side-collapsed');
+        else if (LS.get('mz_collapsed', false) === true) document.body.classList.add('side-collapsed');
+        render();
+      });
     }
   }
 
@@ -585,6 +595,7 @@
   function boot() {
     document.body.classList.add('mz');
     document.documentElement.classList.add('mz-html');
+    document.body.classList.remove('mz-side-hidden');
     if (LS.get('mz_dark', false)) document.body.classList.add('dark');
     if (LS.get('mz_collapsed', false)) document.body.classList.add('side-collapsed');
     var a = app();
