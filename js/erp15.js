@@ -864,10 +864,10 @@
       var el = document.getElementById(id);
       if (!el || !window.JsBarcode) return;
       try {
-        window.JsBarcode(el, val, { format: fmt, width: scale || 1.4, height: height || 34, displayValue: true,
+        window.JsBarcode(el, val, { format: fmt, width: scale || 1.4, height: height || 34, displayValue: false,
           fontSize: 9, margin: 0, textMargin: 1, font: 'monospace' });
       } catch (e) {
-        try { window.JsBarcode(el, val, { format: 'CODE128', width: 1.2, height: height || 30, displayValue: true, fontSize: 9, margin: 0 }); } catch (e2) {}
+        try { window.JsBarcode(el, val, { format: 'CODE128', width: 1.2, height: height || 30, displayValue: false, fontSize: 9, margin: 0 }); } catch (e2) {}
       }
     }, 30);
     return svg;
@@ -879,8 +879,7 @@
     return '<div class="mz-lbl" style="width:' + cfg.w + 'mm;height:' + cfg.h + 'mm">'
       + (cfg.showCompany && nm ? '<div class="mz-lbl__co">' + E.esc(nm) + '</div>' : '')
       + '<div class="mz-lbl__name">' + E.esc(it.name || '') + '</div>'
-      + (String(it.barcode || '') && String(it.barcode) !== String(it.code || '') ? '<div class="mz-lbl__code">' + E.esc(it.code || '') + '</div>' : '')
-      + '<div class="mz-lbl__bc">' + barcodeSVG_(String(it.barcode || it.code || ''), Math.max(18, Math.round(cfg.h * 0.9)), cfg.w > 45 ? 1.5 : 1.2) + '</div>'
+      + '<div class="mz-lbl__bc">' + barcodeSVG_(String(it.code || it.barcode || ''), Math.max(18, Math.round(cfg.h * 0.9)), cfg.w > 45 ? 1.5 : 1.2) + '</div>'
       + '<div class="mz-lbl__code mz-lbl__code--val">' + E.esc(String(it.barcode || it.code || '')) + '</div>'
       + (cfg.showPrice && Number(it.price) > 0 ? '<div class="mz-lbl__price">' + E.money(it.price) + '</div>' : '')
       + '</div>';
