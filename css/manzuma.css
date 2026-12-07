@@ -1000,3 +1000,6 @@ body.mz select, body.mz textarea, body.mz td, body.mz th, body.mz li{
 body.mz .num, body.mz .e15-money, body.mz .mz-kpi .val, body.mz .mz-op b, body.mz .mz-hcnt .b, body.mz .mz-search .kbd{
   font-family:"JetBrains Mono",ui-monospace,monospace;
 }
+
+/* ---- v36: تباعد حروف الترحيب زي منظومة (-0.62px على 24.8) ---- */
+body.mz .mz-dash-head h1{ letter-spacing:-0.62px !important; }
