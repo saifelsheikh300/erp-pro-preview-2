@@ -990,3 +990,13 @@ body.mz{ padding:48px 0 0 0 !important; }
 @font-face{font-family:"JetBrains Mono";font-style:normal;font-display:swap;font-weight:500;src:url("../fonts/mono-500.woff2") format("woff2");}
 body.mz{ font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif !important; }
 body.mz .num, body.mz .e15-money, body.mz .mz-kpi .val, body.mz .mz-op b{ font-family:"JetBrains Mono",ui-monospace,monospace; }
+
+/* ---- v35: فرض خط منظومة على كل عنصر ---- */
+body.mz, body.mz div, body.mz span, body.mz p, body.mz a, body.mz b, body.mz i, body.mz small, body.mz label,
+body.mz h1, body.mz h2, body.mz h3, body.mz h4, body.mz h5, body.mz h6, body.mz button, body.mz input,
+body.mz select, body.mz textarea, body.mz td, body.mz th, body.mz li{
+  font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif;
+}
+body.mz .num, body.mz .e15-money, body.mz .mz-kpi .val, body.mz .mz-op b, body.mz .mz-hcnt .b, body.mz .mz-search .kbd{
+  font-family:"JetBrains Mono",ui-monospace,monospace;
+}
