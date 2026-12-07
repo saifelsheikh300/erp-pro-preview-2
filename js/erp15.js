@@ -5370,9 +5370,11 @@
 
   E.mzPerMonth = function (v) { MZ_PER.month = v; MZ_PER.summary = null; MZ_PER.msg = ''; E.mzPerPaint(); };
 
+  E.mzPerMonthOk = function () { return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(MZ_PER.month || '').trim()); };
+
   E.mzPerPreview = function () {
     var sb = jnSb_();
-    if (!MZ_PER.month) return;
+    if (!E.mzPerMonthOk()) { MZ_PER.msg = 'اكتب الفترة بالشكل 2026-12 (سنة-شهر).'; MZ_PER.summary = null; E.mzPerPaint(); return; }
     MZ_PER.busy = true; MZ_PER.msg = ''; E.mzPerPaint();
     sb.rpc('rpc_period_summary', { p_period_label: MZ_PER.month }).then(function (r) {
       MZ_PER.busy = false;
@@ -5383,7 +5385,7 @@
   };
 
   E.mzPerClose = function () {
-    if (!MZ_PER.month) return;
+    if (!E.mzPerMonthOk()) { MZ_PER.msg = 'اكتب الفترة بالشكل 2026-12 (سنة-شهر).'; E.mzPerPaint(); return; }
     var sb = jnSb_();
     var cur = MZ_PER.rows.filter(function (p) { return p.period_label === MZ_PER.month && p.closed; })[0];
     if (cur) { MZ_PER.msg = 'الفترة ' + MZ_PER.month + ' مقفولة بالفعل.'; E.mzPerPaint(); return; }
@@ -5419,12 +5421,17 @@
       + '</div>';
     var sum = '';
     if (MZ_PER.summary) {
+      var SUM_LBL = { period: 'الفترة', closed: 'مقفولة؟', sales: 'فواتير بيع', sales_total: 'إجمالي المبيعات',
+        sales_voided: 'فواتير ملغاة', expenses: 'مصروفات', entries: 'قيود يومية',
+        empty_entries: 'قيود من غير بنود', bad_entries: 'قيود غير متوازنة', stock_moves: 'حركات مخزون' };
       var keys = Object.keys(MZ_PER.summary).filter(function (k) { return MZ_PER.summary[k] !== null && typeof MZ_PER.summary[k] !== 'object'; });
       sum = '<div class="mz-card" style="padding:12px 14px;margin-bottom:14px"><b>ملخص ' + E.esc(MZ_PER.month) + '</b><div class="mz-bal" style="margin-top:8px">'
-        + keys.slice(0, 10).map(function (k) {
-          var v = MZ_PER.summary[k];
-          var isNum = typeof v === 'number';
-          return '<div><span>' + E.esc(k) + '</span><b>' + (isNum ? (Math.abs(v) > 0 && Math.abs(v) < 100000 && Math.floor(v) !== v ? nf_(v) : E.moneyPlain(v)) : E.esc(v)) + '</b></div>';
+        + keys.slice(0, 12).map(function (k) {
+          var v = MZ_PER.summary[k], out;
+          if (typeof v === 'boolean') out = v ? 'نعم' : 'لا';
+          else if (typeof v === 'number') out = nf_(v);
+          else out = E.esc(v);
+          return '<div><span>' + E.esc(SUM_LBL[k] || k) + '</span><b>' + out + '</b></div>';
         }).join('') + '</div></div>';
     }
     var rows = MZ_PER.loading ? '<tr><td colspan="4" class="mz-loading">جاري التحميل…</td></tr>'
@@ -5437,7 +5444,7 @@
         }).join(''));
     body.innerHTML = kpi
       + '<div class="mz-card" style="padding:14px;margin-bottom:14px"><div class="mz-grid4">'
-      + '<div class="mz-field"><label>الفترة (شهر)</label><input type="month" value="' + E.esc(MZ_PER.month) + '" onchange="ERP15.mzPerMonth(this.value)"></div>'
+      + '<div class="mz-field"><label>الفترة (سنة-شهر)</label><input inputmode="numeric" placeholder="2026-12" value="' + E.esc(MZ_PER.month) + '" oninput="ERP15.mzPerMonth(this.value)"></div>'
       + '</div><div class="mz-linebar">'
       + '<button class="e15-btn" onclick="ERP15.mzPerPreview()"' + (MZ_PER.busy ? ' disabled' : '') + '>معاينة الفترة</button>'
       + '<button class="e15-btn primary" onclick="ERP15.mzPerClose()"' + (MZ_PER.busy ? ' disabled' : '') + '>قفل الفترة</button>'
