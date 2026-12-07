@@ -1303,3 +1303,9 @@ body.mz .mz-dash-head .acts{ align-self:flex-start; }
 body.mz .mz-sec{ margin:0 0 0; padding-bottom:0; }
 body.mz .mz-sec h2{ margin:0; }
 body.mz .mz-sec{ margin-bottom:-35px; }
+/* v67 - sidebar typography + chevron direction (values read from Manzuma live) */
+body.mz .mz-side .mz-grp .lab{ font-size:13px !important; font-weight:600 !important; }
+body.mz .mz-side .mz-it .tx{ font-size:13px !important; font-weight:500 !important; }
+body.mz .mz-side .foot a, body.mz .mz-side .foot span, body.mz .mz-side .foot .en{ font-size:12px !important; font-weight:500 !important; }
+body.mz .mz-side .mz-grp .chev{ transform:rotate(90deg); transition:transform .2s cubic-bezier(.4,0,.2,1); }
+body.mz .mz-side .mz-grp.open .chev{ transform:rotate(0deg); }
