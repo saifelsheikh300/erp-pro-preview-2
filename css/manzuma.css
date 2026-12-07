@@ -1309,3 +1309,5 @@ body.mz .mz-side .mz-it .tx{ font-size:13px !important; font-weight:500 !importa
 body.mz .mz-side .foot a, body.mz .mz-side .foot span, body.mz .mz-side .foot .en{ font-size:12px !important; font-weight:500 !important; }
 body.mz .mz-side .mz-grp .chev{ transform:rotate(90deg); transition:transform .2s cubic-bezier(.4,0,.2,1); }
 body.mz .mz-side .mz-grp.open .chev{ transform:rotate(0deg); }
+/* v68 - rhythm correction: pull the section up instead of overlapping the card below */
+body.mz .mz-sec{ margin:-21px 0 0 0 !important; }
