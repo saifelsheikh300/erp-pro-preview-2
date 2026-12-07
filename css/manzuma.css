@@ -977,3 +977,16 @@ body.mz .mz-dash .mz-ops{ gap:12px; }
 
 /* ---- v33: body كان شايل حشو يمين 48px قديم — ده اللي كان بياكل الـ56px ---- */
 body.mz{ padding:48px 0 0 0 !important; }
+
+/* ---- v34: نفس ملفات الخط اللي منظومة بتقدّمها ---- */
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-display:swap;font-weight:400;src:url("../fonts/plexAr-400.woff2") format("woff2");}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-display:swap;font-weight:500;src:url("../fonts/plexAr-500.woff2") format("woff2");}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-display:swap;font-weight:600;src:url("../fonts/plexAr-600.woff2") format("woff2");}
+@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-display:swap;font-weight:700;src:url("../fonts/plexAr-700.woff2") format("woff2");}
+@font-face{font-family:"IBM Plex Sans";font-style:normal;font-display:swap;font-weight:400;src:url("../fonts/plexLa-400.woff2") format("woff2");}
+@font-face{font-family:"IBM Plex Sans";font-style:normal;font-display:swap;font-weight:500;src:url("../fonts/plexLa-500.woff2") format("woff2");}
+@font-face{font-family:"IBM Plex Sans";font-style:normal;font-display:swap;font-weight:600;src:url("../fonts/plexLa-600.woff2") format("woff2");}
+@font-face{font-family:"IBM Plex Sans";font-style:normal;font-display:swap;font-weight:700;src:url("../fonts/plexLa-700.woff2") format("woff2");}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-display:swap;font-weight:500;src:url("../fonts/mono-500.woff2") format("woff2");}
+body.mz{ font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif !important; }
+body.mz .num, body.mz .e15-money, body.mz .mz-kpi .val, body.mz .mz-op b{ font-family:"JetBrains Mono",ui-monospace,monospace; }
