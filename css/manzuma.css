@@ -1016,3 +1016,15 @@ body.mz .mz-dash [class*=tabs]{ display:grid; grid-template-columns:repeat(5,1fr
 body.mz .mz-tab{ height:44px; border-radius:8px; padding:10px 14px; font-size:12.16px; font-weight:650; color:#475467; background:transparent; display:flex; align-items:center; justify-content:center; gap:8px; }
 body.mz .mz-tab.on{ background:#f0eef8; color:#3d326d; }
 body.mz .mz-tab svg{ width:16px; height:16px; }
+
+/* v38 real class names: mz-customize / mz-period / mz-ptab / mz-mods / mz-mtab */
+body.mz .mz-customize{ min-height:38px; background:#fff; border:1px solid #eef0f3; border-radius:10px; padding:7px 13px; font-size:13px; font-weight:600; color:#475467; display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-family:inherit; }
+body.mz .mz-customize .ic{ display:inline-flex; }
+body.mz .mz-customize svg{ width:16px; height:16px; }
+body.mz .mz-period{ display:flex; align-items:center; gap:2px; }
+body.mz .mz-ptab{ height:32px; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:500; color:#475467; background:transparent; border:0; display:inline-flex; align-items:center; cursor:pointer; font-family:inherit; }
+body.mz .mz-ptab.on{ background:#fff; color:#7c3aed; font-weight:600; }
+body.mz .mz-mods{ display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+body.mz .mz-mtab{ height:44px; border-radius:8px; padding:10px 14px; font-size:12.16px; font-weight:650; color:#475467; background:transparent; border:0; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; font-family:inherit; }
+body.mz .mz-mtab.on{ background:#f0eef8; color:#3d326d; }
+body.mz .mz-mtab .ic svg, body.mz .mz-mtab svg{ width:16px; height:16px; }
