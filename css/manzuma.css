@@ -1409,3 +1409,8 @@ body.mz .mz-inv-tbl .box{ width:16px; height:16px; border:1px solid #d0d5dd; bor
 /* v74 invoices: content box matches their 32 left / 24 right */
 body.mz .mz-inv.e15-page{ padding:0 24px 0 32px; }
 body.mz .mz-inv .mz-inv-head{ padding:0; }
+/* v75 invoices: top padding 24, h1 24/700, exact th/td heights */
+body.mz .mz-inv.e15-page{ padding:24px 24px 0 32px; }
+body.mz .mz-inv .mz-inv-head h1{ font-size:24px !important; font-weight:700 !important; line-height:37.2px !important; }
+body.mz .mz-inv .mz-inv-tbl th{ height:38px !important; }
+body.mz .mz-inv .mz-inv-tbl td{ height:42px !important; }
