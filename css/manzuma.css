@@ -1285,3 +1285,13 @@ body.mz .mz-trial{ display:none !important; }
 body.mz .mz-icon-btn{ position:relative; }
 body.mz .mz-badge{ position:absolute; top:2px; left:2px; min-width:15px; height:15px; padding:0 4px; border-radius:999px;
   background:#dc2626; color:#fff; font-size:10px; font-weight:700; line-height:15px; text-align:center; }
+/* v65 - animations, read from Manzuma's stylesheet */
+body.mz .mz-mtab{ transition: color .15s ease, background-color .15s ease, box-shadow .15s ease; }
+body.mz .mz-side .mz-grp{ transition: background-color .2s cubic-bezier(.4,0,.2,1), color .2s cubic-bezier(.4,0,.2,1), opacity .2s cubic-bezier(.4,0,.2,1); }
+body.mz .mz-side .mz-grp:hover{ opacity:.8; }
+body.mz .mz-side .it, body.mz .mz-side .mz-item, body.mz .mz-side .row{ transition: background-color .2s cubic-bezier(.4,0,.2,1), color .2s cubic-bezier(.4,0,.2,1); }
+body.mz .mz-side .it:hover, body.mz .mz-side .mz-item:hover, body.mz .mz-side .row:hover{ background:#f3f4f6; color:#172033; }
+body.mz button.primary, body.mz .btn-primary, body.mz .mz-btn-primary{ transition: background-color .2s cubic-bezier(.4,0,.2,1), box-shadow .2s cubic-bezier(.4,0,.2,1); }
+body.mz button.primary:hover, body.mz .btn-primary:hover, body.mz .mz-btn-primary:hover{ background:#6d28d9; box-shadow:0 1px 2px rgba(15,23,42,.06), 0 1px 3px rgba(15,23,42,.1); transform:none; }
+body.mz .mz-qa, body.mz .mz-kpi{ transition: border-color .2s cubic-bezier(.4,0,.2,1), box-shadow .2s cubic-bezier(.4,0,.2,1); }
+body.mz .mz-badge{ z-index:2; }
