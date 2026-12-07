@@ -1295,3 +1295,11 @@ body.mz button.primary, body.mz .btn-primary, body.mz .mz-btn-primary{ transitio
 body.mz button.primary:hover, body.mz .btn-primary:hover, body.mz .mz-btn-primary:hover{ background:#6d28d9; box-shadow:0 1px 2px rgba(15,23,42,.06), 0 1px 3px rgba(15,23,42,.1); transform:none; }
 body.mz .mz-qa, body.mz .mz-kpi{ transition: border-color .2s cubic-bezier(.4,0,.2,1), box-shadow .2s cubic-bezier(.4,0,.2,1); }
 body.mz .mz-badge{ z-index:2; }
+/* v66 - vertical rhythm: banner is gone, so the top bar starts at 0 and every section moves up 47 */
+body.mz{ padding-top:52px !important; }
+body.mz .mz-top{ top:0; }
+body.mz .mz-dash-head{ margin-bottom:27px; align-items:flex-start; }
+body.mz .mz-dash-head .acts{ align-self:flex-start; }
+body.mz .mz-sec{ margin:0 0 0; padding-bottom:0; }
+body.mz .mz-sec h2{ margin:0; }
+body.mz .mz-sec{ margin-bottom:-35px; }
