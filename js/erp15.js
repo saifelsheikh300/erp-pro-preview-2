@@ -2982,6 +2982,16 @@
           try { document.querySelectorAll('.nav-item').forEach(function (el) { el.classList.toggle('active', el.getAttribute('data-key') === 'pos'); }); } catch (e) {}
           return E.pos();
         }
+        if (key === 'periods') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          return E.mzPeriods();
+        }
+        if (key === 'currencies') {
+          document.body.classList.remove('ex-noside');
+          if (curWs) E.sidebar(curWs);
+          return E.mzCurrencies();
+        }
         if (key === 'journal') {
           document.body.classList.remove('ex-noside');
           if (curWs) E.sidebar(curWs);
@@ -5220,6 +5230,223 @@
       }, function (e) { MZ_JNEW.busy = false; MZ_JNEW.err = (e && e.message) || 'خطأ'; E.mzJnNewPaint(); });
   };
 
+  /* ===================== إعدادات المحاسبة: العملات وأسعار الصرف ===================== */
+  var MZ_CUR = { rows: [], rates: [], err: '', loading: true, form: null, err2: '' };
+
+  E.mzCurrencies = function () {
+    var host = document.getElementById('app');
+    if (!host) return;
+    host.innerHTML = '<div class="e15-page mz-page"><div class="e15-head">'
+      + '<div class="e15-title">العملات وأسعار الصرف<span class="e15-count">العملة الأساسية وأسعار التحويل</span></div>'
+      + '<div class="e15-head-actions">'
+      + '<button class="e15-btn" onclick="ERP15.mzCurLoad()">' + I.refresh + 'تحديث</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.mzCurOpen()">' + I.plus + 'عملة جديدة</button>'
+      + '</div></div><div id="mzCurBody"><p class="mz-loading">جاري تحميل العملات…</p></div></div>';
+    E.mzCurLoad();
+  };
+
+  E.mzCurLoad = function () {
+    var sb = jnSb_();
+    var body = document.getElementById('mzCurBody');
+    if (!sb) { if (body) body.innerHTML = '<p class="mz-err">طبقة البيانات مش محمّلة</p>'; return; }
+    MZ_CUR.loading = true; E.mzCurPaint();
+    Promise.all([
+      sb.from('currencies').select('code,name,is_base,deleted_at').order('is_base', { ascending: false }),
+      sb.from('exchange_rates').select('id,currency_code,rate_date,rate_to_base,deleted_at').order('rate_date', { ascending: false }).limit(40)
+    ]).then(function (res) {
+      var e1 = res[0].error, e2 = res[1].error;
+      MZ_CUR.err = e1 ? e1.message : (e2 ? e2.message : '');
+      MZ_CUR.rows = (res[0].data || []).filter(function (r) { return !r.deleted_at; });
+      MZ_CUR.rates = (res[1].data || []).filter(function (r) { return !r.deleted_at; });
+      MZ_CUR.loading = false; E.mzCurPaint();
+    }, function (e) { MZ_CUR.err = (e && e.message) || 'خطأ'; MZ_CUR.loading = false; E.mzCurPaint(); });
+  };
+
+  E.mzCurPaint = function () {
+    var body = document.getElementById('mzCurBody');
+    if (!body) return;
+    var base = MZ_CUR.rows.filter(function (r) { return r.is_base; })[0] || null;
+    var kpi = '<div class="mz-kpis">'
+      + '<div class="mz-kpi"><span>العملات</span><b>' + int_(MZ_CUR.rows.length) + '</b></div>'
+      + '<div class="mz-kpi"><span>العملة الأساسية</span><b>' + E.esc(base ? base.code : '—') + '</b></div>'
+      + '<div class="mz-kpi"><span>أسعار مسجّلة</span><b>' + int_(MZ_CUR.rates.length) + '</b></div>'
+      + '</div>';
+    var curRows = MZ_CUR.loading ? '<tr><td colspan="3" class="mz-loading">جاري التحميل…</td></tr>'
+      : (!MZ_CUR.rows.length ? '<tr><td colspan="3" class="mz-empty">مفيش عملات مسجّلة.</td></tr>'
+        : MZ_CUR.rows.map(function (r) {
+          return '<tr><td><b>' + E.esc(r.code) + '</b></td><td>' + E.esc(r.name) + '</td><td>'
+            + (r.is_base ? '<span class="mz-chip mz-chip--draft">أساسية</span>' : '—') + '</td></tr>';
+        }).join(''));
+    var rateRows = MZ_CUR.loading ? '<tr><td colspan="3" class="mz-loading">جاري التحميل…</td></tr>'
+      : (!MZ_CUR.rates.length ? '<tr><td colspan="3" class="mz-empty">مفيش أسعار صرف مسجّلة. سعر العملة الأساسية دايمًا 1.</td></tr>'
+        : MZ_CUR.rates.map(function (r) {
+          return '<tr><td>' + E.esc(r.currency_code) + '</td><td>' + E.esc(mzDay_(r.rate_date)) + '</td>'
+            + '<td class="num">' + nf_(r.rate_to_base) + '</td></tr>';
+        }).join(''));
+    var form = '';
+    if (MZ_CUR.form === 'cur') {
+      form = '<div class="mz-card" style="padding:14px;margin-bottom:14px"><div class="mz-grid4">'
+        + '<div class="mz-field"><label>كود العملة</label><input id="mzCurCode" placeholder="USD" maxlength="6"></div>'
+        + '<div class="mz-field"><label>الاسم</label><input id="mzCurName" placeholder="دولار أمريكي"></div>'
+        + '</div><div class="mz-linebar"><button class="e15-btn primary" onclick="ERP15.mzCurSave()">حفظ العملة</button>'
+        + '<button class="e15-btn" onclick="ERP15.mzCurOpen()">إلغاء</button></div></div>';
+    } else if (MZ_CUR.form === 'rate') {
+      var opts = MZ_CUR.rows.filter(function (r) { return !r.is_base; }).map(function (r) {
+        return '<option value="' + E.esc(r.code) + '">' + E.esc(r.code + ' — ' + r.name) + '</option>';
+      }).join('');
+      form = '<div class="mz-card" style="padding:14px;margin-bottom:14px"><div class="mz-grid4">'
+        + '<div class="mz-field"><label>العملة</label><select id="mzRateCur">' + (opts || '<option value="">مفيش عملة غير أساسية</option>') + '</select></div>'
+        + '<div class="mz-field"><label>السعر مقابل الأساسية</label><input id="mzRateVal" type="number" min="0" step="0.0001" placeholder="48.5"></div>'
+        + '<div class="mz-field"><label>التاريخ</label><input id="mzRateDate" placeholder="يوم/شهر/سنة" value="' + E.esc(mzDay_(new Date().toISOString().slice(0, 10))) + '"></div>'
+        + '</div><div class="mz-linebar"><button class="e15-btn primary" onclick="ERP15.mzRateSave()">حفظ السعر</button>'
+        + '<button class="e15-btn" onclick="ERP15.mzCurOpen(\'rate\')">إلغاء</button></div></div>';
+    }
+    body.innerHTML = kpi
+      + (MZ_CUR.err ? '<p class="mz-err">تعذّر التحميل: ' + E.esc(MZ_CUR.err) + '</p>' : '')
+      + form
+      + '<div class="mz-card"><table class="mz-table"><thead><tr><th>الكود</th><th>الاسم</th><th>النوع</th></tr></thead><tbody>' + curRows + '</tbody></table></div>'
+      + '<div class="mz-card" style="margin-top:14px"><div class="hd" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px"><b>أسعار الصرف</b>'
+      + '<button class="e15-btn" onclick="ERP15.mzCurOpen(\'rate\')">' + I.plus + 'سعر جديد</button></div>'
+      + '<table class="mz-table"><thead><tr><th>العملة</th><th>التاريخ</th><th>السعر</th></tr></thead><tbody>' + rateRows + '</tbody></table></div>';
+  };
+
+  E.mzCurOpen = function (what) {
+    MZ_CUR.form = (what === 'rate' ? 'rate' : (MZ_CUR.form ? null : 'cur'));
+    MZ_CUR.err2 = '';
+    E.mzCurPaint();
+  };
+
+  E.mzCurSave = function () {
+    var sb = jnSb_();
+    var code = (document.getElementById('mzCurCode') || {}).value || '';
+    var name = (document.getElementById('mzCurName') || {}).value || '';
+    code = String(code).trim().toUpperCase(); name = String(name).trim();
+    if (!code || !name) { MZ_CUR.err = 'الكود والاسم مطلوبين'; E.mzCurPaint(); return; }
+    sb.rpc('rpc_add_currency', { p_code: code, p_name: name }).then(function (r) {
+      if (r.error) { MZ_CUR.err = 'الحفظ ما تمّش: ' + r.error.message; E.mzCurPaint(); return; }
+      MZ_CUR.form = null; E.mzCurLoad();
+    });
+  };
+
+  E.mzRateSave = function () {
+    var sb = jnSb_();
+    var cur = (document.getElementById('mzRateCur') || {}).value || '';
+    var val = (document.getElementById('mzRateVal') || {}).value || '';
+    var dtxt = (document.getElementById('mzRateDate') || {}).value || '';
+    var iso = E.mzJnIso(dtxt) || new Date().toISOString().slice(0, 10);
+    if (!cur || !(Number(val) > 0)) { MZ_CUR.err = 'اختار العملة وسعر أكبر من صفر'; E.mzCurPaint(); return; }
+    sb.rpc('rpc_set_exchange_rate', { p_currency_code: cur, p_rate: Number(val), p_date: iso }).then(function (r) {
+      if (r.error) { MZ_CUR.err = 'الحفظ ما تمّش: ' + r.error.message; E.mzCurPaint(); return; }
+      MZ_CUR.form = null; E.mzCurLoad();
+    });
+  };
+
+  /* ===================== إعدادات المحاسبة: قفل الفترات ===================== */
+  var MZ_PER = { rows: [], err: '', loading: true, month: '', summary: null, busy: false, msg: '' };
+
+  E.mzPeriods = function () {
+    var host = document.getElementById('app');
+    if (!host) return;
+    var d = new Date(), p = function (v) { return (v < 10 ? '0' : '') + v; };
+    MZ_PER.month = MZ_PER.month || (d.getFullYear() + '-' + p(d.getMonth() + 1));
+    host.innerHTML = '<div class="e15-page mz-page"><div class="e15-head">'
+      + '<div class="e15-title">قفل الفترات المحاسبية<span class="e15-count">بعد قفل الشهر مفيش حركة تتسجل فيه</span></div>'
+      + '<div class="e15-head-actions"><button class="e15-btn" onclick="ERP15.mzPerLoad()">' + I.refresh + 'تحديث</button></div>'
+      + '</div><div id="mzPerBody"><p class="mz-loading">جاري تحميل الفترات…</p></div></div>';
+    E.mzPerLoad();
+  };
+
+  E.mzPerLoad = function () {
+    var sb = jnSb_();
+    var body = document.getElementById('mzPerBody');
+    if (!sb) { if (body) body.innerHTML = '<p class="mz-err">طبقة البيانات مش محمّلة</p>'; return; }
+    MZ_PER.loading = true; E.mzPerPaint();
+    sb.from('accounting_periods').select('*').order('period_label', { ascending: false }).limit(200).then(function (r) {
+      if (r.error) { MZ_PER.err = r.error.message; MZ_PER.rows = []; }
+      else { MZ_PER.err = ''; MZ_PER.rows = r.data || []; }
+      MZ_PER.loading = false; E.mzPerPaint();
+    }, function (e) { MZ_PER.err = (e && e.message) || 'خطأ'; MZ_PER.loading = false; E.mzPerPaint(); });
+  };
+
+  E.mzPerMonth = function (v) { MZ_PER.month = v; MZ_PER.summary = null; MZ_PER.msg = ''; E.mzPerPaint(); };
+
+  E.mzPerPreview = function () {
+    var sb = jnSb_();
+    if (!MZ_PER.month) return;
+    MZ_PER.busy = true; MZ_PER.msg = ''; E.mzPerPaint();
+    sb.rpc('rpc_period_summary', { p_period_label: MZ_PER.month }).then(function (r) {
+      MZ_PER.busy = false;
+      if (r.error) { MZ_PER.msg = 'المعاينة فشلت: ' + r.error.message; }
+      else { MZ_PER.summary = r.data || {}; MZ_PER.msg = ''; }
+      E.mzPerPaint();
+    }, function (e) { MZ_PER.busy = false; MZ_PER.msg = (e && e.message) || 'خطأ'; E.mzPerPaint(); });
+  };
+
+  E.mzPerClose = function () {
+    if (!MZ_PER.month) return;
+    var sb = jnSb_();
+    var cur = MZ_PER.rows.filter(function (p) { return p.period_label === MZ_PER.month && p.closed; })[0];
+    if (cur) { MZ_PER.msg = 'الفترة ' + MZ_PER.month + ' مقفولة بالفعل.'; E.mzPerPaint(); return; }
+    if (!window.confirm('قفل فترة ' + MZ_PER.month + '؟ بعد القفل مفيش حركة تتسجل فيها.')) return;
+    MZ_PER.busy = true; E.mzPerPaint();
+    sb.rpc('rpc_close_period', { p_period_label: MZ_PER.month }).then(function (r) {
+      MZ_PER.busy = false;
+      if (r.error) { MZ_PER.msg = 'القفل ما تمّش: ' + r.error.message; E.mzPerPaint(); return; }
+      MZ_PER.msg = 'اتقفلت فترة ' + MZ_PER.month + '.'; E.mzPerLoad();
+    }, function (e) { MZ_PER.busy = false; MZ_PER.msg = (e && e.message) || 'خطأ'; E.mzPerPaint(); });
+  };
+
+  E.mzPerReopen = function (label) {
+    var sb = jnSb_();
+    var reason = window.prompt('سبب فتح فترة ' + label + '؟', '');
+    if (reason === null) return;
+    MZ_PER.busy = true; E.mzPerPaint();
+    sb.rpc('rpc_reopen_period', { p_period_label: label, p_reason: reason || '' }).then(function (r) {
+      MZ_PER.busy = false;
+      if (r.error) { MZ_PER.msg = 'الفتح ما تمّش: ' + r.error.message; E.mzPerPaint(); return; }
+      MZ_PER.msg = 'اتفتحت فترة ' + label + '.'; E.mzPerLoad();
+    }, function (e) { MZ_PER.busy = false; MZ_PER.msg = (e && e.message) || 'خطأ'; E.mzPerPaint(); });
+  };
+
+  E.mzPerPaint = function () {
+    var body = document.getElementById('mzPerBody');
+    if (!body) return;
+    var closedCount = MZ_PER.rows.filter(function (p) { return p.closed; }).length;
+    var kpi = '<div class="mz-kpis">'
+      + '<div class="mz-kpi"><span>فترات مسجّلة</span><b>' + int_(MZ_PER.rows.length) + '</b></div>'
+      + '<div class="mz-kpi"><span>مقفولة</span><b>' + int_(closedCount) + '</b></div>'
+      + '<div class="mz-kpi"><span>مفتوحة</span><b>' + int_(MZ_PER.rows.length - closedCount) + '</b></div>'
+      + '</div>';
+    var sum = '';
+    if (MZ_PER.summary) {
+      var keys = Object.keys(MZ_PER.summary).filter(function (k) { return MZ_PER.summary[k] !== null && typeof MZ_PER.summary[k] !== 'object'; });
+      sum = '<div class="mz-card" style="padding:12px 14px;margin-bottom:14px"><b>ملخص ' + E.esc(MZ_PER.month) + '</b><div class="mz-bal" style="margin-top:8px">'
+        + keys.slice(0, 10).map(function (k) {
+          var v = MZ_PER.summary[k];
+          var isNum = typeof v === 'number';
+          return '<div><span>' + E.esc(k) + '</span><b>' + (isNum ? (Math.abs(v) > 0 && Math.abs(v) < 100000 && Math.floor(v) !== v ? nf_(v) : E.moneyPlain(v)) : E.esc(v)) + '</b></div>';
+        }).join('') + '</div></div>';
+    }
+    var rows = MZ_PER.loading ? '<tr><td colspan="4" class="mz-loading">جاري التحميل…</td></tr>'
+      : (!MZ_PER.rows.length ? '<tr><td colspan="4" class="mz-empty">مفيش فترات مقفولة. اختر شهر واضغط «قفل الفترة».</td></tr>'
+        : MZ_PER.rows.map(function (p) {
+          return '<tr><td><b>' + E.esc(p.period_label) + '</b></td>'
+            + '<td>' + (p.closed ? '<span class="mz-chip mz-chip--warn">مقفولة</span>' : '<span class="mz-chip mz-chip--draft">مفتوحة</span>') + '</td>'
+            + '<td>' + E.esc(p.closed_at ? mzDay_(String(p.closed_at).slice(0, 10)) : '—') + '</td>'
+            + '<td>' + (p.closed ? '<button class="e15-btn" onclick="ERP15.mzPerReopen(\'' + E.esc(p.period_label) + '\')">فتح</button>' : '—') + '</td></tr>';
+        }).join(''));
+    body.innerHTML = kpi
+      + '<div class="mz-card" style="padding:14px;margin-bottom:14px"><div class="mz-grid4">'
+      + '<div class="mz-field"><label>الفترة (شهر)</label><input type="month" value="' + E.esc(MZ_PER.month) + '" onchange="ERP15.mzPerMonth(this.value)"></div>'
+      + '</div><div class="mz-linebar">'
+      + '<button class="e15-btn" onclick="ERP15.mzPerPreview()"' + (MZ_PER.busy ? ' disabled' : '') + '>معاينة الفترة</button>'
+      + '<button class="e15-btn primary" onclick="ERP15.mzPerClose()"' + (MZ_PER.busy ? ' disabled' : '') + '>قفل الفترة</button>'
+      + '</div></div>'
+      + sum
+      + (MZ_PER.msg ? '<p class="mz-ok">' + E.esc(MZ_PER.msg) + '</p>' : '')
+      + (MZ_PER.err ? '<p class="mz-err">تعذّر التحميل: ' + E.esc(MZ_PER.err) + '</p>' : '')
+      + '<div class="mz-card"><table class="mz-table"><thead><tr><th>الفترة</th><th>الحالة</th><th>اتقفلت في</th><th>إجراء</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  };
   document.addEventListener('DOMContentLoaded', polish_);
   window.addEventListener('load', polish_);
   try { new MutationObserver(polish_).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
