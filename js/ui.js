@@ -187,7 +187,7 @@
   st.textContent = css;
 
     // ===== Frappe / ERPNext exact shape tokens =====
-    + 'html,body{font-family:"Inter","Inter Variable",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;'
+    + 'html,body{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;'
     + 'font-size:13px;line-height:1.35;letter-spacing:.02em;color:var(--ex-strong);background:oklch(0.979 0 0);}'
     + '.ex-btn{height:28px;padding:0 10px;border-radius:6px;font-size:12px;font-weight:500;box-shadow:none;}'
     + '.ex-btn.primary{background:var(--ex-primary);border-color:var(--ex-primary);color:#fff;font-weight:500;}'
@@ -201,7 +201,7 @@
     + '.erp-field input,.erp-field select{border-radius:6px;border:1px solid var(--ex-border);}'
 
     // ===== Frappe navbar / type =====
-    + 'html body,html body *{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif !important;}'
+    + 'html body,html body *{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif !important;}'
     + '.header{height:48px !important;background:#fff !important;border-bottom:1px solid var(--ex-border) !important;box-shadow:none !important;}'
     + '.ex-user-chip{background:transparent !important;border:0 !important;padding:0 !important;}'
     + '.header .avatar,.header .user-avatar,.header .ex-avatar,.header .ex-user-chip>span:first-child{background:oklch(0.913 0 0) !important;color:oklch(0.205 0 0) !important;box-shadow:none !important;}'
@@ -218,7 +218,7 @@
   (function () {
     var s2 = document.createElement('style');
     s2.textContent = [
-      'html body,html body *{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif !important;}',
+      'html body,html body *{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif !important;}',
       '.ex-navbar{height:48px !important;min-height:48px !important;background:#fff !important;border-bottom:1px solid var(--ex-border) !important;box-shadow:none !important;}',
       '.user-avatar{background:oklch(0.913 0 0) !important;color:oklch(0.205 0 0) !important;box-shadow:none !important;border:0 !important;}',
       '.header-right>*:not(.ex-user-chip){filter:grayscale(1);}',
@@ -881,3 +881,4 @@
     if (pane) pane.classList.add('active');
   };
 })();
+
