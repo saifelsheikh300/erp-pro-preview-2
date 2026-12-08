@@ -1039,6 +1039,123 @@
     pg.__imp = 1;
   }
 
+  /* ---------- شاشات التعديل: عرض سعر / أمر بيع / أمر شراء ---------- */
+  var EDIT = { kind: null, id: null, header: null, items: [] };
+  var EDIT_CFG = {
+    quotations: {
+      get: 'rpc_quotation_get', getArg: 'p_quotation_id', upd: 'rpc_update_quotation', idArg: 'p_quotation_id',
+      title: 'تعديل عرض السعر', party: 'party_name', partyLbl: 'اسم العميل', phone: 'party_phone', dateF: 'quotation_date', dateLbl: 'تاريخ العرض',
+      extra: [['valid_till', 'صالح حتى', 'date'], ['discount', 'الخصم', 'number']]
+    },
+    orders: {
+      get: 'rpc_sales_order_get', getArg: 'p_order_id', upd: 'rpc_update_sales_order', idArg: 'p_order_id',
+      title: 'تعديل أمر البيع', party: 'customer_name', partyLbl: 'اسم العميل', phone: 'customer_phone', dateF: 'order_date', dateLbl: 'تاريخ الأمر',
+      extra: [['discount', 'الخصم', 'number']]
+    },
+    'purchase-orders': {
+      get: 'rpc_purchase_order_get', getArg: 'p_order_id', upd: 'rpc_update_purchase_order', idArg: 'p_order_id',
+      title: 'تعديل أمر الشراء', party: null, partyLbl: null, phone: null, dateF: 'order_date', dateLbl: 'تاريخ الأمر',
+      extra: [['due_date', 'تاريخ الاستحقاق', 'date']]
+    }
+  };
+  function editItemRows(items) {
+    if (!items || !items.length) return invLineRow();
+    return items.map(function (it) {
+      var vid = pk(it, ['variant_id', 'item_id']) || '';
+      var qty = pk(it, ['qty', 'quantity']) || 0;
+      var price = pk(it, ['unit_price', 'price', 'rate']) || 0;
+      return '<tr><td style="min-width:300px"><select class="ctl" data-item style="min-width:290px;max-width:100%">' +
+        itemOptions() .replace('<option value="' + vid + '"', '<option value="' + vid + '" selected') + '</select></td>' +
+        '<td><input class="ctl" type="number" min="0" step="0.01" value="' + qty + '" data-qty></td>' +
+        '<td><input class="ctl" type="number" min="0" step="0.01" value="' + price + '" data-price></td>' +
+        '<td data-lt><bdi dir="ltr">' + expMoney(qty * price) + '</bdi></td>' +
+        '<td><button class="b sq" data-act="rm" aria-label="حذف البند">✕</button></td></tr>';
+    }).join('');
+  }
+  function editHtml() {
+    var c = EDIT_CFG[EDIT.kind] || {};
+    var h = EDIT.header || {};
+    var extra = (c.extra || []).map(function (f) {
+      var v = pk(h, [f[0]]) != null ? pk(h, [f[0]]) : '';
+      if (f[2] === 'date') v = String(v).slice(0, 10);
+      return '<label class="field2"><span>' + f[1] + '</span><input class="ctl" type="' + f[2] + '" value="' + txt(v) + '" data-f="' + f[0] + '"></label>';
+    }).join('');
+    var party = c.party ? '<label class="field2"><span>' + c.partyLbl + ' *</span><input class="ctl" value="' + txt(pk(h, [c.party]) || '') + '" data-f="' + c.party + '"></label>' +
+      '<label class="field2"><span>التليفون</span><input class="ctl" value="' + txt(pk(h, [c.phone]) || '') + '" data-f="' + c.phone + '"></label>' : '';
+    var dateVal = String(pk(h, [c.dateF]) || '').slice(0, 10);
+    return formHead(c.title, btn('حفظ التعديل', 'save', 'p', 'data-act="save"'), 'الملاحظات تُحفظ كما هي — أي رفض من السيرفر يظهر بنصه') +
+      '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('file-text', 14) + 'بيانات المستند</div><div style="padding:16px"><div class="grid g2">' +
+      party +
+      '<label class="field2"><span>' + c.dateLbl + '</span><input class="ctl" type="date" value="' + dateVal + '" data-f="' + c.dateF + '"></label>' +
+      extra +
+      '<label class="field2"><span>ملاحظات</span><input class="ctl" value="' + txt(pk(h, ['notes']) || '') + '" data-f="notes"></label>' +
+      '</div></div></div>' +
+      '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('boxes', 14) + 'البنود</div>' +
+      '<div class="tw" style="margin:0"><table style="min-width:660px"><thead><tr><th style="width:46%">الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>المجموع</th><th></th></tr></thead>' +
+      '<tbody id="inv-lines">' + editItemRows(EDIT.items) + '</tbody></table></div>' +
+      '<div style="padding:12px 16px"><button class="b g" data-act="addline">' + icon('plus', 13) + 'إضافة بند</button></div></div>' +
+      '<div class="card" style="margin-top:12px"><div style="padding:16px"><b id="inv-total">0.00</b> <span class="mut">إجمالي البنود (السيرفر بيحسب النهائي)</span></div></div>';
+  }
+  async function openEditDoc(kind, id) {
+    var c = EDIT_CFG[kind];
+    if (!c) { toast('التعديل مش مدعوم للمستند ده'); return; }
+    try {
+      var args = {}; args[c.getArg] = id;
+      var r = await sb.rpc(c.get, args);
+      if (r.error) throw r.error;
+      var d = r.data || {};
+      var header = d.header || d.quotation || d.order || d.purchase_order || (Array.isArray(d) ? d[0] : d);
+      var items = d.items || d.lines || (header && (header.items || header.lines)) || [];
+      EDIT = { kind: kind, id: id, header: header || {}, items: items || [] };
+      if (openRouteRaw) openRouteRaw('__edit'); else openRoute('__edit');
+      setTimeout(recalcInv, 60);
+    } catch (e) { toast(arErr(e, 'مقدرتش أفتح المستند للتعديل، جرّب تاني')); }
+  }
+  async function saveEdit() {
+    var c = EDIT_CFG[EDIT.kind];
+    if (!c) return;
+    var val = function (k) { var el = document.querySelector('#screen [data-f="' + k + '"]'); return el ? String(el.value || '').trim() : ''; };
+    var rows = [].slice.call(document.querySelectorAll('#inv-lines tr'));
+    var lines = [];
+    rows.forEach(function (tr) {
+      var sel = tr.querySelector('[data-item]');
+      var v = sel ? sel.value : '';
+      if (!v) return;
+      lines.push({
+        variant_id: v,
+        qty: Number((tr.querySelector('[data-qty]') || {}).value || 0),
+        unit_price: Number((tr.querySelector('[data-price]') || {}).value || 0),
+        discount: 0
+      });
+    });
+    var args = {};
+    args[c.idArg] = EDIT.id;
+    args.p_lines = lines;
+    args.p_notes = val('notes') || null;
+    if (c.party) { args[c.party] = val(c.party) || null; if (c.phone) args[c.phone] = val(c.phone) || null; }
+    (c.extra || []).forEach(function (f) {
+      var v = val(f[0]);
+      args['p_' + f[0]] = v === '' ? null : (f[2] === 'number' ? Number(v) : v);
+    });
+    if (EDIT.kind !== 'quotations') {
+      var wh = pk(EDIT.header, ['warehouse_id']);
+      if (wh) args.p_warehouse_id = wh;
+    }
+    if (EDIT.kind === 'quotations') {
+      var sid = pk(EDIT.header, ['supplier_id']);
+      if (sid) args.p_supplier_id = sid;
+      var whq = pk(EDIT.header, ['warehouse_id']);
+      if (whq) args.p_warehouse_id = whq;
+    }
+    try {
+      var r = await sb.rpc(c.upd, args);
+      if (r.error) throw r.error;
+      toast('تم حفظ التعديل');
+      await loadAll(); await loadDocs(); buildData(); applyLists();
+      if (openRouteRaw) openRouteRaw(EDIT.kind); else openRoute(EDIT.kind);
+    } catch (e) { toast(arErr(e, 'مقدرتش أحفظ التعديل، جرّب تاني')); }
+  }
+
   function wirePeriod() {
     var seg = document.getElementById('seg');
     if (!seg || seg.dataset.wired) return;
@@ -1121,6 +1238,7 @@
         }
         if (typeof ROUTE !== 'undefined' && ROUTE === 'invoices/new') { await saveInvoice(); return; }
         if (typeof ROUTE !== 'undefined' && ROUTE === 'purchase-orders/new') { await savePO(); return; }
+        if (typeof ROUTE !== 'undefined' && ROUTE === '__edit') { await saveEdit(); return; }
         toast('حفظ هذه الشاشة لسه مش موصول');
       } catch (e) { toast(arErr(e, 'مقدرتش أحفظ، جرّب تاني')); }
     };
@@ -1257,6 +1375,7 @@
     var entries = relatedEntries(no);
     var acts = '';
     if (key === 'invoices' || key === 'purchase-orders') acts = btn('إلغاء المستند', 'ban', 'g', 'data-void="' + key + '"');
+    if (key === 'quotations' || key === 'orders' || key === 'purchase-orders') acts = btn('تعديل', 'pencil', 'p', 'data-edit-doc="' + key + '"') + acts;
     return formHead(title, acts, '') + stats +
       '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('file-text', 14) + 'بيانات السجل</div>' +
       '<div style="padding:16px"><div class="grid g3">' + (cells || '<div class="mut">لا توجد حقول معروضة</div>') + '</div></div></div>' +
@@ -1334,6 +1453,7 @@
     PAGES['__detail'] = { t: 'تفاصيل', up: 'invoices', sec: 'المبيعات', html: detailHtml };
     PAGES['invoices/new'] = { t: 'فاتورة مبيعات جديدة', up: 'invoices', sec: 'المبيعات', html: invoiceNewHtml };
     PAGES['purchase-orders/new'] = { t: 'أمر شراء جديد', up: 'purchase-orders', sec: 'المشتريات', html: poNewHtml };
+    PAGES['__edit'] = { t: 'تعديل مستند', up: 'invoices', sec: 'المبيعات', html: editHtml };
     openRouteRaw = window.openRoute;
     if (typeof openRouteRaw === 'function') {
       window.openRoute = function (r, t) { openRouteRaw(r, t); try { fixScreen(r); } catch (e) {} };
@@ -1341,6 +1461,8 @@
     document.addEventListener('click', function (e) {
       var tgt = e.target;
       if (!tgt || !tgt.closest) return;
+      var ed0 = tgt.closest('[data-edit-doc]');
+      if (ed0) { e.preventDefault(); e.stopPropagation(); openEditDoc(ed0.dataset.editDoc, DETAIL.rec && DETAIL.rec.id); return; }
       var vb0 = tgt.closest('[data-void]');
       if (vb0) { e.preventDefault(); e.stopPropagation(); voidDoc(vb0.dataset.void, DETAIL.rec); return; }
       var tr = tgt.closest('#screen tbody tr[data-row]');
