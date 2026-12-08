@@ -856,7 +856,6 @@
         s.total = (r.data && r.data.total) || s.rows.length || 0;
         s.totals = (r.data && r.data.totals) || {};
         if (r.data && r.data.totalAmount !== undefined && s.totals.totalAmount === undefined) s.totals.totalAmount = r.data.totalAmount;
-        if (m.codeSearch && s.code) s.total = s.rows.length;
       }
     } catch (e) { s.err = (e && e.message) || String(e); s.rows = []; s.total = 0; }
     finally {
