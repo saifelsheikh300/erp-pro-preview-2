@@ -1045,17 +1045,17 @@
   var EDIT = { kind: null, id: null, header: null, items: [] };
   var EDIT_CFG = {
     quotations: {
-      get: 'rpc_quotation_get', getArg: 'p_quotation_id', upd: 'rpc_update_quotation', idArg: 'p_quotation_id',
+      get: 'rpc_quotation_get', getArg: 'p_quotation_id', upd: 'rpc_update_quotation', idArg: 'p_quotation_id', dateArg: 'p_quotation_date',
       title: 'تعديل عرض السعر', party: 'party_name', partyLbl: 'اسم العميل', phone: 'party_phone', dateF: 'quotation_date', dateLbl: 'تاريخ العرض',
       extra: [['valid_till', 'صالح حتى', 'date'], ['discount', 'الخصم', 'number']]
     },
     orders: {
-      get: 'rpc_sales_order_get', getArg: 'p_order_id', upd: 'rpc_update_sales_order', idArg: 'p_order_id',
+      get: 'rpc_sales_order_get', getArg: 'p_order_id', upd: 'rpc_update_sales_order', idArg: 'p_order_id', dateArg: null,
       title: 'تعديل أمر البيع', party: 'customer_name', partyLbl: 'اسم العميل', phone: 'customer_phone', dateF: 'order_date', dateLbl: 'تاريخ الأمر',
       extra: [['discount', 'الخصم', 'number']]
     },
     'purchase-orders': {
-      get: 'rpc_purchase_order_get', getArg: 'p_order_id', upd: 'rpc_update_purchase_order', idArg: 'p_order_id',
+      get: 'rpc_purchase_order_get', getArg: 'p_order_id', upd: 'rpc_update_purchase_order', idArg: 'p_order_id', dateArg: 'p_order_date',
       title: 'تعديل أمر الشراء', party: null, partyLbl: null, phone: null, dateF: 'order_date', dateLbl: 'تاريخ الأمر',
       extra: [['due_date', 'تاريخ الاستحقاق', 'date']]
     }
@@ -1138,7 +1138,8 @@
     args[c.idArg] = EDIT.id;
     args.p_lines = lines;
     args.p_notes = val('notes') || null;
-    if (c.party) { args[c.party] = val(c.party) || null; if (c.phone) args[c.phone] = val(c.phone) || null; }
+    if (c.party) { args['p_' + c.party] = val(c.party) || null; if (c.phone) args['p_' + c.phone] = val(c.phone) || null; }
+    if (c.dateArg) { var dv = val(c.dateF); args[c.dateArg] = dv === '' ? null : dv; }
     (c.extra || []).forEach(function (f) {
       var v = val(f[0]);
       args['p_' + f[0]] = v === '' ? null : (f[2] === 'number' ? Number(v) : v);
