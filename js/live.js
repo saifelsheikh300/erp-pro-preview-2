@@ -333,8 +333,35 @@
     ACT.export = function () {
       if (typeof L === 'undefined' || !L) return;
       var rows = L.rows || [];
-      download(L.d.t + '.csv', csvText(L.d.cols.map(function (c) { return c[0]; }), rows));
-      toast('تم تصدير ' + rows.length + ' صف');
+      var head = L.d.cols.map(function (c) { return c[0]; });
+      var clean = function (v) {
+        var t = String(v == null ? '' : v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        return t;
+      };
+      var toNum = function (t) {
+        var s = t.replace(/ج\.م/g, '').replace(/\u00a0/g, '').replace(/,/g, '').trim();
+        if (s === '' || s === '—' || s === '-') return null;
+        return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : null;
+      };
+      var aoa = [head];
+      rows.forEach(function (r) {
+        aoa.push(r.map(function (cell) {
+          var t = clean(cell);
+          var n = toNum(t);
+          return n === null ? t : n;
+        }));
+      });
+      var wb = XLSX.utils.book_new();
+      var ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = head.map(function (h, i) {
+        var w = 12;
+        aoa.forEach(function (row) { var l = String(row[i] == null ? '' : row[i]).length; if (l > w) w = l; });
+        return { wch: Math.min(40, w + 2) };
+      });
+      wb.Workbook = { Views: [{ RTL: true }] };
+      XLSX.utils.book_append_sheet(wb, ws, (L.d.t || 'ورقة').slice(0, 28));
+      XLSX.writeFile(wb, (L.d.t || 'export') + '.xlsx');
+      toast('تم تصدير ' + rows.length + ' صف إلى Excel');
     };
     ACT.save = async function () {
       try {
