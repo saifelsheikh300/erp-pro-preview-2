@@ -541,14 +541,30 @@ html[data-mztheme="dark"] .item.on span,html[data-mztheme="dark"] .item.on svg{c
   const one = async (t, sel) => { try { const r = await c.from(t).select(sel||'*'); return r.error ? [] : (r.data||[]); } catch(e){ return []; } };
   const cnt = async (t) => { try { const r = await c.from(t).select('*',{count:'exact',head:true}); return r.error ? 0 : (r.count||0); } catch(e){ return 0; } };
   try {
-    const [co, custN, supN, prodN, whs, inv, exp, soN] = await Promise.all([
+    const [co, custN, supN, prodN, whs, inv, exp, soN, sitems, sled] = await Promise.all([
       one('companies','name'), cnt('customers'), cnt('suppliers'), cnt('products'),
-      one('warehouses','name'), one('invoices','total,status,invoice_date'),
-      one('expenses','amount,expense_date'), cnt('sales_orders')
+      one('warehouses','name'), one('invoices','id,total,status,doc_status,invoice_date,deleted_at'),
+      one('expenses','amount,expense_date'), cnt('sales_orders'),
+      one('sale_items','sale_id,variant_id,qty,unit_cost,deleted_at'),
+      one('stock_ledger_entries','variant_id,created_at,rate')
     ]);
-    const isDraft = x => String(x.status||'').toLowerCase() === 'draft';
-    const posted = inv.filter(x => !isDraft(x));
+    const DEAD = { draft: 1, void: 1, cancelled: 1, canceled: 1, deleted: 1 };
+    const isDraft = x => DEAD[String(x.doc_status || x.status || '').toLowerCase()] === 1;
+    const posted = inv.filter(x => !isDraft(x) && !x.deleted_at);
     const draftN = inv.filter(isDraft).length;
+    const val = {};
+    sled.slice().sort((a,b)=> String(a.created_at||'').localeCompare(String(b.created_at||''))).forEach(x => { if (x.variant_id && x.rate != null) val[x.variant_id] = Number(x.rate); });
+    const postedIds = {};
+    posted.forEach(x => { postedIds[x.id] = 1; });
+    let cogs = 0, noCost = 0;
+    sitems.forEach(x => {
+      if (x.deleted_at || !postedIds[x.sale_id]) return;
+      const q = Number(x.qty) || 0;
+      let c = Number(x.unit_cost);
+      if (!(c > 0)) c = (val[x.variant_id] != null ? val[x.variant_id] : null);
+      if (c == null) { noCost += 1; return; }
+      cogs += q * c;
+    });
     const statusCount = {};
     inv.forEach(x => { const k = String(x.status||'غير محدد'); statusCount[k] = (statusCount[k]||0)+1; });
     const nm = (co[0] && co[0].name) ? String(co[0].name).trim() : '';
@@ -556,7 +572,7 @@ html[data-mztheme="dark"] .item.on span,html[data-mztheme="dark"] .item.on svg{c
     Object.assign(DATA, {
       user: { name: 'سيف', company: coName },
       sales: zeros(12), purchases: zeros(12),
-      fin: { sales: sum(posted.map(x=>x.total)), cogs: 0, opex: sum(exp.map(x=>x.amount)) },
+      fin: { sales: sum(posted.map(x=>x.total)), cogs: cogs, opex: sum(exp.map(x=>x.amount)) },
       counts: { customers: custN, suppliers: supN, items: prodN, draftSales: draftN, draftBuy: 0, materials: 0 },
       receivables: 0, payables: 0, openOrders: soN,
       aging: { labels: DATA.aging.labels, ar: zeros(5), ap: zeros(5) },
@@ -572,6 +588,13 @@ html[data-mztheme="dark"] .item.on span,html[data-mztheme="dark"] .item.on svg{c
     mzRecalc();
     document.querySelectorAll('[data-var]').forEach(e => { try { e.textContent = e.dataset.var.split('.').reduce((o,k)=>o[k],DATA); } catch(err){} });
     show(current);
+    if (noCost > 0) {
+      var badge = null;
+      document.querySelectorAll('#pane *').forEach(function (e) {
+        if (!badge && e.children.length === 0 && (e.textContent || '').indexOf('هامش مجمل الربح') === 0) badge = e;
+      });
+      if (badge) badge.textContent = badge.textContent + ' — ' + noCost + ' سطر بدون تكلفة مخزنية';
+    }
     window.MZ_DATA_READY = true;
   } catch (e) { console.warn('mz loader', e); }
 })();
