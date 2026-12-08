@@ -104,7 +104,7 @@
       emptyT: 'لا توجد هياكل رواتب', emptyD: 'مفيش هياكل رواتب متسجلة لسه.',
       cols: [['code', 'الكود'], ['name', 'الاسم'], ['isActive', 'مفعّل', 'bool'], ['lines', 'عدد البنود', 'int']],
       totals: [['structures', 'الهياكل']],
-      links: [['تشغيل الرواتب', 'payroll-run']],
+      links: [['مسيرات الرواتب', 'payroll-entries'], ['تشغيل الرواتب', 'payroll-run']],
       addLabel: 'هيكل جديد',
       save: {
         rpc: 'rpc_salary_structure_save', idArg: 'p_id',
@@ -161,6 +161,16 @@
         fields: [['p_name', 'اسم المعيار', 'text', 'req'], ['p_notes', 'ملاحظات', 'area']]
       }
     },
+    'payroll-entries': {
+      rpc: 'rpc_payroll_entries_list', t: 'مسيرات الرواتب', icon: 'calculator', dynamicCols: true,
+      emptyT: 'لا توجد مسيرات رواتب', emptyD: 'لسه مفيش مسير متحضّر. ابدأ من «تشغيل الرواتب».',
+      totals: [['entries', 'المسيرات'], ['draft', 'مسودة'], ['submitted', 'معتمد'], ['paid', 'مدفوع'], ['net_total', 'الصافي', 'money']],
+      links: [['تشغيل الرواتب', 'payroll-run']],
+      rowOps: [
+        { name: 'submit', icon: 'check', label: 'اعتماد', title: 'اعتماد المسير', rpc: 'rpc_payroll_submit', idArg: 'p_entry_id', confirm: 'اعتماد المسير؟' },
+        { name: 'pay', icon: 'banknote', label: 'صرف', title: 'صرف المسير', rpc: 'rpc_payroll_pay', idArg: 'p_entry_id', confirm: 'صرف المسير؟' }
+      ]
+    },
     'journals': {
       rpc: 'rpc_journals_list', t: 'قيود اليومية', icon: 'file-text', paged: true,
       emptyT: 'لا توجد قيود', emptyD: 'مفيش قيود مسجلة في الفترة دي.',
@@ -188,6 +198,13 @@
         ['p_source', 'المصدر', 'text'], ['p_notes', 'ملاحظات', 'area']]
       }
     }
+  };
+
+  var DLBL = {
+    monthLabel: 'الشهر', month: 'الشهر', status: 'الحالة', slips: 'عدد القسائم', employees: 'الموظفون',
+    earnings: 'الاستحقاقات', deductions: 'الاستقطاعات', net: 'الصافي', netTotal: 'الصافي', total: 'الإجمالي',
+    entryDate: 'تاريخ القيد', number: 'الرقم', code: 'الكود', name: 'الاسم', notes: 'ملاحظات',
+    createdAt: 'تاريخ الإنشاء', journalId: 'القيد', paidAt: 'تاريخ الصرف'
   };
 
   var OPTS = { projectStatus: PROJECT_STATUS, assetStatus: ASSET_STATUS, leadType: ['عميل', 'شركة', 'فرد'], leadStatus: ['جديد', 'مؤهل', 'مرفوض'],
@@ -242,11 +259,16 @@
     var pages = Math.max(1, Math.ceil(s.total / s.size));
     var from = (s.page - 1) * s.size;
     var shown = Math.min(s.size, Math.max(0, s.total - from));
+    var colsSpec = m.cols;
+    if (m.dynamicCols) {
+      var keys = Object.keys(s.rows[0] || {}).filter(function (k) { return k !== 'id'; }).slice(0, 8);
+      colsSpec = keys.map(function (k) { return [k, DLBL[k] || k]; });
+    }
     var head = '<th class="ck"><input type="checkbox" aria-label="تحديد الكل"></th>' +
-      m.cols.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') +
+      colsSpec.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') +
       ((m.save && m.save.idArg) || m.rowOps ? '<th style="width:40px"></th>' : '');
     var body = s.rows.map(function (r) {
-      return '<tr data-mid="' + esc(r.id) + '" style="cursor:' + (m.detail ? 'pointer' : 'default') + '"><td class="ck"><input type="checkbox" aria-label="تحديد"></td>' + m.cols.map(function (c, i) {
+      return '<tr data-mid="' + esc(r.id) + '" style="cursor:' + (m.detail ? 'pointer' : 'default') + '"><td class="ck"><input type="checkbox" aria-label="تحديد"></td>' + colsSpec.map(function (c, i) {
         var v = r[c[0]], type = c[2];
         var inner = type === 'tag'
           ? '<span class="tag2 ' + (TAGS[v] || 'blue') + '">' + esc(v || '—') + '</span>'
@@ -283,7 +305,7 @@
     }).join('');
     return '<div class="phead"><div class="ptitle"><h2>' + esc(m.t) + '</h2><span class="count">' + s.total + '</span></div>' +
       '<div class="acts">' + add + top + links + btn('تحديث', 'rotate-ccw', 'g', 'data-m219="reload"') + '</div></div>' +
-      statCards(key) +
+      '<div id="m219stats">' + statCards(key) + '</div>' +
       '<div class="bar2"><div class="sbox">' + icon('search', 14) +
       '<input id="m219q" placeholder="بحث..." aria-label="بحث" value="' + esc(s.search) + '"></div></div>' +
       (m.dates ? '<div class="bar2" style="margin-top:-4px"><div style="display:flex;gap:8px;align-items:center;font-size:11.5px">' +
@@ -297,6 +319,8 @@
     var host = document.getElementById('m219wrap');
     if (!host) return;
     host.innerHTML = tableHtml(key);
+    var sbx = document.getElementById('m219stats');
+    if (sbx) sbx.innerHTML = statCards(key);
     var c = document.querySelector('#screen .ptitle .count');
     if (c) c.textContent = String(st(key).total);
     host.querySelectorAll('[data-m219]').forEach(function (b) {
