@@ -1549,3 +1549,8 @@ body.mz .mz-invf-tbl thead th{ background:#f8fafc; padding:10px 8px; font-size:1
 body.mz .mz-invf-tbl tbody td{ padding:8px 12px; border-bottom:1px solid #eef0f3; }
 body.mz .mz-invf-tbl tbody tr{ border-bottom:0; }
 body.mz .mz-invf-items .mz-invf-tot{ padding:12px 0 20px; }
+
+
+/* v90: form page padding 24 both sides (cards 984 like theirs) + th line-height 21 */
+body.mz .mz-invf{ padding:24px 24px 0; }
+body.mz .mz-invf-tbl thead th{ line-height:21px; }
