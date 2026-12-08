@@ -45,6 +45,7 @@
       if (t) clearTimeout(t);
       t = setTimeout(scan, 60);
     }).observe(app, { childList: true });
+    setInterval(scan, 700);
     scan();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
