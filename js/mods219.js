@@ -1456,10 +1456,22 @@
       var r = await window.__sb.rpc('rpc_attendance_report', attArgs(scr));
       if (r.error) { body.innerHTML = attErrBox('تعذّر تحميل التقرير: ' + r.error.message); return; }
       var rows = (r.data && r.data.rows) || [];
-      var dayRows = rows.filter(function (x) { return x && (x.date || x.attendanceDate); });
-      var empRows = rows.filter(function (x) { return x && !(x.date || x.attendanceDate) && x.employeeName; });
-      body.innerHTML = (empRows.length ? '<div class="card" style="padding:0 0 6px"><div style="padding:10px 12px;font-size:12px;font-weight:600">ملخص الموظفين</div>' + attTable(empRows, ATT_SUM_COLS) + '</div>' : '') +
-        '<div class="card" style="padding:0 0 6px;margin-top:10px"><div style="padding:10px 12px;font-size:12px;font-weight:600">تفصيل الأيام</div>' + attTable(dayRows, ATT_DAY_COLS) + '</div>';
+      if (!rows.length) { body.innerHTML = attTable([], ATT_DAY_COLS); return; }
+      var withDays = rows.filter(function (x) { return x && x.days && x.days.length !== undefined; });
+      if (withDays.length) {
+        body.innerHTML = withDays.map(function (e) {
+          return '<div class="card" style="padding:0 0 6px;margin-top:10px">' +
+            '<div style="padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+            '<div style="font-size:12.5px;font-weight:600">' + esc(e.employeeName || '—') +
+            '<span class="mut" style="font-weight:400"> ' + esc(e.jobTitle || '') + (e.departmentName ? ' — ' + esc(e.departmentName) : '') + '</span></div>' +
+            '<div class="mut" style="font-size:11.5px">حضور ' + Number(e.presentDays || 0) + ' · غياب ' + Number(e.absentDays || 0) +
+            ' · إجازة ' + Number(e.leaveDays || 0) + ' · تأخير ' + Number(e.lateMinutes || 0) + ' د</div></div>' +
+            attTable(e.days, ATT_DAY_COLS) + '</div>';
+        }).join('');
+        return;
+      }
+      var empRows = rows.filter(function (x) { return x && x.employeeName; });
+      body.innerHTML = '<div class="card" style="padding:0 0 6px;margin-top:10px"><div style="padding:10px 12px;font-size:12px;font-weight:600">ملخص الموظفين</div>' + attTable(empRows, ATT_SUM_COLS) + '</div>';
     }
     scr.querySelector('[data-attgo]').addEventListener('click', run);
     run();
