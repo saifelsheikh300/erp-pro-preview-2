@@ -47,3 +47,6 @@ body.mz .mz-invf-toggle{ padding:0 12px; gap:6px; }
 /* v94: form table must not get a scroll wrapper; amount box 42 */
 body.mz .mz-invf .mz-tblwrap, body.mz .mz-invf .mz-tablewrap{ overflow:visible !important; border:0 !important; border-radius:0 !important; background:transparent !important; margin:0 !important; max-width:100%; }
 body.mz .mz-invf-tbl td.c-amt .curwrap{ height:42px; }
+
+/* v95: actions row pinned to the card's right edge in RTL, إضافة صنف first */
+body.mz .mz-invf-itemsfoot{ justify-content:flex-start; }
