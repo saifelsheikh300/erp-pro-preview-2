@@ -2167,12 +2167,12 @@
   async function stCheckDate(val) {
     if (!val) return 'اختار تاريخ الجرد الأول.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return 'تاريخ الجرد مش صحيح.';
-    if (val > stToday()) return 'تاريخ الجرد ما ينفعش يكون في المستقبل — اختار تاريخ النهاردة أو قبله.';
+    if (val > stToday()) return 'التاريخ ما ينفعش يكون في المستقبل — اختار النهاردة أو أي تاريخ قبله.';
     var label = val.slice(0, 7);
     var r = await window.__sb.rpc('rpc_period_summary', { p_period_label: label });
     if (r.error) return 'مش قادر أتأكد إن الشهر مفتوح: ' + r.error.message;
     var d = (r.data && r.data.rows && r.data.rows[0]) || r.data || {};
-    if (d && d.closed) return 'شهر ' + label + ' مقفول في الدفاتر — لازم يفتح قبل ترحيل الجرد.';
+    if (d && d.closed) return 'شهر ' + label + ' مقفول في الدفاتر — لازم يفتح قبل الترحيل.';
     return null;
   }
   async function stLoadItems(key, id, posted) {
