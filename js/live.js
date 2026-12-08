@@ -1480,7 +1480,7 @@
     PAGES['__edit'] = { t: 'تعديل مستند', up: 'invoices', sec: 'المبيعات', html: editHtml };
     openRouteRaw = window.openRoute;
     if (typeof openRouteRaw === 'function') {
-      window.openRoute = function (r, t) { openRouteRaw(r, t); try { fixScreen(r); } catch (e) {} try { if (r === 'items') wireItems(); } catch (e) {} };
+      window.openRoute = function (r, t) { openRouteRaw(r, t); try { fixScreen(r); } catch (e) {} try { if (r === 'items') wireItems(); } catch (e) {} try { spRoute(r); } catch (e) {} };
     }
     document.addEventListener('click', function (e) {
       var tgt = e.target;
@@ -2027,6 +2027,89 @@
     if (document.getElementById('it-rows')) itpLoad();
   }
   window.__items = function () { openRoute('items'); setTimeout(wireItems, 30); };
+
+  /* ---------- قوايم بسيرفر بيدج: فواتير/أوامر شراء/عملاء/موردون ---------- */
+  var SPL = {
+    invoices: { rpc: 'rpc_invoices_list', arr: 'invoices', params: ['p_search', 'p_from', 'p_to', 'p_status'] },
+    'purchase-orders': { rpc: 'rpc_purchase_orders_list', arr: 'pos', params: ['p_search', 'p_from', 'p_to'] },
+    customers: { rpc: 'rpc_customers_list', arr: 'customers', params: ['p_search'] },
+    suppliers: { rpc: 'rpc_suppliers_list', arr: 'suppliers', params: ['p_search'] }
+  };
+  var SPST = {};
+  function spSt(k) { if (!SPST[k]) SPST[k] = { page: 1, size: 20, q: '', from: '', to: '', status: '', total: 0 }; return SPST[k]; }
+  async function spLoad(k) {
+    var cfg = SPL[k]; if (!cfg) return;
+    var st = spSt(k);
+    var prm = { p_page: st.page, p_size: st.size };
+    if (cfg.params.indexOf('p_search') >= 0 && st.q) prm.p_search = st.q;
+    if (cfg.params.indexOf('p_from') >= 0 && st.from) prm.p_from = st.from;
+    if (cfg.params.indexOf('p_to') >= 0 && st.to) prm.p_to = st.to;
+    if (cfg.params.indexOf('p_status') >= 0 && st.status) prm.p_status = st.status;
+    var r;
+    try { r = await sb.rpc(cfg.rpc, prm); }
+    catch (e) { LOAD_ERRORS.push({ fn: cfg.rpc, msg: (e && e.message) || '' }); loadFailed(); return; }
+    if (r.error) { LOAD_ERRORS.push({ fn: cfg.rpc, msg: r.error.message }); loadFailed(); return; }
+    var d = r.data || {};
+    var rows = d.rows || d.items || d.list || [];
+    st.total = Number(d.total != null ? d.total : rows.length);
+    if (st.page > 1 && !rows.length) { st.page = 1; return spLoad(k); }
+    live[cfg.arr] = rows;
+    live.totals = live.totals || {};
+    var t = d.totals || {};
+    t.count = st.total;
+    live.totals[cfg.rpc] = t;
+    if (typeof ROUTE !== 'undefined' && ROUTE === k) { try { table(); } catch (e) { console.warn('table', e); } spDecorate(k); }
+  }
+  function spDecorate(k) {
+    var st = spSt(k);
+    var pager = document.querySelector('#tbl .pager');
+    if (!pager) return;
+    var arr = (live[SPL[k].arr] || []).length;
+    var from = arr ? (st.page - 1) * st.size + 1 : 0;
+    var to = (st.page - 1) * st.size + arr;
+    pager.innerHTML = '<span>عرض <bdi dir="ltr">' + from + '–' + to + '</bdi> من ' + st.total + '</span>' +
+      '<span class="acts">' + btn('السابق', 'chevron-right', '', 'data-sp="prev"') + btn('التالي', 'chevron-left', '', 'data-sp="next"') + '</span>';
+    var prev = pager.querySelector('[data-sp="prev"]'), next = pager.querySelector('[data-sp="next"]');
+    if (prev) { prev.disabled = st.page <= 1; prev.onclick = function () { if (st.page > 1) { st.page--; spLoad(k); } }; }
+    if (next) { next.disabled = to >= st.total; next.onclick = function () { if (to < st.total) { st.page++; spLoad(k); } }; }
+  }
+  function spWire(k) {
+    var q = document.getElementById('q');
+    if (q && !q.__sp) {
+      q.__sp = 1;
+      var t = null;
+      q.addEventListener('input', function () {
+        clearTimeout(t);
+        t = setTimeout(function () {
+          var st = spSt(k); st.q = String(q.value || '').trim(); st.page = 1; spLoad(k);
+        }, 350);
+      });
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var pill = t.closest('#screen .pills [data-pill]');
+    if (!pill) return;
+    var k = (typeof ROUTE !== 'undefined') ? ROUTE : '';
+    if (!SPL[k] || SPL[k].params.indexOf('p_status') < 0) return;
+    e.preventDefault(); e.stopPropagation();
+    var st = spSt(k);
+    var label = pill.getAttribute('data-pill');
+    st.status = (st.status === label) ? '' : label;
+    st.page = 1;
+    [].slice.call(document.querySelectorAll('#screen .pills [data-pill]')).forEach(function (b) {
+      b.classList.toggle('on', b === pill && !!st.status);
+    });
+    spLoad(k);
+  }, true);
+  function spRoute(k) {
+    if (!SPL[k]) return;
+    var st = spSt(k);
+    if (!st.q) { var q = document.getElementById('q'); if (q && q.value) st.q = String(q.value).trim(); }
+    spWire(k);
+    spLoad(k);
+  }
 
   window.__live = live;
   window.__gate = gate;
