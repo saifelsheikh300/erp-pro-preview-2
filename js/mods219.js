@@ -179,7 +179,7 @@
         { name: 'attReport', label: 'تقرير الحضور', icon: 'printer', kind: 'attReport' }
       ],
       links: [['طلبات الإجازة', 'hr-leaves'], ['أرصدة الإجازات', 'leave-balance'], ['أنواع الإجازات', 'leave-types'], ['الموظفون', 'employees']],
-      rowOps: [{ name: 'del', icon: 'trash', label: 'حذف', rpc: 'rpc_attendance_delete', idArg: 'p_id', confirm: 'تحذف سجل الحضور ده؟' }],
+      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_attendance_delete', idArg: 'p_id', confirm: 'تحذف سجل الحضور ده؟' }],
       save: {
         rpc: 'rpc_attendance_save', idArg: 'p_id',
         rowMap: { p_employee_id: 'employeeId', p_attendance_date: 'attendanceDate', p_status: 'status', p_check_in: 'checkIn', p_check_out: 'checkOut', p_notes: 'notes' },
@@ -189,14 +189,14 @@
       }
     },
     'hr-leaves': {
-      rpc: 'rpc_hr_leaves_list', t: 'طلبات الإجازة', icon: 'calendar-days', dates: true,
+      rpc: 'rpc_hr_leaves_list', t: 'طلبات الإجازة', icon: 'calendar', dates: true,
       emptyT: 'لا توجد طلبات إجازة', emptyD: 'مفيش طلبات إجازة في الفترة دي. اضغط «طلب إجازة» وابدأ.',
       cols: [['requestNo', 'رقم الطلب'], ['employeeName', 'الموظف'], ['departmentName', 'القسم'],
       ['leaveTypeName', 'نوع الإجازة'], ['fromDate', 'من'], ['toDate', 'إلى'], ['days', 'الأيام', 'int'],
       ['status', 'الحالة', 'tag'], ['decidedAt', 'تاريخ القرار']],
       addLabel: 'طلب إجازة',
       links: [['أرصدة الإجازات', 'leave-balance'], ['أنواع الإجازات', 'leave-types'], ['الحضور', 'attendance']],
-      rowOps: [{ name: 'del', icon: 'trash', label: 'حذف', rpc: 'rpc_hr_leave_delete', idArg: 'p_id', confirm: 'تحذف طلب الإجازة ده؟' }],
+      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_leave_delete', idArg: 'p_id', confirm: 'تحذف طلب الإجازة ده؟' }],
       save: {
         rpc: 'rpc_hr_leave_save', idArg: 'p_id',
         rowMap: { p_employee_id: 'employeeId', p_leave_type_id: 'leaveTypeId', p_from_date: 'fromDate', p_to_date: 'toDate', p_reason: 'reason', p_notes: 'notes' },
@@ -206,13 +206,13 @@
       }
     },
     'leave-types': {
-      rpc: 'rpc_hr_leave_types_list', t: 'أنواع الإجازات', icon: 'calendar-cog',
+      rpc: 'rpc_hr_leave_types_list', t: 'أنواع الإجازات', icon: 'calendar',
       emptyT: 'لا توجد أنواع إجازات', emptyD: 'مفيش أنواع إجازات متسجلة لسه. اضغط «نوع جديد» وابدأ.',
       cols: [['code', 'الكود'], ['name', 'الاسم'], ['annualDays', 'الأيام السنوية', 'int'],
       ['isPaid', 'مدفوعة', 'bool'], ['isActive', 'مفعّل', 'bool'], ['employeesCount', 'عدد الموظفين', 'int']],
       addLabel: 'نوع جديد',
       links: [['أرصدة الإجازات', 'leave-balance'], ['طلبات الإجازة', 'hr-leaves']],
-      rowOps: [{ name: 'del', icon: 'trash', label: 'حذف', rpc: 'rpc_hr_leave_type_delete', idArg: 'p_id', confirm: 'تحذف نوع الإجازة ده؟' }],
+      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_leave_type_delete', idArg: 'p_id', confirm: 'تحذف نوع الإجازة ده؟' }],
       save: {
         rpc: 'rpc_hr_leave_type_save', idArg: 'p_id',
         rowMap: { p_code: 'code', p_name: 'name', p_annual_days: 'annualDays', p_is_paid: 'isPaid', p_is_active: 'isActive', p_notes: 'notes' },
@@ -222,7 +222,7 @@
       }
     },
     'leave-balance': {
-      custom: 'leaveBalance', t: 'أرصدة الإجازات', icon: 'scale',
+      custom: 'leaveBalance', t: 'أرصدة الإجازات', icon: 'file-text',
       links: [['طلبات الإجازة', 'hr-leaves'], ['أنواع الإجازات', 'leave-types'], ['الحضور', 'attendance']]
     },
     'hr-requests': {
@@ -1593,8 +1593,8 @@
     window.__m219cur = 'leave-balance';
     var yr = new Date().getFullYear();
     scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>أرصدة الإجازات</h2></div>' +
-      '<div class="acts">' + btn('تسوية رصيد', 'plus', 'g', 'data-lbadjust') + btn('إقفال السنة', 'lock', 'g', 'data-lbclose') +
-      btn('طلبات الإجازة', 'calendar-days', 'g', 'data-lbleaves') + btn('رجوع', 'arrow-right', 'g', 'data-lbback') + '</div></div>' +
+      '<div class="acts">' + btn('تسوية رصيد', 'plus', 'g', 'data-lbadjust') + btn('إقفال السنة', 'check', 'g', 'data-lbclose') +
+      btn('طلبات الإجازة', 'calendar', 'g', 'data-lbleaves') + btn('رجوع', 'arrow-right', 'g', 'data-lbback') + '</div></div>' +
       '<div class="bar2"><div style="display:flex;gap:8px;align-items:center;font-size:11.5px;flex-wrap:wrap">' +
       '<span class="mut">السنة</span><input class="ctl" type="number" id="lbYear" value="' + yr + '" style="height:30px;width:100px">' +
       '<span class="mut">القسم</span><select class="ctl" id="lbDep" style="height:30px;min-width:170px"><option value="">كل الأقسام</option></select>' +
