@@ -362,7 +362,7 @@
       }
     },
     'hr-eos': {
-      rpc: 'rpc_hr_eos_list', t: 'إنهاء الخدمة', icon: 'file-text',
+      rpc: 'rpc_hr_eos_list', t: 'إنهاء الخدمة', icon: 'file-text', paged: false,
       emptyT: 'لا توجد تسويات', emptyD: 'مفيش تسويات نهاية خدمة. اضغط «تسوية جديدة» — بتتحفظ مسودة الأول، وبعدها «صرف» بيعمل القيد.',
       cols: [['employeeName', 'الموظف'], ['settlementDate', 'تاريخ التسوية'], ['hireDate', 'تاريخ التعيين'],
       ['serviceYears', 'سنوات الخدمة'], ['basicSalary', 'الراتب', 'money'], ['gratuity', 'المكافأة', 'money'],
