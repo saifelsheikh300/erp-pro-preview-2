@@ -599,13 +599,13 @@
     document.addEventListener('click', function (e) {
       var tgt = e.target;
       if (!tgt || !tgt.closest) return;
+      var vb0 = tgt.closest('[data-void]');
+      if (vb0) { e.preventDefault(); e.stopPropagation(); voidDoc(vb0.dataset.void, DETAIL.rec); return; }
       var tr = tgt.closest('#screen tbody tr[data-row]');
       if (!tr || tgt.closest('.ck')) return;
       var key = (typeof ROUTE !== 'undefined') ? ROUTE : '';
       var recs = RECS[key];
       if (!recs) return;
-      var vb = tgt.closest('[data-void]');
-      if (vb) { e.preventDefault(); e.stopPropagation(); voidDoc(vb.dataset.void, DETAIL.rec); return; }
       var rec = recs[Number(tr.dataset.row)];
       if (!rec) return;
       e.preventDefault(); e.stopPropagation();
