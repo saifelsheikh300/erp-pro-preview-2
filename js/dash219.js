@@ -42,7 +42,7 @@
 
   function html() {
     setTimeout(load, 30);
-    return head('لوحة التحكم', 'كل الأرقام من دوال الداتابيز — واللي مش موصول مكتوب عليه كده', bt('تحديث', 'rotate-ccw', 'g', 'data-d219="refresh"')) +
+    return head('لوحة التحكم', 'ملخص الشهر الحالي', bt('تحديث', 'rotate-ccw', 'g', 'data-d219="refresh"')) +
       '<div class="stats" id="d219-kpi" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px"><div class="card stat"><span class="chip violet">' + ic('activity', 13) + '</span><b>—</b><span class="l">جارٍ التحميل</span></div></div>' +
       '<div id="d219-a" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin-top:12px"></div>' +
       '<div id="d219-b" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin-top:12px"></div>' +
@@ -84,7 +84,7 @@
       card('حالة الفواتير', 'file-chart-column',
         '<div class="stats" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 14px">' +
         stat('clock', 'orange', n2(inv.unpaid), 'غير مسددة') + stat('circle-half', 'blue', n2(inv.partial), 'مسددة جزئياً') +
-        stat('circle-check', 'green', n2(inv.paid), 'مدفوعة') + stat('ban', 'red', n2(inv.voided), 'ملغاة') + '</div>', 'rpc_dashboard_summary') +
+        stat('circle-check', 'green', n2(inv.paid), 'مدفوعة') + stat('ban', 'red', n2(inv.voided), 'ملغاة') + '</div>') +
       card('قائمة الدخل (الشهر)', 'scale',
         '<div class="tw" style="margin:0"><table style="width:100%"><tbody>' + [
           ['إجمالي المبيعات', egp(IS ? IS.totalSales : 0)],
@@ -95,42 +95,51 @@
           ['الضريبة', IS && IS.taxEnabled ? egp(IS.tax) : 'غير مفعّلة'],
           ['صافي الربح بعد الضريبة', egp(IS ? IS.netProfitAfterTax : 0)]
         ].map(function (x) { return '<tr><td style="width:55%">' + x[0] + '</td><td>' + x[1] + '</td></tr>'; }).join('') +
-        '</tbody></table></div>', 'rpc_income_statement');
+        '</tbody></table></div>');
 
     var series = (S && S.series) || [];
     b.innerHTML =
       card('المبيعات والمشتريات والمصروفات', 'chart-line',
         series.length ? table([['الفترة', function (x) { return tx(x.period); }], ['مبيعات', function (x) { return egp(x.sales); }],
           ['مشتريات', function (x) { return egp(x.purchases); }], ['مصروفات', function (x) { return egp(x.expenses); }]], series)
-          : emptyBlock('لا توجد حركة', 'مفيش مبيعات ولا مشتريات في الفترة دي.'), 'rpc_dashboard_summary') +
+          : emptyBlock('لا توجد حركة', 'مفيش مبيعات ولا مشتريات في الفترة دي.')) +
       card('أفضل الأصناف', 'package',
         (S && S.top_products && S.top_products.length) ? table([
           ['الكود', function (x) { return tx(x.product_code); }], ['الصنف', function (x) { return tx(x.product_name); }],
           ['الكمية', function (x) { return n2(x.qty); }], ['الإجمالي', function (x) { return egp(x.total); }]], S.top_products)
-          : emptyBlock('لا توجد مبيعات أصناف', 'مفيش صنف اتباع في الفترة دي.'), 'rpc_dashboard_summary');
+          : emptyBlock('لا توجد مبيعات أصناف', 'مفيش صنف اتباع في الفترة دي.'));
 
     var overdueS = (S && S.overdue_sales) || [], overdueP = (S && S.overdue_purchase) || [];
     var lowStock = (S && S.low_stock) || [];
+    var ag = AGING || {}, ct = ag.customers_totals || {}, stt = ag.suppliers_totals || {};
+    var agRows = [['غير متأخر', 'not_due'], ['1–30 يوم', 'd1_30'], ['31–60 يوم', 'd31_60'], ['61–90 يوم', 'd61_90'], ['أكثر من 90 يوم', 'over_90']];
+    var agingCard = card('المتأخرات بالفترات', 'clock',
+      '<div class="tw" style="margin:0"><table style="width:100%"><thead><tr><th>الفترة</th><th>عملاء (مدين)</th><th>موردين (دائن)</th></tr></thead><tbody>' +
+      agRows.map(function (x) { return '<tr><td>' + x[0] + '</td><td>' + egp(ct[x[1]]) + '</td><td>' + egp(stt[x[1]]) + '</td></tr>'; }).join('') +
+      '<tr><td><b>الإجمالي</b></td><td><b>' + egp(ct.total) + '</b></td><td><b>' + egp(stt.total) + '</b></td></tr>' +
+      '</tbody></table></div>');
+
     c.innerHTML =
+      agingCard +
       card('المتأخرات — عملاء', 'clock',
         overdueS.length ? table([['المستند', function (x) { return tx(x.doc_number); }], ['العميل', function (x) { return tx(x.party_name); }],
           ['المتبقي', function (x) { return egp(x.remaining); }], ['أيام التأخير', function (x) { return n2(x.days_late); }]], overdueS)
-          : emptyBlock('لا توجد متأخرات عملاء', 'مفيش فواتير متأخرة على العملاء.'), 'rpc_dashboard_summary') +
+          : emptyBlock('لا توجد متأخرات عملاء', 'مفيش فواتير متأخرة على العملاء.')) +
       card('المتأخرات — موردين', 'truck',
         overdueP.length ? table([['المستند', function (x) { return tx(x.doc_number); }], ['المورد', function (x) { return tx(x.party_name); }],
           ['المتبقي', function (x) { return egp(x.remaining); }], ['أيام التأخير', function (x) { return n2(x.days_late); }]], overdueP)
-          : emptyBlock('لا توجد متأخرات موردين', 'مفيش فواتير متأخرة علينا.'), 'rpc_dashboard_summary') +
+          : emptyBlock('لا توجد متأخرات موردين', 'مفيش فواتير متأخرة علينا.')) +
       card('الأصناف الناقصة', 'triangle-alert',
         lowStock.length ? table([['المتغير', function (x) { return tx(x.variant_code); }], ['الصنف', function (x) { return tx(x.product_name); }],
           ['الرصيد', function (x) { return n2(x.stock_qty); }], ['الحد الأدنى', function (x) { return n2(x.threshold); }]], lowStock.slice(0, 12))
-          : emptyBlock('لا توجد أصناف ناقصة', 'كل الأصناف فوق الحد الأدنى.'), 'rpc_dashboard_summary') +
+          : emptyBlock('لا توجد أصناف ناقصة', 'كل الأصناف فوق الحد الأدنى.')) +
       card('العدادات', 'list',
         '<div class="stats" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 14px">' +
         stat('users', 'violet', n2(cnt.customers), 'عملاء') + stat('truck', 'blue', n2(cnt.suppliers), 'موردين') +
         stat('package', 'green', n2(cnt.products), 'أصناف') + stat('boxes', 'orange', n2(cnt.variants), 'متغيرات') +
         stat('file-text', 'blue', n2(cnt.open_invoices), 'فواتير مفتوحة') + stat('clipboard-list', 'orange', n2(cnt.open_orders), 'أوامر مفتوحة') +
         stat('pen-line', 'violet', n2(cnt.draft_sales), 'مسودات بيع') + stat('pen-line', 'green', n2(cnt.draft_purchase), 'مسودات شراء') +
-        '</div>', 'rpc_dashboard_summary') +
+        '</div>') +
       (ERR.length ? '<div class="card" style="border-color:#f5c2c2"><div class="cardhead" style="color:var(--red)">' + ic('triangle-alert', 14) + 'دوال رجّعت خطأ</div><div style="padding:12px 18px;color:var(--red);font-size:12px">' + ERR.join('<br>') + '</div></div>' : '');
   }
 
