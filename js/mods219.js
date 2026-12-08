@@ -831,8 +831,8 @@
         if (e.target.closest('.ck') || e.target.closest('[data-m219edit]') || e.target.closest('[data-m219op]')) return;
         var m = MODULES[key];
         if (!m.detail) return;
-        if (m.detail.row) { showItemDetail(key, tr.getAttribute('data-mid')); return; }
         if (m.custom === 'stocktakeSession') { showStocktakeSession(key, tr.getAttribute('data-mid')); return; }
+        if (m.detail.row) { showItemDetail(key, tr.getAttribute('data-mid')); return; }
         openDetail(key, tr.getAttribute('data-mid'));
       });
     });
