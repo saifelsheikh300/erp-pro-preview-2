@@ -372,6 +372,7 @@
     try { wireExtras(); } catch (e) { console.warn('extras', e); }
     try { wireExpenses(); } catch (e) { console.warn('expenses', e); }
     try { wireRepExpenses(); } catch (e) { console.warn('repexp', e); }
+    try { wireMoreLists(); } catch (e) { console.warn('morelists', e); }
   }
 
 
@@ -648,6 +649,59 @@
       return repxHtml();
     };
     pg.__wired2 = 1;
+  }
+
+  /* ---------- ربط إشعارات الدائنة والمدينة والمناديب والفرق ---------- */
+  async function loadMoreLists() {
+    live.creditNotes = await rl('rpc_credit_notes_list');
+    live.debitNotes = await rl('rpc_debit_notes_list');
+    live.reps = await rl('rpc_sales_reps_list');
+    live.teams = await rl('rpc_sales_teams_list');
+    live.returns = await rl('rpc_sale_returns_list');
+    live.supReturns = await rl('rpc_supplier_returns_list');
+    live.vouchers = await rl('rpc_payment_vouchers_list');
+    loadFailed();
+  }
+  function cnStatus(r) {
+    var v = String(pk(r, ['doc_status', 'status', 'state']) || '');
+    if (v === 'voided' || v === 'ملغي') return tg('ملغي', '');
+    if (v === 'draft' || v === 'مسودة') return tg('مسودة', '');
+    if (v === 'posted' || v === 'مرتجع' || v === 'معتمد') return tg('معتمد', 'green');
+    return tg(v || '—', 'blue');
+  }
+  function wireMoreLists() {
+    var L = (typeof LISTS !== 'undefined') ? LISTS : null;
+    if (!L) return;
+    if (L['credit-notes']) {
+      L['credit-notes'].rows = function () {
+        return (live.creditNotes || []).map(function (r) {
+          return ['<bdi dir="ltr">' + txt(pk(r, ['note_number', 'credit_note_number', 'number'])) + '</bdi>',
+            nameCell(pk(r, ['customer_name', 'party_name']), pk(r, ['customer_phone', 'party_phone'])),
+            '<bdi dir="ltr">' + txt(pk(r, ['invoice_number', 'against_invoice', 'reference']) || '—') + '</bdi>',
+            cnStatus(r), d(pk(r, ['note_date', 'date', 'created_at'])),
+            m(pk(r, ['total', 'total_net', 'amount']) || 0)];
+        });
+      };
+      var ct = (live.totals || {})['rpc_credit_notes_list'] || {};
+      L['credit-notes'].stats = [['banknote', 'violet', m(ct.total || 0), 'إجمالي الإشعارات (' + (ct.count || 0) + ')'],
+        ['file-text', 'orange', m(ct.total_net || 0), 'الصافي'],
+        ['circle-check', 'green', m(ct.total_tax || 0), 'الضريبة']];
+    }
+    if (L['sales-persons']) {
+      L['sales-persons'].rows = function () {
+        return (live.reps || []).map(function (r) {
+          return ['<bdi dir="ltr">' + txt(pk(r, ['code', 'rep_code', 'id']) || '—') + '</bdi>',
+            txt(pk(r, ['name', 'full_name', 'rep_name']) || '—'),
+            txt(pk(r, ['team_name', 'team']) || '—'),
+            txt(pk(r, ['rep_type', 'type']) || '—'),
+            tg(pk(r, ['is_active', 'active']) === false ? 'معطل' : 'مفعّل', pk(r, ['is_active', 'active']) === false ? '' : 'green')];
+        });
+      };
+      var rt = (live.totals || {})['rpc_sales_reps_list'] || {};
+      L['sales-persons'].stats = [['users', 'violet', rt.count || 0, 'إجمالي مناديب المبيعات'],
+        ['circle-check', 'green', (live.reps || []).length, 'ظاهرون'],
+        ['user-check', 'blue', m(rt.target_amount || 0), 'إجمالي المستهدف']];
+    }
   }
 
   function wirePeriod() {
@@ -1094,7 +1148,7 @@
       var d = r.data || {};
       var inv = d.invoice || {};
       toast('تم حفظ الفاتورة ' + (inv.invoice_number || '') + ' بإجمالي ' + (inv.total != null ? inv.total : ''));
-      await loadAll(); await loadDocs(); buildData(); applyLists();
+      await loadAll(); await loadDocs(); await loadMoreLists(); buildData(); applyLists();
       if (openRouteRaw) openRouteRaw('invoices'); else openRoute('invoices');
     } catch (e) { toast(arErr(e, 'مقدرتش أحفظ، جرّب تاني')); }
   }
