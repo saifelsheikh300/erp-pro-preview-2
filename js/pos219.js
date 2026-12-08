@@ -144,12 +144,12 @@
         '<div id="p219-sale-list"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>' +
       '<div class="card"><div class="cardhead">' + ic('shopping-bag', 14) + 'السلة<span class="mut" id="p219-cart-cnt" style="margin-inline-start:auto;font-weight:400"></span></div>' +
         '<div id="p219-cart-body"><div style="padding:18px;color:var(--mut)">السلة فاضية — ضيف صنف من فوق.</div></div>' +
-        '<div style="display:flex;gap:10px;padding:14px 18px;flex-wrap:wrap;align-items:end;border-top:1px solid var(--line)">' +
-          '<div><div class="mut" style="font-size:11px;margin-bottom:4px">الخصم</div><input class="in" id="p219-disc" value="0" dir="ltr" style="width:120px" /></div>' +
-          '<div><div class="mut" style="font-size:11px;margin-bottom:4px">طريقة الدفع</div><select class="in" id="p219-pay" style="width:130px"><option value="كاش">كاش</option><option value="آجل">آجل</option></select></div>' +
-          '<div style="flex:1;min-width:150px"><div class="mut" style="font-size:11px;margin-bottom:4px">اسم العميل (اختياري)</div><input class="in" id="p219-cust" placeholder="عميل نقدي" style="width:100%" /></div>' +
-          '<div style="flex:1;min-width:150px"><div class="mut" style="font-size:11px;margin-bottom:4px">ملاحظات (اختياري)</div><input class="in" id="p219-notes" placeholder="ملاحظة تتحفظ مع البيعة" style="width:100%" /></div>' +
-          '<button class="btn" data-p219="submit" style="height:32px">' + ic('circle-check', 14) + 'إتمام البيع</button>' +
+        '<div style="display:flex;gap:10px;padding:14px 18px;flex-wrap:wrap;align-items:flex-end;border-top:1px solid var(--line)">' +
+          '<div style="flex:0 0 104px"><div class="mut" style="font-size:11px;margin-bottom:4px">الخصم</div><input class="in" id="p219-disc" value="0" dir="ltr" style="width:100%" /></div>' +
+          '<div style="flex:0 0 116px"><div class="mut" style="font-size:11px;margin-bottom:4px">طريقة الدفع</div><select class="in" id="p219-pay" style="width:100%"><option value="كاش">كاش</option><option value="آجل">آجل</option></select></div>' +
+          '<div style="flex:1 1 170px;min-width:150px"><div class="mut" style="font-size:11px;margin-bottom:4px">اسم العميل (اختياري)</div><input class="in" id="p219-cust" placeholder="عميل نقدي" style="width:100%" /></div>' +
+          '<div style="flex:1 1 190px;min-width:150px"><div class="mut" style="font-size:11px;margin-bottom:4px">ملاحظات (اختياري)</div><input class="in" id="p219-notes" placeholder="ملاحظة تتحفظ مع البيعة" style="width:100%" /></div>' +
+          '<button class="btn" data-p219="submit" style="height:34px;min-width:138px;padding:0 16px;white-space:nowrap;flex:0 0 auto">' + ic('circle-check', 14) + 'إتمام البيع</button>' +
         '</div>' +
         '<div id="p219-sale-msg" style="padding:0 18px 14px"></div></div>';
   }
