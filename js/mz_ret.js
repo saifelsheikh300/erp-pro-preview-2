@@ -1,4 +1,4 @@
-/* mz_ret.js v3 — مرتجع بيع. List reads rpc_sale_returns_list (server search + voided rows);
+/* mz_ret.js v5 — مرتجع بيع. List reads rpc_sale_returns_list (server search + voided rows);
    cancel per row through rpc_void_return. Create posts through api.recordReturn -> rpc_record_return.
    Read + post through the app's own functions, never a direct write. */
 (function () {
@@ -16,7 +16,7 @@
   function c() { return (typeof supabaseClient !== 'undefined') ? supabaseClient : window.supabaseClient; }
   function iso(d) { return d.toISOString().slice(0, 10); }
 
-  var state = { rows: null, count: 0, q: '', showVoided: true, treasuries: [], treasuryId: '', open: false, found: null, search: '', busy: false, result: null, err: null, cancelFor: null, cancelReason: '', note: '' };
+  var state = { rows: null, count: 0, q: '', showVoided: true, treasuries: [], treasuryId: '', open: false, found: null, search: '', busy: false, result: null, err: null, cancelFor: null, cancelReason: '', note: '', refundFor: null, refundAmount: '', refundMethod: 'كاش' };
   var searchTimer = null;
 
   function range() {
@@ -102,6 +102,31 @@
     state.busy = false; reload();
   }
 
+
+  async function refundRow(row) {
+    var amt = Number(state.refundAmount) || 0;
+    if (!amt) { state.err = 'اكتب المبلغ اللي هيرجع للعميل.'; render(); return; }
+    if (!state.treasuryId) { state.err = 'اختار الخزنة اللي الفلوس هتخرج منها.'; render(); return; }
+    var maxCredit = Number(row.remainingCredit) || 0;
+    if (amt > maxCredit) { state.err = 'المبلغ أكبر من الرصيد الدائن المتاح (' + money(maxCredit) + ').'; render(); return; }
+    state.busy = true; state.err = null; render();
+    try {
+      var db = c();
+      var sr = await db.from('sale_returns').select('customer_id').eq('id', row.id).single();
+      if (sr.error) throw sr.error;
+      var r = await db.rpc('rpc_customer_refund', {
+        p_customer_id: sr.data.customer_id, p_amount: amt, p_treasury_account_id: state.treasuryId,
+        p_payment_method: state.refundMethod || 'كاش', p_return_id: row.id,
+        p_notes: 'استرداد نقدي على مرتجع ' + row.returnNumber
+      });
+      if (r.error) throw r.error;
+      var d = (Array.isArray(r.data) ? r.data[0] : r.data) || {};
+      state.result = { refunded: true, voucherNo: d.voucherNo || d.voucher_no || '', amount: d.amount || amt, ref: row.returnNumber };
+      state.refundFor = null; state.refundAmount = '';
+    } catch (e) { state.err = 'تعذّر الاسترداد: ' + ((e && e.message) || e); }
+    state.busy = false; reload();
+  }
+
   function render() {
     var app = document.getElementById('app'); if (!app) return;
     if (!state.rows) {
@@ -159,8 +184,25 @@
         + '</div>';
     }
 
+    var refundPanel = '';
+    if (state.refundFor) {
+      var rr = all.filter(function (r) { return r.id === state.refundFor; })[0];
+      var avail = rr ? (Number(rr.remainingCredit) || 0) : 0;
+      refundPanel = '<div class="mz-ret-confirm" dir="rtl"><div class="h"><b>استرداد نقدي على ' + esc(rr ? rr.returnNumber : '') + '</b></div>'
+        + '<div class="meta">المتاح من الرصيد الدائن ' + money(avail) + '. الاسترداد بيسجل سند صرف من الخزنة على حساب العميل.</div>'
+        + '<div class="row" style="display:flex;gap:8px;margin-bottom:10px"><input class="mz-ret-refundamt" type="number" min="0" step="0.01" placeholder="المبلغ" value="' + esc(state.refundAmount) + '">'
+        + '<select class="mz-ret-refundtre">' + (state.treasuries.length ? state.treasuries.map(function (t) {
+            return '<option value="' + esc(t.id) + '"' + (state.treasuryId === t.id ? ' selected' : '') + '>' + esc(t.name) + ' — ' + money(t.current_balance) + '</option>';
+          }).join('') : '<option value="">لا يوجد حساب خزنة أو بنك</option>') + '</select></div>'
+        + '<div class="acts"><button type="button" class="mz-ret-dorefund"' + (state.busy ? ' disabled' : '') + '>تأكيد الاسترداد</button>'
+        + '<button type="button" class="mz-ret-norefund">رجوع</button></div>'
+        + (state.err ? '<div class="err">' + esc(state.err) + '</div>' : '') + '</div>';
+    }
+
     var banner = state.result
-      ? (state.result.cancelled
+      ? (state.result.refunded
+        ? '<div class="mz-ret-ok" dir="rtl">تم الاسترداد النقدي <b>' + money(state.result.amount) + '</b> للعميل على المرتجع <b>' + esc(state.result.ref) + '</b> — سند الصرف ' + esc(state.result.voucherNo || '') + '.</div>'
+        : state.result.cancelled
         ? '<div class="mz-ret-ok" dir="rtl">تم إلغاء المرتجع <b>' + esc(state.result.ref) + '</b> — رجعت الكميات للمخزون واتعكست القيود.</div>'
         : '<div class="mz-ret-ok" dir="rtl">تم تسجيل المرتجع <b>' + esc(state.result.ref) + '</b> للعميل ' + esc(state.result.customer || '') + ' — قيمة المرتجع ' + money(state.result.refund) + ' اتسجلت رصيد دائن للعميل — عكس تكلفة ' + money(state.result.cogs) + ' على ' + num(state.result.lines) + ' سطر.</div>')
       : '';
@@ -169,13 +211,24 @@
       var st = r.voided
         ? '<span class="mz-ret-pill bad" title="' + esc(r.voidReason || '') + '">ملغي</span>'
         : '<span class="mz-ret-pill good">مسجل</span>';
-      var act = r.voided ? '—' : '<button type="button" class="mz-ret-cancel" data-id="' + esc(r.id) + '" data-num="' + esc(r.returnNumber) + '">إلغاء</button>';
+      var refunded = Number(r.refundedAmount) || 0;
+      var credit = Number(r.remainingCredit) || 0;
+      var vouchers = r.refundVouchers ? String(r.refundVouchers) : '';
+      var refundCell = refunded > 0
+        ? '<span title="' + esc(vouchers) + '">مردود ' + money(refunded) + ' من ' + money(r.totalBase) + (vouchers ? ' — ' + esc(vouchers) : '') + '</span>'
+        : '—';
+      var acts = [];
+      if (!r.voided && credit > 0) acts.push('<button type="button" class="mz-ret-refund" data-id="' + esc(r.id) + '">استرداد</button>');
+      if (!r.voided && refunded === 0) acts.push('<button type="button" class="mz-ret-cancel" data-id="' + esc(r.id) + '" data-num="' + esc(r.returnNumber) + '">إلغاء</button>');
+      var act = acts.length ? acts.join(' ') : '—';
       return '<tr' + (r.voided ? ' class="isvoid"' : '') + '>'
         + '<td dir="ltr" style="text-align:right;font-weight:600">' + esc(r.returnNumber || '—') + '</td>'
         + '<td dir="ltr" style="text-align:right;color:#475467">' + esc(r.saleNumber || '—') + '</td>'
         + '<td class="no">' + esc(r.customerName || '—') + '</td>'
         + '<td>' + dateAr(r.entryDate) + '</td>'
         + '<td>' + money(r.totalBase) + '</td>'
+        + '<td>' + refundCell + '</td>'
+        + '<td>' + money(credit) + '</td>'
         + '<td>' + num(r.itemsCount) + '</td>'
         + '<td>' + st + '</td>'
         + '<td>' + act + '</td></tr>';
@@ -205,6 +258,7 @@
       + 'body.mz .mz-ret-pill.good{background:#ecfdf3;color:#05603a;border:1px solid #a6f4c5}'
       + 'body.mz .mz-ret-pill.bad{background:#fef3f2;color:#b42318;border:1px solid #fecdca}'
       + 'body.mz .mz-ret-cancel{background:#fff;color:#b42318;border:1px solid #fecdca;border-radius:8px;padding:4px 12px;font-family:inherit;font-size:12px;cursor:pointer}'
+      + 'body.mz .mz-ret-refund{background:#fff;color:#05603a;border:1px solid #a6f4c5;border-radius:8px;padding:4px 12px;font-family:inherit;font-size:12px;cursor:pointer;margin-inline-end:6px}'
       + 'body.mz .mz-ret-list tr.isvoid td{color:#98a2b3}'
       + 'body.mz .mz-ret-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#475467;margin-inline-start:10px}'
       + '</style>'
@@ -212,7 +266,7 @@
       + '<div class="mz-inv-head"><div class="rh"><h1>مرتجع بيع</h1><span class="cnt">' + num(state.count) + '</span><span class="ic">' + box + '</span></div>'
       + '<div class="lh"><label class="mz-ret-toggle"><input type="checkbox" class="mz-ret-showvoid"' + (state.showVoided ? ' checked' : '') + '> إظهار الملغاة</label>'
       + '<button type="button" class="mz-ret-new">+ مرتجع جديد</button></div></div>'
-      + banner + panel + confirm
+      + banner + panel + confirm + refundPanel
       + '<div class="mz-inv-kpis">'
       + '<div class="mz-kcard"><div class="v">' + num(live.length) + '</div><div class="l">مرتجعات مسجّلة</div></div>'
       + '<div class="mz-kcard"><div class="v">' + money(tot) + '</div><div class="l">قيمة المرتجعات المسجّلة</div></div>'
@@ -220,7 +274,7 @@
       + '</div>'
       + '<div class="mz-inv-tools"><div class="mz-isearch"><input type="text" placeholder="بحث برقم المرتجع أو العميل أو رقم الفاتورة…" value="' + esc(state.q) + '"></div></div>'
       + '<div class="mz-inv-wrap"><table class="mz-inv-tbl mz-ret-list" style="min-width:0;width:100%"><thead><tr>'
-      + '<th>رقم المرتجع</th><th>فاتورة البيع</th><th>العميل</th><th>التاريخ</th><th>القيمة</th><th>الأصناف</th><th>الحالة</th><th></th>'
+      + '<th>رقم المرتجع</th><th>فاتورة البيع</th><th>العميل</th><th>التاريخ</th><th>القيمة</th><th>المردود</th><th>رصيد دائن متبقي</th><th>الأصناف</th><th>الحالة</th><th></th>'
       + '</tr></thead><tbody>' + (body || emptyRow) + '</tbody></table></div></div>';
 
     var nb = app.querySelector('.mz-ret-new');
@@ -255,6 +309,22 @@
       var b = all.filter(function (r) { return r.id === state.cancelFor; })[0];
       cancelRow(state.cancelFor, b ? b.returnNumber : '');
     });
+    Array.prototype.forEach.call(app.querySelectorAll('.mz-ret-refund'), function (b) {
+      b.addEventListener('click', function () {
+        state.refundFor = b.getAttribute('data-id'); state.refundAmount = ''; state.err = null; render();
+      });
+    });
+    var ra = app.querySelector('.mz-ret-refundamt');
+    if (ra) ra.addEventListener('input', function () { state.refundAmount = ra.value; });
+    var rt = app.querySelector('.mz-ret-refundtre');
+    if (rt) rt.addEventListener('change', function () { state.treasuryId = rt.value; });
+    var dr = app.querySelector('.mz-ret-dorefund');
+    if (dr) dr.addEventListener('click', function () {
+      var row = all.filter(function (r) { return r.id === state.refundFor; })[0];
+      if (row) refundRow(row);
+    });
+    var nr = app.querySelector('.mz-ret-norefund');
+    if (nr) nr.addEventListener('click', function () { state.refundFor = null; state.err = null; render(); });
     var nc = app.querySelector('.mz-ret-nocancel');
     if (nc) nc.addEventListener('click', function () { state.cancelFor = null; state.err = null; render(); });
     var si = app.querySelector('.mz-isearch input');
