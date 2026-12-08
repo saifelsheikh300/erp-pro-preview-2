@@ -16,7 +16,7 @@
     if (!v) return '—';
     var x = new Date(v);
     if (isNaN(x)) return '—';
-    return x.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+    return x.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
   }
   function m(v) {
     var n = Number(v || 0);
@@ -81,6 +81,10 @@
     live.customers = res[0]; live.suppliers = res[1]; live.invoices = res[2]; live.pos = res[3];
     live.pinv = res[4]; live.receipts = res[5]; live.products = res[6]; live.accounts = res[7]; live.jl = res[8];
     live.suppliersById = {};
+    try {
+      var all = await sb.from('suppliers').select('id,name');
+      (all.data || []).forEach(function (s) { live.suppliersById[s.id] = s.name; });
+    } catch (e) {}
     live.suppliers.forEach(function (s) { live.suppliersById[s.id] = s.name; });
   }
 
