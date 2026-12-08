@@ -2532,8 +2532,11 @@
 
   function posDT(v) {
     if (!v) return '—';
-    try { var d = new Date(v); if (isNaN(d.getTime())) return String(v);
-      return d.toLocaleString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return String(v); }
+    try {
+      var d = new Date(v); if (isNaN(d.getTime())) return String(v);
+      var p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    } catch (e) { return String(v); }
   }
   function posCtx() { return (typeof sb !== 'undefined' && sb) ? sb : window.__sb; }
 
@@ -2629,8 +2632,8 @@
         '<td>' + txt(x.warehouseName || 'غير مسند') + '</td>' +
         '<td>' + txt(x.categoryName || '—') + '</td></tr>';
     }).join('');
-    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1000px;width:100%"><thead><tr>' +
-      '<th>الصنف</th><th>الكود</th><th>الباركود</th><th>الوحدة</th><th>السعر</th><th>الكمية</th><th>المخزن</th><th>الفئة</th>' +
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1180px;width:100%"><thead><tr>' +
+      '<th style="min-width:300px">الصنف</th><th>الكود</th><th>الباركود</th><th>الوحدة</th><th>السعر</th><th>الكمية</th><th style="min-width:110px">المخزن</th><th style="min-width:130px">الفئة</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
@@ -2682,7 +2685,7 @@
         '<td>' + (Number(x.difference || 0) === 0 ? num2(0) : tg(num2(x.difference), 'red')) + '</td>' +
         '<td>' + num2(x.invoicesCount) + '</td></tr>';
     }).join('');
-    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1100px;width:100%"><thead><tr>' +
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1280px;width:100%"><thead><tr>' +
       '<th>الوردية</th><th>الجهاز</th><th>المستخدم</th><th>الحالة</th><th>الفتح</th><th>الإقفال</th><th>رصيد افتتاحي</th><th>كاش</th><th>آجل</th><th>المتوقع</th><th>الفرق</th><th>فواتير</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
