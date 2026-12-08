@@ -68,8 +68,9 @@
     var filtIc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
     var sortIc = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h9M4 12h6M4 17h3"/><path d="M17 5v14M14 16l3 3 3-3"/></svg>';
 
-    var head = '<div class="mz-inv-head"><div class="rh"><span class="ic">' + docIc + '</span>'
-      + '<h1>فواتير المبيعات</h1><span class="cnt">' + all.length + '</span></div>'
+    var head = '<div class="mz-inv-head"><div class="rh">'
+      + '<h1>فواتير المبيعات</h1><span class="cnt">' + all.length + '</span>'
+      + '<span class="ic">' + docIc + '</span></div>'
       + '<div class="lh"><button class="mz-btn">' + colsIc + 'الأعمدة</button>'
       + '<button class="mz-btn primary" onclick="ERP15.mzNewInvoice&&ERP15.mzNewInvoice()">' + plusIc + 'فاتورة جديدة</button></div></div>';
 
@@ -107,9 +108,10 @@
         + '<td>' + num(r.status === 'paid' ? 0 : amt(r)) + ' ج.م.</td></tr>';
     }).join('');
 
+    function hc(t) { return '<th><span class="hl">' + t + '</span></th>'; }
     var table = '<div class="mz-tblwrap"><table class="mz-inv-tbl"><thead><tr>'
-      + '<th class="cb"><span class="box"></span></th><th>رقم الفاتورة</th><th>العميل</th><th>الحالة</th>'
-      + '<th>قناة البيع</th><th>التاريخ</th><th>تاريخ الاستحقاق</th><th>المبلغ</th><th>المتبقي</th>'
+      + '<th class="cb"><span class="box"></span></th>' + hc('رقم الفاتورة') + hc('العميل') + hc('الحالة')
+      + hc('قناة البيع') + hc('التاريخ') + hc('تاريخ الاستحقاق') + hc('المبلغ') + hc('المتبقي')
       + '</tr></thead><tbody>' + body + '</tbody></table></div>';
 
     app.innerHTML = '<div class="e15-page mz-page mz-inv">' + head + kpis + tools + tabs + table + '</div>';
