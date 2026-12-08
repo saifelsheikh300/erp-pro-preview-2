@@ -149,16 +149,18 @@
       (all.data || []).forEach(function (s) { live.suppliersById[s.id] = s.name; });
     } catch (e) {}
     live.suppliers.forEach(function (s) { live.suppliersById[s.id] = s.name; });
+    try { await loadLedger(); } catch (e) {}
     loadFailed();
   }
 
-  function ledgerBy(type) {
-    var ids = {}; (live.accounts || []).forEach(function (a) { if (a.type === type) ids[a.id] = true; });
-    var dr = 0, cr = 0;
-    (live.jl || []).forEach(function (l) { if (ids[l.account_id]) { dr += Number(l.debit || 0); cr += Number(l.credit || 0); } });
-    return { dr: dr, cr: cr };
+  /* مجاميع الدفاتر بقت من rpc_trial_balance / rpc_income_statement — مفيش جمع على journal_lines في المتصفح */
+  function ledgerTotals() { return live.tbTotals || { finalDebit: 0, finalCredit: 0 }; }
+  async function loadLedger() {
+    try {
+      var r = await sb.rpc('rpc_trial_balance', {});
+      if (!r.error && r.data) live.tbTotals = r.data.totals || null;
+    } catch (e) {}
   }
-
 
   var PERIOD = { kind: 'year', label: 'هذا العام', from: null, to: null };
   function rangeFor(kind) {
@@ -266,6 +268,15 @@
     D.openOrders = Number(dc.open_orders || 0);
     D.overdueSales = (d.overdue_sales || []).slice(0, 5).map(function (x) { return [x.party_name || '—', Math.round(Number(x.remaining || 0)), Number(x.days_late || 0)]; });
     D.overdueBuy = (d.overdue_purchase || []).slice(0, 5).map(function (x) { return [x.party_name || '—', Math.round(Number(x.remaining || 0)), Number(x.days_late || 0)]; });
+    try {
+      var ar = await sb.rpc('rpc_aging_report', { p_as_of: null });
+      if (!ar.error && ar.data) {
+        var ct = ar.data.customers_totals || {}, st = ar.data.suppliers_totals || {};
+        D.aging = { labels: ['غير متأخر', '1–30 يوماً', '31–60 يوماً', '61–90 يوماً', 'أكثر من 90 يوماً'],
+          ar: [Number(ct.not_due || 0), Number(ct.d1_30 || 0), Number(ct.d31_60 || 0), Number(ct.d61_90 || 0), Number(ct.over_90 || 0)],
+          ap: [Number(st.not_due || 0), Number(st.d1_30 || 0), Number(st.d31_60 || 0), Number(st.d61_90 || 0), Number(st.over_90 || 0)] };
+      }
+    } catch (e) {}
     if (live.stockTotals && D.stock) {
       D.stock.value = Number(live.stockTotals.stock_value || 0);
       D.stock.items = Number(live.stockTotals.count || 0);
