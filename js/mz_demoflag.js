@@ -1,8 +1,20 @@
 /* mz_demoflag.js — loud banner on any screen that is not wired to the database yet. */
 (function () {
   var WIRED = ['.mz-dash', '.mz-inv-head', '.mz-invf', '.mz-hub'];
+  var WIRED_TITLES = ['\u0644\u0648\u062d\u0629 \u0627\u0644\u062a\u062d\u0643\u0645', '\u0641\u0648\u0627\u062a\u064a\u0631 \u0627\u0644\u0645\u0628\u064a\u0639\u0627\u062a', '\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a'];
+  function has(el, sel) { return !!el.querySelector(sel); }
+  function title() {
+    var t = document.getElementById('mzTop');
+    if (!t) return '';
+    var h = t.querySelector('.mz-crumb, .mz-title, h1, b, span');
+    return (t.innerText || '').trim().split('\n')[0];
+  }
   function wired(el) {
-    for (var i = 0; i < WIRED.length; i++) if (el.querySelector(WIRED[i])) return true;
+    if (has(el, '.mz-invf')) return true;                    // invoice form is always live
+    var t = title();
+    var okTitle = WIRED_TITLES.indexOf(t) >= 0;
+    if (!okTitle) return false;                               // any other page title = not wired
+    for (var i = 0; i < WIRED.length; i++) if (has(el, WIRED[i])) return true;
     return false;
   }
   function banner() {
