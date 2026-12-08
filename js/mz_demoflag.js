@@ -10,6 +10,7 @@
     return (t.innerText || '').trim().split('\n')[0];
   }
   function wired(el) {
+    if (has(el, '[data-mzpage]')) return true;
     if (has(el, '.mz-invf')) return true;
     if (has(el, '.mz-soonpage')) return true;                    // invoice form is always live
     var t = title();
@@ -26,7 +27,7 @@
       + 'background:#fef2f2;color:#991b1b;font-size:14px;font-weight:700;line-height:1.8;display:flex;gap:10px;align-items:flex-start';
     d.innerHTML = '<span style="font-size:18px;line-height:1">⚠️</span>'
       + '<span>هذه الشاشة <u>غير موصولة بقاعدة البيانات بعد</u>. كل الأرقام والأسماء الظاهرة هنا <u>بيانات تجريبية</b> وليست بيانات شركتك. '
-      + 'الشاشات الموصولة فعلياً حتى الآن: لوحة التحكم، فواتير المبيعات وقائمتها، والإعدادات.</span>';
+      + 'الشاشات الموصولة فعلياً حتى الآن: لوحة التحكم، فواتير المبيعات وقائمتها، العملاء، والإعدادات.</span>';
     return d;
   }
   function scan() {
