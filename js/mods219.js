@@ -255,7 +255,8 @@
       status: ['يدوي', 'تسليم', 'شراء', 'مرتجع', 'رواتب', 'إهلاك'],
       filterParam: 'p_source',
       dates: true,
-      topActions: [{ name: 'tb', label: 'ميزان المراجعة', icon: 'table', title: 'ميزان المراجعة', kind: 'trialBalance' }],
+      topActions: [{ name: 'mj', label: 'قيد جديد', icon: 'plus', kind: 'manualJournal' },
+        { name: 'tb', label: 'ميزان المراجعة', icon: 'table', title: 'ميزان المراجعة', kind: 'trialBalance' }],
       detail: { rpc: 'rpc_journal_get', idArg: 'p_id', kind: 'journal' }
     },
     'crm-leads': {
@@ -501,7 +502,7 @@
   /* ===== نماذج الإضافة/التعديل ===== */
   async function optionsFor(src) {
     if (OPTS[src]) return OPTS[src].map(function (v) { return { v: v, t: v }; });
-    var SRC = { customers: 'rpc_customers_list', assetCats: 'rpc_asset_categories_list', departments: 'rpc_hr_departments_list', grades: 'rpc_hr_grades_list', employees: 'rpc_employees_list' };
+    var SRC = { customers: 'rpc_customers_list', assetCats: 'rpc_asset_categories_list', departments: 'rpc_hr_departments_list', grades: 'rpc_hr_grades_list', employees: 'rpc_employees_list', suppliers: 'rpc_suppliers_list' };
     if (SRC[src]) {
       if (CACHE[src]) return CACHE[src];
       var r = await window.__sb.rpc(SRC[src], { p_page: 1, p_size: 200 });
@@ -1065,6 +1066,168 @@
     load();
   }
 
+  /* ===== قيد جديد ===== */
+  var ACC = null, PARTY = { customer: null, supplier: null };
+
+  async function loadAccounts() {
+    if (ACC) return { rows: ACC, err: null };
+    var cands = ['rpc_accounts_list', 'accounts_list'], last = null;
+    for (var i = 0; i < cands.length; i++) {
+      var r = await window.__sb.rpc(cands[i], { p_page: 1, p_size: 500 });
+      if (!r.error) {
+        var rows = (r.data && (r.data.rows || r.data.accounts)) || [];
+        ACC = rows.filter(function (a) { return a.is_active !== false && a.isActive !== false && !(a.is_group || a.isGroup); });
+        return { rows: ACC, err: null };
+      }
+      last = r.error.message;
+      if (!/Could not find the function/.test(last)) return { rows: [], err: last };
+    }
+    return { rows: [], err: last };
+  }
+
+  function accLabel(a) {
+    var code = a.code || '';
+    var nm = a.name || '';
+    var lvl = (a.level || 0) >= 3 ? '' : '';
+    return (code ? code + ' — ' : '') + nm + lvl;
+  }
+
+  async function partyList(kind) {
+    if (PARTY[kind]) return PARTY[kind];
+    var src = kind === 'customer' ? 'customers' : 'suppliers';
+    PARTY[kind] = await optionsFor(src);
+    return PARTY[kind];
+  }
+
+  async function openManualJournal() {
+    var res = await loadAccounts();
+    var today = new Date();
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var todayStr = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
+    var opts = res.rows.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(accLabel(a)) + '</option>'; }).join('');
+    var over = document.createElement('div');
+    over.className = 'over';
+    over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="قيد جديد" style="max-width:900px">' +
+      '<header><h4>قيد جديد</h4><button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+      '<div class="mb">' +
+      (res.err ? '<div style="padding:10px;border-radius:8px;background:#fff6f6;border:1px solid #e7b7b7;color:#a01b1b;font-size:12px;margin-bottom:12px">تعذّر تحميل دليل الحسابات: ' + esc(res.err) + '</div>' : '') +
+      '<div class="cols" style="--n:3">' +
+      field('تاريخ القيد', '<input class="ctl" type="date" data-mj="date" value="' + todayStr + '">', 1) +
+      field('المرجع', '<input class="ctl" data-mj="reference" placeholder="مثال: JV-12">', 1) +
+      field('الوصف', '<input class="ctl" data-mj="description" placeholder="وصف القيد">', 1) +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:8px;margin:14px 0 8px"><b style="font-size:12.5px">السطور</b>' +
+      '<input class="ctl" data-mj="filter" placeholder="بحث بالكود أو الاسم..." style="max-width:220px;height:28px">' +
+      btn('سطر جديد', 'plus', 'g', 'data-mjadd') + '</div>' +
+      '<div class="tw"><table style="min-width:100%"><thead><tr><th style="min-width:220px">الحساب</th><th>مدين</th><th>دائن</th><th>الوصف</th><th>نوع الطرف</th><th>الطرف</th><th style="width:34px"></th></tr></thead>' +
+      '<tbody id="mjLines"></tbody></table></div>' +
+      '<div style="display:flex;gap:16px;justify-content:flex-end;margin-top:10px;font-size:12.5px">' +
+      '<span>مدين: <b id="mjD" dir="ltr">0.00</b></span><span>دائن: <b id="mjC" dir="ltr">0.00</b></span>' +
+      '<span id="mjBal">—</span></div>' +
+      '<div id="mjErr" style="display:none;margin-top:10px;padding:10px;border-radius:8px;background:#fff6f6;border:1px solid #e7b7b7;color:#a01b1b;font-size:12px"></div>' +
+      '</div>' +
+      '<div class="mf">' + btn('حفظ القيد', 'save', 'p', 'data-mjok') + btn('إلغاء', '', '', 'data-x') + '</div></div>';
+    document.body.append(over);
+    var linesBox = over.querySelector('#mjLines');
+    var errBox = over.querySelector('#mjErr');
+
+    function rowHtml() {
+      return '<tr>' +
+        '<td><select class="ctl" data-ml="account_id"><option value="">اختر حساب...</option>' + opts + '</select></td>' +
+        '<td><input class="ctl" type="number" step="0.01" data-ml="debit" style="width:100px"></td>' +
+        '<td><input class="ctl" type="number" step="0.01" data-ml="credit" style="width:100px"></td>' +
+        '<td><input class="ctl" data-ml="description"></td>' +
+        '<td><select class="ctl" data-ml="party_type"><option value="">بدون</option><option value="customer">عميل</option><option value="supplier">مورد</option></select></td>' +
+        '<td><select class="ctl" data-ml="party_id"><option value="">—</option></select></td>' +
+        '<td><button class="b sq" data-mldel aria-label="حذف السطر">' + icon('trash-2', 12) + '</button></td>' +
+        '</tr>';
+    }
+
+    function addLine() { linesBox.insertAdjacentHTML('beforeend', rowHtml()); recalc(); }
+    function recalc() {
+      var d = 0, c = 0;
+      linesBox.querySelectorAll('tr').forEach(function (tr) {
+        d += Number((tr.querySelector('[data-ml="debit"]') || {}).value || 0);
+        c += Number((tr.querySelector('[data-ml="credit"]') || {}).value || 0);
+      });
+      over.querySelector('#mjD').textContent = d.toFixed(2);
+      over.querySelector('#mjC').textContent = c.toFixed(2);
+      var bal = over.querySelector('#mjBal');
+      var ok = Math.abs(d - c) < 0.005 && d > 0;
+      bal.innerHTML = '<span class="tag2 ' + (ok ? 'green' : 'orange') + '">' + (ok ? 'متوازن' : 'غير متوازن') + '</span>';
+    }
+
+    linesBox.addEventListener('input', recalc);
+    linesBox.addEventListener('change', async function (e) {
+      var sel = e.target;
+      if (sel.getAttribute('data-ml') === 'party_type') {
+        var tr = sel.closest('tr');
+        var box = tr.querySelector('[data-ml="party_id"]');
+        var v = sel.value;
+        box.innerHTML = '<option value="">—</option>';
+        if (v) {
+          var list = await partyList(v);
+          box.innerHTML += list.map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>'; }).join('');
+        }
+      }
+      recalc();
+    });
+    over.addEventListener('click', function (e) {
+      if (e.target === over || e.target.closest('[data-x]')) return over.remove();
+      if (e.target.closest('[data-mjadd]')) return addLine();
+      if (e.target.closest('[data-mldel]')) {
+        var tr = e.target.closest('tr');
+        if (linesBox.querySelectorAll('tr').length > 1) tr.remove();
+        return recalc();
+      }
+      var ok = e.target.closest('[data-mjok]');
+      if (!ok) return;
+      var date = over.querySelector('[data-mj="date"]').value;
+      var reference = over.querySelector('[data-mj="reference"]').value.trim();
+      var description = over.querySelector('[data-mj="description"]').value.trim();
+      var lines = [];
+      linesBox.querySelectorAll('tr').forEach(function (tr) {
+        var acc = tr.querySelector('[data-ml="account_id"]').value;
+        var db = Number(tr.querySelector('[data-ml="debit"]').value || 0);
+        var cr = Number(tr.querySelector('[data-ml="credit"]').value || 0);
+        var desc = tr.querySelector('[data-ml="description"]').value.trim();
+        var pt = tr.querySelector('[data-ml="party_type"]').value;
+        var pid = tr.querySelector('[data-ml="party_id"]').value;
+        if (!acc) return;
+        var ln = { account_id: acc, debit: db, credit: cr };
+        if (desc) ln.description = desc;
+        if (pt && pid) { ln.party_type = pt; ln.party_id = pid; }
+        lines.push(ln);
+      });
+      var bad = [];
+      if (!date) bad.push('تاريخ القيد');
+      if (!reference) bad.push('المرجع');
+      if (!description) bad.push('الوصف');
+      if (lines.length < 2) bad.push('سطرين على الأقل');
+      var dsum = 0, csum = 0;
+      lines.forEach(function (l) {
+        dsum += Number(l.debit || 0); csum += Number(l.credit || 0);
+        if (!l.debit && !l.credit) bad.push('كل سطر لازم يكون فيه مدين أو دائن');
+        if (l.debit && l.credit) bad.push('السطر مينفعش يكون مدين ودائن مع بعض');
+      });
+      if (Math.abs(dsum - csum) > 0.005) bad.push('القيد غير متوازن');
+      if (bad.length) {
+        errBox.style.display = 'block';
+        errBox.textContent = bad.filter(function (v, i, a) { return a.indexOf(v) === i; }).join(' — ');
+        return;
+      }
+      ok.disabled = true;
+      window.__sb.rpc('rpc_post_manual_journal', { p_date: date, p_reference: reference, p_description: description, p_lines: lines }).then(function (r) {
+        ok.disabled = false;
+        if (r.error) { errBox.style.display = 'block'; errBox.textContent = r.error.message; return; }
+        over.remove();
+        toast('تم ترحيل القيد');
+        load('journals');
+      });
+    });
+    addLine(); addLine();
+  }
+
   function install() {
     if (window.__mods219) return;
     window.__mods219 = true;
@@ -1118,6 +1281,7 @@
         var ta = (m3.topActions || []).filter(function (o) { return o.name === topb.getAttribute('data-m219top'); })[0];
         if (!ta) return;
         if (ta.kind === 'trialBalance') { showTrialBalance(); return; }
+        if (ta.kind === 'manualJournal') { openManualJournal(); return; }
         simpleForm(ta.title, ta.fields, {}, ta.rpc, function () { load(k3); });
         return;
       }
