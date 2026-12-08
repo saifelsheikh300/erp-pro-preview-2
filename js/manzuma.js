@@ -87,7 +87,7 @@
       I(null, 'المشاريع'), I(null, 'المهام'), I(null, 'سجلات الوقت'), I(null, 'الميزانيات'),
       I(null, 'إعدادات المشاريع')] },
     { n: 'الأصول', ic: IC.asset, kids: [
-      I(null, 'الأصول'), I(null, 'حركة الأصول'), I(null, 'إصلاحات الأصول'),
+      I('assets', 'الأصول'), I(null, 'حركة الأصول'), I(null, 'إصلاحات الأصول'),
       I(null, 'تعديل قيمة الأصول'), I(null, 'رسملة الأصول'),
       S('الصيانة', [I(null, 'صيانة الأصول'), I(null, 'سجلات الصيانة'), I(null, 'إعدادات الأصول')])] },
     { n: 'الجودة', ic: IC.quality, soon: true, kids: [] },
@@ -104,17 +104,17 @@
       ['customerstatement', 'كشف حساب عميل'], ['salesanalytics', 'تحليل المبيعات'],
       ['inventory', 'رصيد المخزون']] },
     '#hubacc': { t: 'إعدادات المحاسبة', s: 'أرصدة أول المدة والفترات والعملات', items: [
-      ['openingbalances', 'أرصدة أول مدة'], ['periods', 'قفل الفترات'], ['currencies', 'العملات وأسعار الصرف']] },
+      ['openingbalances', 'أرصدة أول مدة', 'لسه قيد التوصيل'], ['periods', 'قفل الفترات', 'لسه قيد التوصيل'], ['currencies', 'العملات وأسعار الصرف', 'موصولة بقاعدة البيانات']] },
     '#hubfin': { t: 'إعدادات المالية', s: 'الشيكات والقروض والإيرادات الأخرى', items: [
-      ['checks', 'الشيكات'], ['otherrevenue', 'الإيرادات الأخرى'], ['advancesloans', 'القروض والسلف'],
-      ['recyclebin', 'سلة المحذوفات']] },
+      ['checks', 'الشيكات', 'لسه قيد التوصيل'], ['otherrevenue', 'الإيرادات الأخرى', 'لسه قيد التوصيل'], ['advancesloans', 'القروض والسلف', 'لسه قيد التوصيل'],
+      ['recyclebin', 'سلة المحذوفات', 'لسه قيد التوصيل']] },
     '#hubsales': { t: 'إعدادات المبيعات', s: 'قوائم الأسعار وسلة المحذوفات', items: [
-      ['pricelists', 'قوائم الأسعار'], ['recyclebin', 'سلة المحذوفات']] },
+      ['pricelists', 'قوائم الأسعار', 'موصولة بقاعدة البيانات'], ['recyclebin', 'سلة المحذوفات', 'لسه قيد التوصيل']] },
     '#hubsettings': { t: 'الإعدادات', s: 'بيانات الشركة والضرائب والمستخدمين', items: [
-      ['#company', 'معلومات الشركة'], ['#hubsales', 'إعدادات المبيعات'], ['#hubproc', 'إعدادات المشتريات'],
-      ['#hubacc', 'إعدادات المحاسبة'], ['#hubfin', 'إعدادات المالية']] },
+      ['#company', 'معلومات الشركة', 'الاسم والرقم الضريبي والشعار والختم'], ['#hubsales', 'إعدادات المبيعات', 'قوائم الأسعار وسلة المحذوفات'], ['#hubproc', 'إعدادات المشتريات', 'طلبات الشراء والموافقات'],
+      ['#hubacc', 'إعدادات المحاسبة', 'أرصدة أول المدة والفترات والعملات'], ['#hubfin', 'إعدادات المالية', 'الشيكات والقروض والإيرادات الأخرى']] },
     '#hubproc': { t: 'إعدادات المشتريات', s: 'طلبات الشراء والموافقات', items: [
-      ['purchaserequests', 'طلبات الشراء والموافقات']] }
+      ['purchaserequests', 'طلبات الشراء والموافقات', 'موصولة بقاعدة البيانات']] }
   };
 
   var LS = {
@@ -321,9 +321,12 @@
     if (k === '#scale' && window.ERP15 && window.ERP15.mzScalePage) return window.ERP15.mzScalePage();
     var h = HUBS[k];
     if (!h) return soon('الإعدادات', 'الإعدادات');
+    var HUBIC = { '#company': 'gear', '#hubsales': 'sales', '#hubproc': 'cart', '#hubacc': 'money', '#hubfin': 'money',
+      'pricelists': 'data', 'recyclebin': 'box', 'openingbalances': 'report', 'periods': 'gear', 'currencies': 'globe',
+      'checks': 'report', 'otherrevenue': 'money', 'advancesloans': 'support', 'purchaserequests': 'cart' };
     var cards = h.items.map(function (it) {
-      return '<div class="mz-hubcard" onclick="ERP15.mzGo(\'' + it[0] + '\',\'' + it[1] + '\',\'' + h.t + '\')"><div class="ic">' + svg(IC.report) + '</div>'
-        + '<div class="tx"><b>' + it[1] + '</b><span>اضغط للفتح</span></div>' + svg(IC.chev) + '</div>';
+      return '<div class="mz-hubcard" onclick="ERP15.mzGo(\'' + it[0] + '\',\'' + it[1] + '\',\'' + h.t + '\')"><div class="ic">' + svg(IC[HUBIC[it[0]]] || IC.report) + '</div>'
+        + '<div class="tx"><b>' + it[1] + '</b><span>' + (it[2] || 'اضغط للفتح') + '</span></div>' + svg(IC.chev) + '</div>';
     }).join('');
     app().innerHTML = '<div class="e15-page mz-page"><div class="mz-hub"><h1>' + h.t + '</h1><p>' + h.s + '</p>'
       + '<div class="mz-hubgrid">' + cards + '</div></div></div>';
