@@ -1460,3 +1460,20 @@ body.mz .mz-inv .column-resizer{ position:absolute; top:0; left:-3px; width:7px;
   background:transparent; z-index:2; }
 body.mz .mz-inv .column-resizer:hover{ background:rgba(124,58,237,.18); }
 body.mz.mz-col-resizing, body.mz.mz-col-resizing *{ cursor:col-resize !important; user-select:none; }
+/* v84: control popovers, matching their dropdown shapes */
+body.mz .mz-popwrap{ position:relative; display:inline-flex; }
+body.mz .mz-pop{ position:absolute; top:44px; right:0; z-index:40; background:#fff; border:1px solid #e4e7ec;
+  border-radius:8px; box-shadow:0 12px 32px rgba(15,23,42,.10); padding:8px; min-width:160px; }
+body.mz .mz-inv-head .mz-pop{ right:auto; left:0; top:44px; }
+body.mz .mz-pop .ph{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:6px 8px 8px; }
+body.mz .mz-pop .ph b{ font-size:13px; font-weight:700; color:#172033; }
+body.mz .mz-pop .rs{ border:0; background:transparent; color:#7c3aed; font-size:12px; font-weight:600; cursor:pointer; font-family:inherit; }
+body.mz .mz-pop .ps{ font-size:11px; font-weight:600; color:#667085; padding:6px 8px; }
+body.mz .mz-pop .pr{ display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:6px; font-size:13px; color:#172033; cursor:pointer; }
+body.mz .mz-pop .pr:hover{ background:#f8f9fb; }
+body.mz .mz-pop .pi{ display:block; width:100%; text-align:right; border:0; background:transparent; padding:8px;
+  border-radius:6px; font-size:13px; color:#172033; cursor:pointer; font-family:inherit; }
+body.mz .mz-pop .pi:hover{ background:#f8f9fb; }
+body.mz .mz-pop .pi.on{ background:#f3efff; color:#7c3aed; font-weight:600; }
+body.mz .mz-inv-tbl th .sa{ font-style:normal; font-size:9px; color:#7c3aed; margin-inline-start:4px; }
+body.mz .mz-inv-tbl th{ cursor:pointer; }
