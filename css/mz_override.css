@@ -50,3 +50,6 @@ body.mz .mz-invf-tbl td.c-amt .curwrap{ height:42px; }
 
 /* v95: actions row pinned to the card's right edge in RTL, إضافة صنف first */
 body.mz .mz-invf-itemsfoot{ justify-content:flex-start; }
+
+/* v96: form page padding matches theirs — 32 start, 16 end (card x32, 984 wide) */
+body.mz .mz-invf{ padding:24px 16px 0 32px; }
