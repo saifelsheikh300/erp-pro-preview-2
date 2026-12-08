@@ -382,6 +382,12 @@
     }
     return '';
   }
+  function arErr(e, fallback) {
+    var msg = String((e && (e.message || e.error_description || e.details || e.hint)) || '');
+    try { console.error('[ERP] ' + msg); } catch (_) {}
+    if (/[\u0600-\u06FF]/.test(msg)) return msg;
+    return fallback || 'حصل خطأ، جرّب تاني';
+  }
   function csvText(header, rows) {
     var esc = function (v) { v = String(v == null ? '' : v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); return '"' + v.replace(/"/g, '""') + '"'; };
     return '\ufeff' + [header.map(esc).join(',')].concat(rows.map(function (r) { return r.map(esc).join(','); })).join('\r\n');
@@ -476,7 +482,7 @@
         if (typeof ROUTE !== 'undefined' && ROUTE === 'invoices/new') { await saveInvoice(); return; }
         if (typeof ROUTE !== 'undefined' && ROUTE === 'purchase-orders/new') { await savePO(); return; }
         toast('حفظ هذه الشاشة لسه مش موصول');
-      } catch (e) { toast('تعذر الحفظ: ' + (e.message || e)); }
+      } catch (e) { toast(arErr(e, 'مقدرتش أحفظ، جرّب تاني')); }
     };
   }
 
@@ -548,7 +554,7 @@
       console.error('live load failed', e);
       var t = document.createElement('div');
       t.style.cssText = 'position:fixed;inset-inline:0;bottom:0;z-index:9998;background:#fee;color:#900;padding:8px 14px;font-size:12px';
-      t.textContent = 'تعذر تحميل البيانات: ' + (e.message || e);
+      t.textContent = arErr(e, 'مقدرتش أحمّل البيانات، جرّب تاني');
       document.body.appendChild(t);
     }
   }
@@ -640,7 +646,7 @@
     receipts: ['rpc_purchase_receipt_get', 'p_receipt_id', 'receipt']
   };
   var FULL = null;
-  var ITEM_LABEL = { name: 'الصنف', item_name: 'الصنف', product_name: 'الصنف', description: 'البيان', qty: 'الكمية', quantity: 'الكمية', price: 'السعر', unit_price: 'السعر', rate: 'السعر', total: 'المجموع', line_total: 'المجموع', amount: 'المبلغ', discount: 'الخصم', discount_amount: 'الخصم', tax: 'الضريبة', tax_amount: 'الضريبة', uom: 'الوحدة', code: 'الكود', item_code: 'الكود', sku: 'الكود', note: 'ملاحظة' };
+  var ITEM_LABEL = { name: 'الصنف', item_name: 'الصنف', product_name: 'الصنف', productName: 'الصنف', itemName: 'الصنف', variantName: 'المتغير', variantCode: 'كود الصنف', itemCode: 'الكود', lineTotal: 'المجموع', unitPrice: 'السعر', quantity: 'الكمية', discountAmount: 'الخصم', taxAmount: 'الضريبة', unitName: 'الوحدة', description: 'البيان', qty: 'الكمية', quantity: 'الكمية', price: 'السعر', unit_price: 'السعر', rate: 'السعر', total: 'المجموع', line_total: 'المجموع', amount: 'المبلغ', discount: 'الخصم', discount_amount: 'الخصم', tax: 'الضريبة', tax_amount: 'الضريبة', uom: 'الوحدة', code: 'الكود', item_code: 'الكود', sku: 'الكود', note: 'ملاحظة' };
   var ITEM_SKIP = ['id', 'created_at', 'updated_at', 'deleted_at', 'company_id', 'branch_id', 'header_id', 'doc_id', 'invoice_id', 'order_id', 'note_id', 'quotation_id', 'receipt_id', 'sales_order_id', 'purchase_order_id', 'variant_id', 'product_id', 'tax_id', 'line_no', 'item_id'];
   function num2(v) { var n = Number(v); return isNaN(n) ? txt(v) : '<bdi dir="ltr">' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '</bdi>'; }
   function itemsTable(items) {
@@ -809,7 +815,7 @@
         toast('تم إلغاء المستند');
         await loadAll(); buildData(); applyLists();
         if (openRouteRaw) openRouteRaw(key); else openRoute(key);
-      } catch (e) { toast('تعذر الإلغاء: ' + (e.message || e)); }
+      } catch (e) { toast(arErr(e, 'مقدرتش ألغي المستند، جرّب تاني')); }
     });
   }
   async function saveInvoice() {
@@ -839,7 +845,7 @@
       toast('تم حفظ الفاتورة ' + (inv.invoice_number || '') + ' بإجمالي ' + (inv.total != null ? inv.total : ''));
       await loadAll(); await loadDocs(); buildData(); applyLists();
       if (openRouteRaw) openRouteRaw('invoices'); else openRoute('invoices');
-    } catch (e) { toast('تعذر الحفظ: ' + (e.message || e)); }
+    } catch (e) { toast(arErr(e, 'مقدرتش أحفظ، جرّب تاني')); }
   }
 
   /* ================= شاشة أمر شراء جديد ================= */
@@ -887,7 +893,7 @@
       toast('تم حفظ أمر الشراء ' + ((row && (row.order_number || row.order_id)) || ''));
       await loadAll(); buildData(); applyLists();
       if (openRouteRaw) openRouteRaw('purchase-orders'); else openRoute('purchase-orders');
-    } catch (e) { toast('تعذر الحفظ: ' + (e.message || e)); }
+    } catch (e) { toast(arErr(e, 'مقدرتش أحفظ، جرّب تاني')); }
   }
 
   /* ================= إصلاح الشاشات المبنية على بيانات وهمية ================= */
