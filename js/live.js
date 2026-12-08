@@ -236,6 +236,52 @@
       });
   }
 
+
+  /* ---------- أزرار الشغل ---------- */
+  function fieldVal(label) {
+    var els = [].slice.call(document.querySelectorAll('#screen input, #screen textarea, #screen select'));
+    for (var i = 0; i < els.length; i++) {
+      var l = els[i].closest('label') || els[i].parentElement;
+      if (l && (l.textContent || '').indexOf(label) >= 0) return (els[i].value || '').trim();
+    }
+    return '';
+  }
+  function csvText(header, rows) {
+    var esc = function (v) { v = String(v == null ? '' : v).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); return '"' + v.replace(/"/g, '""') + '"'; };
+    return '\ufeff' + [header.map(esc).join(',')].concat(rows.map(function (r) { return r.map(esc).join(','); })).join('\r\n');
+  }
+  function download(name, text) {
+    var b = new Blob([text], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function wireActions() {
+    if (typeof ACT === 'undefined') return;
+    ACT.export = function () {
+      if (typeof L === 'undefined' || !L) return;
+      var rows = L.rows || [];
+      download(L.d.t + '.csv', csvText(L.d.cols.map(function (c) { return c[0]; }), rows));
+      toast('تم تصدير ' + rows.length + ' صف');
+    };
+    ACT.save = async function () {
+      try {
+        if (typeof ROUTE !== 'undefined' && ROUTE === 'customers/new') {
+          var name = fieldVal('اسم الشركة') || fieldVal('الاسم الأول');
+          if (!name) { toast('اكتب اسم العميل الأول'); return; }
+          var phone = fieldVal('رقم الموبايل') || fieldVal('الهاتف');
+          var addr = fieldVal('العنوان');
+          var ins = await sb.from('customers').insert({ name: name, phone: phone || null, address: addr || null }).select('id');
+          if (ins.error) throw ins.error;
+          toast('تم حفظ العميل');
+          await loadAll(); buildData(); applyLists(); openRoute('customers');
+          return;
+        }
+        toast('حفظ هذه الشاشة لسه مش موصول');
+      } catch (e) { toast('تعذر الحفظ: ' + (e.message || e)); }
+    };
+  }
+
   function fillVars() {
     $$('[data-var]').forEach(function (e) {
       try {
@@ -294,6 +340,7 @@
       await loadAll();
       buildData();
       applyLists();
+      wireActions();
       rerender();
       window.__liveOk = true;
     } catch (e) {
