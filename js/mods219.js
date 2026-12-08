@@ -139,6 +139,9 @@
         ['p_max_salary', 'أعلى راتب', 'num'], ['p_notes', 'ملاحظات', 'area']]
       }
     },
+    'backup': {
+      rpc: null, t: 'النسخ الاحتياطي', icon: 'database', custom: 'backup'
+    },
     'sales-returns': {
       rpc: 'rpc_sale_returns_list', t: 'مرتجعات المبيعات', icon: 'rotate-ccw',
       emptyT: 'لا توجد مرتجعات', emptyD: 'مفيش مرتجعات مبيعات مسجلة في الفترة دي.',
@@ -429,6 +432,7 @@
     var m = MODULES[key];
     if (!m) return;
     if (m.custom === 'payrollRun') { window.__m219cur = key; return showPayrollRun(key); }
+    if (m.custom === 'backup') { window.__m219cur = key; return showBackup(); }
     var s = st(key);
     var scr = document.getElementById('screen');
     if (!scr) return;
@@ -794,6 +798,208 @@
     });
   }
 
+  /* ===== النسخ الاحتياطي ===== */
+  var BK = { settings: null, runs: [], err: null, saving: false, accounts: ['saifelsheikh300@gmail.com', 'saifelsheikh320@gmail.com'] };
+
+  async function bkCall(base, args) {
+    var cands = ['rpc_' + base, base], last = null;
+    for (var i = 0; i < cands.length; i++) {
+      var r = await window.__sb.rpc(cands[i], args || {});
+      if (!r.error) return { data: r.data, name: cands[i] };
+      last = r.error.message;
+      if (!/Could not find the function/.test(last)) return { error: last, name: cands[i] };
+    }
+    return { error: last, name: cands[0] };
+  }
+
+  function bkPick(obj, keys) {
+    if (!obj) return null;
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') return obj[k];
+    }
+    return null;
+  }
+
+  function bkSettingsOf(raw) {
+    var d = raw || {};
+    if (Array.isArray(d)) d = d[0] || {};
+    if (d.settings && typeof d.settings === 'object') d = d.settings;
+    return {
+      enabled: !!bkPick(d, ['enabled', 'is_enabled', 'active', 'is_active', 'backup_enabled']),
+      account: bkPick(d, ['drive_account', 'account_email', 'email', 'drive_email', 'google_account']),
+      hours: bkPick(d, ['interval_hours', 'hours', 'frequency_hours', 'every_hours'])
+    };
+  }
+
+  function bkRunsOf(raw) {
+    var d = raw || {};
+    if (Array.isArray(d)) return d;
+    return (d.runs || d.rows || d.backups || []) || [];
+  }
+
+  function bkWhen(v) {
+    if (!v) return '—';
+    try {
+      var dt = new Date(v);
+      if (isNaN(dt.getTime())) return String(v);
+      var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+      return dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()) + ' ' + pad(dt.getHours()) + ':' + pad(dt.getMinutes());
+    } catch (e) { return String(v); }
+  }
+
+  function bkSize(v) {
+    var n = Number(v || 0);
+    if (!n) return '—';
+    if (n >= 1048576) return (n / 1048576).toFixed(2) + ' ميجا';
+    if (n >= 1024) return (n / 1024).toFixed(1) + ' كيلو';
+    return n + ' بايت';
+  }
+
+  function bkStatusLabel(v) {
+    var t = String(v || '').toLowerCase();
+    if (/^(success|done|completed|ok)$/.test(t)) return 'ناجح';
+    if (/^(failed|error)$/.test(t)) return 'فاشل';
+    if (/^(pending|queued)$/.test(t)) return 'بانتظار';
+    if (t === 'running') return 'جاري';
+    if (t === 'canceled') return 'ملغي';
+    return v ? String(v) : '—';
+  }
+
+  function bkStatus(v) {
+    var t = String(v || '');
+    var map = { 'pending': ['بانتظار', 'orange'], 'queued': ['بانتظار', 'orange'], 'running': ['جاري', 'blue'],
+      'success': ['ناجح', 'green'], 'done': ['ناجح', 'green'], 'completed': ['ناجح', 'green'], 'ok': ['ناجح', 'green'],
+      'failed': ['فاشل', 'red'], 'error': ['فاشل', 'red'], 'canceled': ['ملغي', 'red'] };
+    var m = map[t.toLowerCase()] || [t || '—', 'blue'];
+    return '<span class="tag2 ' + m[1] + '">' + esc(m[0]) + '</span>';
+  }
+
+  var BKLBL = {
+    status: 'الحالة', startedAt: 'البداية', finishedAt: 'النهاية', createdAt: 'الوقت', requestedAt: 'وقت الطلب',
+    sizeBytes: 'الحجم', size_bytes: 'الحجم', error: 'الخطأ', errorMessage: 'الخطأ', fileName: 'الملف',
+    fileId: 'معرّف الملف', driveAccount: 'الحساب', durationMs: 'المدة (مللي)', rowsCount: 'عدد الصفوف',
+    started_at: 'البداية', finished_at: 'النهاية', created_at: 'الوقت', requested_at: 'وقت الطلب'
+  };
+
+  function showBackup() {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>النسخ الاحتياطي</h2><span class="count" id="bkCount">—</span></div>' +
+      '<div class="acts">' + btn('نسخ الآن', 'database', 'p', 'data-bknow') + btn('تحديث', 'rotate-ccw', 'g', 'data-bkload') + '</div></div>' +
+      '<div id="bkStats"><div class="stats">' +
+      '<div class="card stat"><span class="chip violet">' + icon('clock', 13) + '</span><b>—</b><span class="l">آخر نسخة</span></div>' +
+      '<div class="card stat"><span class="chip blue">' + icon('database', 13) + '</span><b>—</b><span class="l">حجم آخر نسخة</span></div>' +
+      '<div class="card stat"><span class="chip green">' + icon('check', 13) + '</span><b>—</b><span class="l">حالة آخر نسخة</span></div>' +
+      '</div></div>' +
+      '<div class="card sec"><h4>إعدادات النسخ</h4>' +
+      '<div class="cols" style="--n:3">' +
+      field('حساب جوجل درايف', '<select class="ctl" data-bk="account"><option value="">اختر...</option>' +
+        BK.accounts.map(function (a) { return '<option value="' + esc(a) + '">' + esc(a) + '</option>'; }).join('') + '</select>', 1) +
+      field('مدة النسخ (بالساعات)', '<input class="ctl" type="number" min="1" step="1" data-bk="hours" value="12">', 1) +
+      field('التشغيل التلقائي', '<select class="ctl" data-bk="enabled"><option value="true">مفعّل</option><option value="false">موقوف</option></select>', 1) +
+      '</div>' +
+      '<div class="acts" style="margin-top:14px">' + btn('حفظ الإعدادات', 'save', 'p', 'data-bksave') + '</div>' +
+      '<div id="bkMsg" style="display:none;margin-top:12px;padding:10px;border-radius:8px;font-size:12px"></div></div>' +
+      '<div class="card sec"><h4>آخر 10 تشغيلات</h4><div id="bkRuns"><div class="mut" style="font-size:12px">جارٍ التحميل...</div></div></div>';
+    var load = async function () {
+      var st = await bkCall('get_backup_settings');
+      var rn = await bkCall('list_backup_runs', { p_limit: 10 });
+      var runs = bkRunsOf(rn.data);
+      BK.runs = runs;
+      var sset = st.error ? null : bkSettingsOf(st.data);
+      BK.settings = sset;
+      var acc = scr.querySelector('[data-bk="account"]');
+      var hrs = scr.querySelector('[data-bk="hours"]');
+      var en = scr.querySelector('[data-bk="enabled"]');
+      if (sset) {
+        if (acc && sset.account) acc.value = String(sset.account);
+        if (hrs && sset.hours) hrs.value = String(sset.hours);
+        if (en) en.value = sset.enabled ? 'true' : 'false';
+      }
+      var last = runs[0] || {};
+      var lastWhen = bkPick(last, ['finishedAt', 'createdAt', 'requestedAt', 'startedAt', 'finished_at', 'created_at', 'requested_at', 'started_at']);
+      var lastSize = bkPick(last, ['sizeBytes', 'size_bytes']);
+      var lastStatus = bkPick(last, ['status']);
+      var stats = scr.querySelector('#bkStats');
+      if (stats) stats.innerHTML = '<div class="stats">' +
+        '<div class="card stat"><span class="chip violet">' + icon('clock', 13) + '</span><b dir="ltr" style="font-size:13px">' + esc(bkWhen(lastWhen)) + '</b><span class="l">آخر نسخة</span></div>' +
+        '<div class="card stat"><span class="chip blue">' + icon('database', 13) + '</span><b>' + esc(bkSize(lastSize)) + '</b><span class="l">حجم آخر نسخة</span></div>' +
+        '<div class="card stat"><span class="chip ' + (/success|done|completed|ok/i.test(String(lastStatus)) ? 'green' : (/fail|error/i.test(String(lastStatus)) ? 'red' : 'orange')) + '">' + icon('check', 13) + '</span><b style="font-size:13px">' + esc(bkStatusLabel(lastStatus)) + '</b><span class="l">حالة آخر نسخة</span></div>' +
+        '</div>';
+      var cnt = scr.querySelector('#bkCount');
+      if (cnt) cnt.textContent = String(runs.length);
+      var box = scr.querySelector('#bkRuns');
+      if (box) {
+        if (!runs.length) {
+          box.innerHTML = '<div style="text-align:center;padding:32px 12px"><div style="font-size:13px;font-weight:600;margin-bottom:4px">لا توجد تشغيلات</div>' +
+            '<div class="mut" style="font-size:11.5px">مفيش أي نسخة احتياطية اتعملت لسه. اضغط «نسخ الآن» لأول نسخة.</div></div>';
+        } else {
+          var keys = Object.keys(runs[0]).filter(function (k) { return k !== 'id'; }).slice(0, 6);
+          box.innerHTML = '<div class="tw"><table style="min-width:100%"><thead><tr>' + keys.map(function (k) { return '<th>' + esc(BKLBL[k] || k) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+            runs.slice(0, 10).map(function (r) {
+              return '<tr>' + keys.map(function (k) {
+                var v = r[k];
+                if (k === 'status') return '<td>' + bkStatus(v) + '</td>';
+                if (/^(sizeBytes|size_bytes)$/.test(k)) return '<td dir="ltr" style="text-align:right">' + esc(bkSize(v)) + '</td>';
+                if (/At$|_at$/.test(k)) return '<td dir="ltr" style="text-align:right">' + esc(bkWhen(v)) + '</td>';
+                return '<td>' + esc(typeof v === 'object' ? '—' : v) + '</td>';
+              }).join('') + '</tr>';
+            }).join('') + '</tbody></table></div>';
+        }
+      }
+      var msg = scr.querySelector('#bkMsg');
+      if (st.error) {
+        if (msg) {
+          msg.style.display = 'block';
+          msg.style.background = '#fff6f6'; msg.style.border = '1px solid #e7b7b7'; msg.style.color = '#a01b1b';
+          msg.textContent = 'دوال النسخ الاحتياطي لسه مش متاحة على قاعدة البيانات: ' + st.error;
+        }
+        scr.querySelectorAll('[data-bksave],[data-bknow]').forEach(function (b) { b.disabled = true; });
+      }
+    };
+    scr.querySelectorAll('[data-bkload]').forEach(function (b) { b.addEventListener('click', load); });
+    scr.querySelectorAll('[data-bknow]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var msg = scr.querySelector('#bkMsg');
+        b.disabled = true;
+        var r = await bkCall('request_backup_now');
+        b.disabled = false;
+        if (msg) {
+          msg.style.display = 'block';
+          msg.style.background = r.error ? '#fff6f6' : '#f2fbf5';
+          msg.style.border = '1px solid ' + (r.error ? '#e7b7b7' : '#bfe3c9');
+          msg.style.color = r.error ? '#a01b1b' : '#1d6b34';
+          msg.textContent = r.error ? ('تعذّر تسجيل طلب النسخ: ' + r.error) : 'اتسجل طلب نسخة جديدة. هتظهر في القايمة بعد ما تتنفّذ.';
+        }
+        if (!r.error) load();
+      });
+    });
+    scr.querySelectorAll('[data-bksave]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var msg = scr.querySelector('#bkMsg');
+        var acc = scr.querySelector('[data-bk="account"]').value;
+        var hrs = Number(scr.querySelector('[data-bk="hours"]').value || 12);
+        var en = scr.querySelector('[data-bk="enabled"]').value === 'true';
+        if (!acc) {
+          msg.style.display = 'block'; msg.style.background = '#fff6f6'; msg.style.border = '1px solid #e7b7b7'; msg.style.color = '#a01b1b';
+          msg.textContent = 'اختر حساب جوجل درايف الأول.';
+          return;
+        }
+        b.disabled = true;
+        var r = await bkCall('update_backup_settings', { p_account_email: acc, p_interval_hours: hrs, p_enabled: en });
+        b.disabled = false;
+        msg.style.display = 'block';
+        msg.style.background = r.error ? '#fff6f6' : '#f2fbf5';
+        msg.style.border = '1px solid ' + (r.error ? '#e7b7b7' : '#bfe3c9');
+        msg.style.color = r.error ? '#a01b1b' : '#1d6b34';
+        msg.textContent = r.error ? ('تعذّر الحفظ: ' + r.error) : 'تم حفظ إعدادات النسخ الاحتياطي.';
+        if (!r.error) load();
+      });
+    });
+    load();
+  }
+
   function install() {
     if (window.__mods219) return;
     window.__mods219 = true;
@@ -855,6 +1061,13 @@
       openForm(window.__m219cur);
     }, true);
     window.__mods219show = show;
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-m219backup]');
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      show('backup');
+    }, true);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(install, 1400); });
