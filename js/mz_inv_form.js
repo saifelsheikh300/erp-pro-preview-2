@@ -59,8 +59,8 @@
         + '<td>' + num(it.r) + '</td><td>' + num((Number(it.q) || 0) * (Number(it.r) || 0)) + '</td></tr>';
     }).join('');
     var itemsCard = '<div class="mz-card mz-invf-items"><div class="ch"><b>البنود</b></div>'
-      + '<table class="mz-invf-tbl"><thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>'
-      + '<tbody>' + rows + '</tbody></table>'
+      + '<div class="mz-invf-tblwrap"><table class="mz-invf-tbl"><thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>'
+      + '<tbody>' + rows + '</tbody></table></div>'
       + '<div class="mz-invf-tot"><div><span>الإجمالي الفرعي</span><b>' + num(sub) + ' ج.م.</b></div>'
       + '<div><span>الضريبة (14%)</span><b>' + num(tax) + ' ج.م.</b></div>'
       + '<div class="tot"><span>الإجمالي</span><b>' + num(sub + tax) + ' ج.م.</b></div></div></div>';
