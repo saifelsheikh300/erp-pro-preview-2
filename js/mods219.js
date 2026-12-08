@@ -76,7 +76,15 @@
       emptyT: 'لا توجد فئات أصول', emptyD: 'مفيش فئات أصول متسجلة لسه.',
       cols: [['code', 'الكود'], ['name', 'اسم الفئة'], ['usefulLifeMonths', 'العمر (شهور)', 'int'],
       ['depreciationMethod', 'طريقة الإهلاك'], ['assetsCount', 'عدد الأصول', 'int'], ['notes', 'ملاحظات']],
-      totals: [['categories', 'الفئات'], ['assets', 'الأصول']]
+      totals: [['categories', 'الفئات'], ['assets', 'الأصول']],
+      addLabel: 'فئة جديدة',
+      save: {
+        rpc: 'rpc_asset_category_save', idArg: 'p_id',
+        rowMap: { p_code: 'code', p_name: 'name', p_useful_life_months: 'usefulLifeMonths', p_depreciation_method: 'depreciationMethod', p_notes: 'notes' },
+        fields: [['p_code', 'الكود', 'text'], ['p_name', 'اسم الفئة', 'text', 'req'],
+        ['p_useful_life_months', 'العمر الإنتاجي (شهور)', 'num'],
+        ['p_depreciation_method', 'طريقة الإهلاك', 'select:depMethod'], ['p_notes', 'ملاحظات', 'area']]
+      }
     },
     'employees': {
       rpc: 'rpc_employees_list', t: 'الموظفون', icon: 'user-cog',
@@ -96,7 +104,13 @@
       emptyT: 'لا توجد هياكل رواتب', emptyD: 'مفيش هياكل رواتب متسجلة لسه.',
       cols: [['code', 'الكود'], ['name', 'الاسم'], ['isActive', 'مفعّل', 'bool'], ['lines', 'عدد البنود', 'int']],
       totals: [['structures', 'الهياكل']],
-      links: [['تشغيل الرواتب', 'payroll-run']]
+      links: [['تشغيل الرواتب', 'payroll-run']],
+      addLabel: 'هيكل جديد',
+      save: {
+        rpc: 'rpc_salary_structure_save', idArg: 'p_id',
+        rowMap: { p_code: 'code', p_name: 'name', p_is_active: 'isActive' },
+        fields: [['p_code', 'الكود', 'text'], ['p_name', 'اسم الهيكل', 'text', 'req'], ['p_is_active', 'مفعّل', 'bool']]
+      }
     },
     'payroll-run': {
       rpc: null, t: 'تشغيل الرواتب', icon: 'calculator', custom: 'payrollRun'
@@ -105,7 +119,15 @@
       rpc: 'rpc_salary_components_list', t: 'مكونات الرواتب', icon: 'sliders-horizontal',
       emptyT: 'لا توجد مكونات رواتب', emptyD: 'مفيش مكونات رواتب متسجلة لسه.',
       cols: [['code', 'الكود'], ['name', 'الاسم'], ['type', 'النوع'], ['account', 'الحساب'], ['isStatutory', 'قانوني', 'bool']],
-      totals: [['components', 'المكونات']]
+      totals: [['components', 'المكونات']],
+      addLabel: 'مكوّن جديد',
+      save: {
+        rpc: 'rpc_salary_component_save', idArg: 'p_id',
+        rowMap: { p_code: 'code', p_name: 'name', p_component_type: 'type', p_account_name: 'account', p_is_statutory: 'isStatutory' },
+        fields: [['p_code', 'الكود', 'text'], ['p_name', 'اسم المكوّن', 'text', 'req'],
+        ['p_component_type', 'النوع', 'select:compType'], ['p_account_name', 'الحساب', 'text'],
+        ['p_is_statutory', 'قانوني', 'bool']]
+      }
     },
     'qm-inspections': {
       rpc: 'rpc_qm_inspections_list', t: 'فحوصات الجودة', icon: 'shield-check',
@@ -119,13 +141,35 @@
       rpc: 'rpc_qm_templates_list', t: 'قوالب الجودة', icon: 'file-chart-column',
       emptyT: 'لا توجد قوالب جودة', emptyD: 'مفيش قوالب جودة متسجلة لسه.',
       cols: [['name', 'اسم القالب'], ['itemName', 'الصنف'], ['lines', 'عدد البنود', 'int']],
-      totals: [['templates', 'القوالب']]
+      totals: [['templates', 'القوالب']],
+      addLabel: 'قالب جديد',
+      save: {
+        rpc: 'rpc_qm_template_save', idArg: 'p_id',
+        rowMap: { p_name: 'name' },
+        fields: [['p_name', 'اسم القالب', 'text', 'req'], ['p_notes', 'ملاحظات', 'area']]
+      }
     },
     'qm-parameters': { paged: false,
       rpc: 'rpc_qm_parameters_list', t: 'معايير الجودة', icon: 'sliders-horizontal',
       emptyT: 'لا توجد معايير جودة', emptyD: 'مفيش معايير جودة متسجلة لسه.',
       cols: [['name', 'اسم المعيار'], ['notes', 'ملاحظات']],
-      totals: [['parameters', 'المعايير']]
+      totals: [['parameters', 'المعايير']],
+      addLabel: 'معيار جديد',
+      save: {
+        rpc: 'rpc_qm_parameter_save', idArg: 'p_id',
+        rowMap: { p_name: 'name', p_notes: 'notes' },
+        fields: [['p_name', 'اسم المعيار', 'text', 'req'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'journals': {
+      rpc: 'rpc_journals_list', t: 'قيود اليومية', icon: 'file-text', paged: true,
+      emptyT: 'لا توجد قيود', emptyD: 'مفيش قيود مسجلة في الفترة دي.',
+      cols: [['number', 'رقم القيد'], ['date', 'التاريخ'], ['source', 'المصدر', 'tag'], ['reference', 'المرجع'],
+      ['description', 'الوصف'], ['linesCount', 'السطور', 'int'], ['totalDebit', 'مدين', 'money'], ['totalCredit', 'دائن', 'money']],
+      status: ['يدوي', 'تسليم', 'شراء', 'مرتجع', 'رواتب', 'إهلاك'],
+      filterParam: 'p_source',
+      dates: true,
+      detail: { rpc: 'rpc_journal_get', idArg: 'p_id', kind: 'journal' }
     },
     'crm-leads': {
       rpc: 'rpc_crm_leads_list', t: 'العملاء المحتملون', icon: 'target',
@@ -146,7 +190,8 @@
     }
   };
 
-  var OPTS = { projectStatus: PROJECT_STATUS, assetStatus: ASSET_STATUS, leadType: ['عميل', 'شركة', 'فرد'], leadStatus: ['جديد', 'مؤهل', 'مرفوض'] };
+  var OPTS = { projectStatus: PROJECT_STATUS, assetStatus: ASSET_STATUS, leadType: ['عميل', 'شركة', 'فرد'], leadStatus: ['جديد', 'مؤهل', 'مرفوض'],
+    depMethod: ['شهري', 'دفعة نهائية'], compType: ['استحقاق', 'استقطاع'] };
   var CACHE = { customers: null, assetCats: null };
 
   var ST = {};
@@ -241,6 +286,10 @@
       statCards(key) +
       '<div class="bar2"><div class="sbox">' + icon('search', 14) +
       '<input id="m219q" placeholder="بحث..." aria-label="بحث" value="' + esc(s.search) + '"></div></div>' +
+      (m.dates ? '<div class="bar2" style="margin-top:-4px"><div style="display:flex;gap:8px;align-items:center;font-size:11.5px">' +
+        '<span class="mut">من</span><input class="ctl" type="date" id="m219from" value="' + esc(s.from || '') + '" style="height:30px">' +
+        '<span class="mut">إلى</span><input class="ctl" type="date" id="m219to" value="' + esc(s.to || '') + '" style="height:30px">' +
+        '</div></div>' : '') +
       pills + '<div id="m219tbl"></div>';
   }
 
@@ -276,7 +325,11 @@
     try {
       var args = m.paged === false ? {} : { p_page: s.page, p_size: s.size };
       if (s.search) args.p_search = s.search;
-      if (s.status && s.status !== 'الكل') args.p_status = s.status;
+      if (s.status && s.status !== 'الكل') args[m.filterParam || 'p_status'] = s.status;
+      if (m.dates) {
+        if (s.from) args.p_from = s.from;
+        if (s.to) args.p_to = s.to;
+      }
       var r = await window.__sb.rpc(m.rpc, args);
       if (r.error) { s.err = r.error.message; s.rows = []; s.total = 0; s.totals = {}; }
       else {
@@ -318,6 +371,15 @@
         s.status = b.getAttribute('data-m219st'); s.page = 1; load(key);
       });
     });
+    ['from', 'to'].forEach(function (which) {
+      var el = document.getElementById('m219' + which);
+      if (!el) return;
+      el.addEventListener('change', function () {
+        s[which] = el.value || '';
+        s.page = 1;
+        load(key);
+      });
+    });
     scr.querySelectorAll('[data-m219go]').forEach(function (b) {
       b.addEventListener('click', function () { show(b.getAttribute('data-m219go')); });
     });
@@ -356,6 +418,8 @@
         ctl = '<input class="ctl" type="date" data-f="' + name + '" value="' + esc(String(val).slice(0, 10)) + '">';
       } else if (type === 'num') {
         ctl = '<input class="ctl" type="number" step="0.01" data-f="' + name + '" value="' + esc(val) + '">';
+      } else if (type === 'bool') {
+        ctl = '<select class="ctl" data-f="' + name + '"><option value="true"' + (val === true || val === 'true' ? ' selected' : '') + '>نعم</option><option value="false"' + (val === false || val === 'false' ? ' selected' : '') + '>لا</option></select>';
       } else if (type === 'area') {
         ctl = '<textarea class="ctl" rows="2" data-f="' + name + '">' + esc(val) + '</textarea>';
       } else {
@@ -385,6 +449,7 @@
         if (f[3] === 'req' && !v) { missing.push(f[1]); return; }
         if (v === '') payload[f[0]] = null;
         else if (f[2] === 'num') payload[f[0]] = Number(v);
+        else if (f[2] === 'bool') payload[f[0]] = (v === 'true');
         else payload[f[0]] = v;
       });
       var errBox = over.querySelector('#m219err');
@@ -476,6 +541,7 @@
       return;
     }
     var d = r.data || {};
+    if (m.detail.kind === 'journal') return renderJournal(key, d, id);
     var tasks = d.tasks || [];
     var head = '<th>المهمة</th><th>المسند إليه</th><th>البداية</th><th>النهاية</th><th>الحالة</th><th>الإنجاز</th><th>ساعات مقدّرة</th><th>ساعات مسجلة</th>';
     var rows = tasks.map(function (t) {
@@ -511,6 +577,38 @@
           openDetail(key, id);
         });
       });
+    });
+  }
+
+  /* ===== تفاصيل القيد ===== */
+  function renderJournal(key, d, id) {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    var lines = d.lines || [];
+    var totD = 0, totC = 0;
+    lines.forEach(function (l) { totD += Number(l.debit || 0); totC += Number(l.credit || 0); });
+    var head = '<th>#</th><th>الحساب</th><th>الوصف</th><th>مدين</th><th>دائن</th><th>الطرف</th>';
+    var body = lines.map(function (l) {
+      return '<tr><td class="k" dir="ltr">' + esc(l.lineNo || '') + '</td>' +
+        '<td>' + esc((l.accountCode ? l.accountCode + ' — ' : '') + (l.accountName || '')) + '</td>' +
+        '<td>' + esc(l.description || '—') + '</td>' +
+        '<td dir="ltr" style="text-align:right">' + (Number(l.debit || 0) ? money(l.debit) : '—') + '</td>' +
+        '<td dir="ltr" style="text-align:right">' + (Number(l.credit || 0) ? money(l.credit) : '—') + '</td>' +
+        '<td>' + esc(l.partyType || '—') + '</td></tr>';
+    }).join('');
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><button class="b sq g" data-m219back aria-label="رجوع">' + icon('arrow-right', 14) + '</button>' +
+      '<div><h2>تفاصيل القيد</h2><small class="mut">' + esc(d.number || '') + '</small></div></div>' +
+      '<div class="acts">' + btn('رجوع', 'arrow-right', 'g', 'data-m219back') + '</div></div>' +
+      '<div class="stats">' +
+      '<div class="card stat"><span class="chip blue">' + icon('file-text', 13) + '</span><b>' + lines.length + '</b><span class="l">سطور</span></div>' +
+      '<div class="card stat"><span class="chip violet">' + icon('plus', 13) + '</span><b>' + money(totD) + '</b><span class="l">إجمالي المدين</span></div>' +
+      '<div class="card stat"><span class="chip green">' + icon('banknote', 13) + '</span><b>' + money(totC) + '</b><span class="l">إجمالي الدائن</span></div>' +
+      '<div class="card stat"><span class="chip ' + (Math.abs(totD - totC) < 0.005 ? 'green' : 'red') + '">' + icon('check', 13) + '</span><b>' + (Math.abs(totD - totC) < 0.005 ? 'متوازن' : 'غير متوازن') + '</b><span class="l">التوازن</span></div></div>' +
+      (lines.length
+        ? '<div class="tw"><table style="min-width:100%"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>'
+        : '<div class="card" style="text-align:center;padding:40px 16px"><div style="font-size:13.5px;font-weight:600">لا توجد سطور على القيد</div></div>');
+    scr.querySelectorAll('[data-m219back]').forEach(function (b) {
+      b.addEventListener('click', function () { show(key); });
     });
   }
 
@@ -576,7 +674,8 @@
     'الموظفون': 'employees',
     'مسيرات الرواتب': 'payroll-structures',
     'الجودة': 'qm-inspections', 'الجودة*': 'qm-inspections',
-    'العملاء المحتملون': 'crm-leads'
+    'العملاء المحتملون': 'crm-leads',
+    'قيود اليومية': 'journals'
   };
 
   function install() {
