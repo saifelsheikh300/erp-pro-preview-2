@@ -85,7 +85,6 @@
 
     function kpi(label, val, sub, tint) {
       return '<div class="mz-kcard"><div class="v">' + val + '</div><div class="l">' + label + '</div>'
-        + '<div class="mz-ksub" style="font-size:11px;color:#98a2b3;margin-top:2px">' + sub + '</div>'
         + '<span class="kic" style="background:' + tint + '">' + ic.users + '</span></div>';
     }
 
@@ -116,15 +115,14 @@
         + '<td>' + num(r.purchases) + ' ج.م.</td>'
         + '<td' + (r.outstanding > 0 ? ' style="color:#b45309;font-weight:600"' : '') + '>' + num(r.outstanding) + ' ج.م.</td>'
         + '<td>' + num(r.credit) + ' ج.م.</td>'
-        + '<td>' + dateAr(r.last) + '</td>'
         + '<td><span class="mz-chip" style="color:' + (r.deleted ? '#667085' : '#15803d') + ';border-color:' + (r.deleted ? '#667085' : '#15803d') + '">' + (r.deleted ? 'محذوف' : 'نشط') + '</span></td>'
         + '</tr>';
     }).join('');
 
-    var emptyRow = '<tr><td colspan="9" style="text-align:center;color:#98a2b3;padding:26px;font-size:13px">لا يوجد عميل مطابق للبحث.</td></tr>';
+    var emptyRow = '<tr><td colspan="8" style="text-align:center;color:#98a2b3;padding:26px;font-size:13px">لا يوجد عميل مطابق للبحث.</td></tr>';
 
     var table = '<div class="mz-inv-wrap"><table class="mz-inv-tbl"><thead><tr>'
-      + '<th>العميل</th><th>التليفون</th><th>المدينة</th><th>فواتير</th><th>إجمالي المشتريات</th><th>المديونية</th><th>حد الائتمان</th><th>آخر تعامل</th><th>الحالة</th>'
+      + '<th>العميل</th><th>التليفون</th><th>المدينة</th><th>فواتير</th><th>إجمالي المشتريات</th><th>المديونية</th><th>حد الائتمان</th><th>الحالة</th>'
       + '</tr></thead><tbody>' + (body || emptyRow) + '</tbody></table></div>';
 
     var colsPop = state.pop === 'cols' ? '<div class="mz-pop" style="right:auto;left:0;top:44px"><div style="padding:8px 12px;font-size:11.5px;color:#98a2b3">كل الأعمدة ظاهرة</div></div>' : '';
