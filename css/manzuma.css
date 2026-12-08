@@ -1437,3 +1437,11 @@ body.mz .mz-inv .mz-inv-tbl thead th{ height:38px !important; min-height:0 !impo
   line-height:18.6px !important; padding:8px 14px !important; white-space:nowrap; overflow:hidden; }
 body.mz .mz-inv .mz-inv-tbl thead th.cb{ padding:10px 12px !important; }
 body.mz .mz-inv .mz-inv-tbl thead th *{ line-height:18.6px !important; }
+/* v81: header cell inner span fixes the row at 38; page header icon at the far left */
+body.mz .mz-inv .mz-inv-tbl thead th{ padding:8px 14px !important; height:38px !important; }
+body.mz .mz-inv .mz-inv-tbl thead th .hl{ display:block; height:18.6px; line-height:18.6px; overflow:hidden; }
+body.mz .mz-inv .mz-inv-tbl thead th.cb{ padding:10px 12px !important; }
+body.mz .mz-inv .mz-inv-tbl thead th.cb .box{ display:block; height:16px; }
+body.mz .mz-inv-head .rh .ic{ order:3; }
+body.mz .mz-inv-head .rh h1{ order:1; }
+body.mz .mz-inv-head .rh .cnt{ order:2; }
