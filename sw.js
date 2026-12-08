@@ -1,9 +1,13 @@
-// Service Worker بسيط عشان يخلي البرنامج "قابل للتثبيت" على الموبايل
-// (مش بيعمل تخزين مؤقت للملفات دلوقتي — النظام محتاج اتصال إنترنت شغال
-// لأنه بيتكلم مع Supabase على طول)
+/* Temporary cleanup worker: clears the old app's caches and removes itself. */
 self.addEventListener('install', function (e) { self.skipWaiting(); });
-self.addEventListener('activate', function (e) { self.clients.claim(); });
-self.addEventListener('fetch', function (e) {
-  e.respondWith(fetch(e.request));
+self.addEventListener('activate', function (e) {
+  e.waitUntil((async function () {
+    try {
+      var keys = await caches.keys();
+      await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+    } catch (err) {}
+    try { await self.registration.unregister(); } catch (err) {}
+    var clients = await self.clients.matchAll({ type: 'window' });
+    clients.forEach(function (c) { try { c.navigate(c.url); } catch (err) {} });
+  })());
 });
-
