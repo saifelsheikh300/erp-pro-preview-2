@@ -112,7 +112,7 @@
       ['pricelists', 'قوائم الأسعار'], ['recyclebin', 'سلة المحذوفات']] },
     '#hubsettings': { t: 'الإعدادات', s: 'بيانات الشركة والضرائب والمستخدمين', items: [
       ['#company', 'معلومات الشركة'], ['#hubsales', 'إعدادات المبيعات'], ['#hubproc', 'إعدادات المشتريات'],
-      ['#hubacc', 'إعدادات المحاسبة'], ['#hubfin', 'إعدادات المالية']] },
+      ['#hubacc', 'إعدادات المحاسبة'], ['#hubfin', 'إعدادات المالية'], ['#scale', 'حجم الواجهة']] },
     '#hubproc': { t: 'إعدادات المشتريات', s: 'طلبات الشراء والموافقات', items: [
       ['purchaserequests', 'طلبات الشراء والموافقات']] }
   };
@@ -301,6 +301,7 @@
   function app() { return document.getElementById('app'); }
 
   function hub(k) {
+    if (k === '#scale' && window.ERP15 && window.ERP15.mzScalePage) return window.ERP15.mzScalePage();
     var h = HUBS[k];
     if (!h) return soon('الإعدادات', 'الإعدادات');
     var cards = h.items.map(function (it) {
