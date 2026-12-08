@@ -169,7 +169,7 @@
       rpc: 'rpc_attendance_list', t: 'الحضور والانصراف', icon: 'clock', dates: true,
       emptyT: 'لا توجد سجلات حضور', emptyD: 'مفيش حضور مسجل في الفترة دي. اضغط «تسجيل حضور» وابدأ.',
       cols: [['employeeName', 'الموظف'], ['departmentName', 'القسم'], ['attendanceDate', 'التاريخ'],
-      ['status', 'الحالة', 'tag'], ['checkIn', 'الحضور'], ['checkOut', 'الانصراف'],
+      ['status', 'الحالة', 'tag'], ['checkIn', 'الحضور', 'time'], ['checkOut', 'الانصراف', 'time'],
       ['workedHours', 'ساعات العمل'], ['lateMinutes', 'تأخير (دقيقة)', 'int'], ['overtimeMinutes', 'إضافي (دقيقة)', 'int'],
       ['isHoliday', 'عطلة', 'bool'], ['scheduleName', 'الجدول']],
       status: ATT_STATUS,
@@ -191,7 +191,7 @@
     'work-schedules': { paged: false,
       rpc: 'rpc_hr_work_schedules_list', t: 'جداول العمل', icon: 'clock',
       emptyT: 'لا توجد جداول عمل', emptyD: 'مفيش جداول عمل متسجلة لسه. اضغط «جدول جديد» وابدأ.',
-      cols: [['name', 'الجدول'], ['startTime', 'من'], ['endTime', 'إلى'], ['breakMinutes', 'راحة (دقيقة)', 'int'],
+      cols: [['name', 'الجدول'], ['startTime', 'من', 'time'], ['endTime', 'إلى', 'time'], ['breakMinutes', 'راحة (دقيقة)', 'int'],
       ['workDaysLabels', 'أيام العمل'], ['lateGraceMinutes', 'سماح تأخير (دقيقة)', 'int'],
       ['overtimeMinMinutes', 'حد الإضافي (دقيقة)', 'int'], ['dailyHours', 'ساعات اليوم'], ['isDefault', 'افتراضي', 'bool'],
       ['active', 'مفعّل', 'bool'], ['employeesCount', 'الموظفون', 'int']],
@@ -436,6 +436,7 @@
     if (type === 'bool') return v ? '✓' : '○';
     if (v === null || v === undefined || v === '') return '—';
     if (type === 'money') return money(v);
+    if (type === 'time') return esc(String(v).slice(0, 5));
     if (type === 'pct') return Number(v || 0) + '%';
     if (type === 'int') return Number(v || 0).toLocaleString('en-US');
     if (typeof v === 'object') return '—';
