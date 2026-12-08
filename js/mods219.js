@@ -383,7 +383,9 @@
     'stocktakes': {
       rpc: 'rpc_stocktakes_list', t: 'الجرد', icon: 'clipboard-list', limitOffset: true,
       emptyT: 'لا توجد جلسات جرد', emptyD: 'مفيش جلسات جرد على النظام. اضغط «جلسة جديدة» — بتختار المستودع، وبعد كده بتفتح الجلسة وتعدّ الأصناف وترحّل بتاريخ الجرد اللي تختاره.',
-      dynamicCols: true, custom: 'stocktakeSession',
+      custom: 'stocktakeSession', whMap: true,
+      cols: [['doc_no', 'رقم المستند'], ['warehouseName', 'المستودع'], ['status', 'الحالة', 'tag'],
+      ['started_at', 'بدأت'], ['posted_at', 'تاريخ الترحيل'], ['total_variance_value', 'فرق القيمة', 'money']],
       detail: { row: true },
       save: {
         rpc: 'rpc_stocktake_start', label: 'جلسة جديدة',
@@ -871,6 +873,15 @@
         s.rows = (r.data && (r.data.rows || (m.listKey && r.data[m.listKey]))) || [];
         s.total = (r.data && r.data.total) || s.rows.length || 0;
         s.totals = (r.data && r.data.totals) || {};
+        if (m.whMap && s.rows.length) {
+          var wl = await window.__sb.rpc('rpc_warehouses_list', {});
+          var wrows = (wl.data && wl.data.rows) || [];
+          var wmap = {};
+          wrows.forEach(function (w) { wmap[w.id] = w.name; });
+          s.rows.forEach(function (x) {
+            x.warehouseName = wmap[x.warehouse_id] || (x.warehouse_id ? '—' : 'غير محدد');
+          });
+        }
         if (m.dynamicCols && s.rows.length) {
           var r0 = s.rows[0];
           m.idKey = r0.id ? 'id' : (r0.sessionId ? 'sessionId' : (r0.session_id ? 'session_id' : Object.keys(r0)[0]));
@@ -970,11 +981,9 @@
     var SRC = { courses: 'rpc_hr_courses_list', applicants: 'rpc_hr_applicants_list', customers: 'rpc_customers_list', assetCats: 'rpc_asset_categories_list', departments: 'rpc_hr_departments_list', grades: 'rpc_hr_grades_list', employees: 'rpc_employees_list', suppliers: 'rpc_suppliers_list', leaveTypes: 'rpc_hr_leave_types_list' };
     if (src === 'warehouses') {
       if (CACHE.warehouses) return CACHE.warehouses;
-      var lv = await window.__sb.rpc('rpc_stock_levels', {});
+      var lv = await window.__sb.rpc('rpc_warehouses_list', {});
       var lrows = (lv.data && lv.data.rows) || [];
-      var seen = {};
-      CACHE.warehouses = lrows.filter(function (x) { return x.warehouseId && !seen[x.warehouseId] && (seen[x.warehouseId] = 1); })
-        .map(function (x) { return { v: x.warehouseId, t: x.warehouseName || x.warehouseId }; });
+      CACHE.warehouses = lrows.map(function (x) { return { v: x.id, t: x.name || x.id }; });
       return CACHE.warehouses;
     }
     if (SRC[src]) {
@@ -2206,7 +2215,7 @@
     window.__m219cur = key;
     var row = (s.rows || []).filter(function (x) { return String(x[m.idKey || 'id']) === String(id); })[0] || {};
     var posted = stIsPosted(row);
-    var docNo = row.docNo || row.documentNo || row.sessionNumber || row.sessionNo || row.number || '';
+    var docNo = row.doc_no || row.docNo || row.documentNo || row.sessionNumber || row.number || '';
     scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>جلسة جرد</h2><span class="count">' + esc(docNo) + '</span></div>' +
       '<div class="acts">' + btn('رجوع', 'arrow-right', 'g', 'data-stback') + btn('تحديث', 'rotate-ccw', 'g', 'data-streload') + '</div></div>' +
       '<div class="card" style="padding:12px 14px"><div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap">' +
@@ -2232,17 +2241,11 @@
       errEl.style.display = 'none';
       postBtn.disabled = true;
       var r = await window.__sb.rpc('rpc_stocktake_post', { p_session_id: id, p_stocktake_date: val });
-      var dateSent = true;
-      if (r.error && /could not find the function|schema cache/i.test(r.error.message || '')) {
-        r = await window.__sb.rpc('rpc_stocktake_post', { p_session_id: id });
-        dateSent = false;
-      }
       postBtn.disabled = false;
       if (r.error) { errEl.style.display = 'block'; errEl.textContent = 'الترحيل فشل: ' + r.error.message; return; }
       var d = r.data || {};
       okEl.style.display = 'block';
-      okEl.textContent = 'اترحلت الجلسة' + (d.doc_no ? ' — مستند ' + d.doc_no : '') + '.' +
-        (dateSent ? '' : ' السيرفر لسه مش مستلم تاريخ الجرد، فاترحلت بتاريخه الافتراضي — محتاج تأكيد من الباك إند.');
+      okEl.textContent = 'اترحلت الجلسة' + (d.doc_no ? ' — مستند ' + d.doc_no : '') + ' بتاريخ ' + val + '.';
       postBtn.style.display = 'none';
       var di = document.getElementById('stDate'); if (di) di.disabled = true;
       await stLoadItems(key, id, true);
