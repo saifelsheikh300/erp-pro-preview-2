@@ -227,6 +227,7 @@
     var d = res.data || {};
     var D = window.LIVE;
     if (!D) return;
+    live.dash = d;
     var sales = d.sales || {}, pur = d.purchases || {}, exp = d.expenses || {};
     D.fin = { sales: Math.round(Number(sales.total || 0)), cogs: Math.round(Number(sales.cogs || 0)), opex: Math.round(Number(exp.total || 0)) };
     D.netProfit = Math.round(Number(d.net_profit || 0));
@@ -244,36 +245,58 @@
       D.purchases = seriesToMonths(d.series, 'purchases');
       D.expenses = seriesToMonths(d.series, 'expenses');
     }
+    try {
+      var ir = await sb.rpc('rpc_items_list', { p_page: 1, p_size: 500 });
+      if (!ir.error && ir.data) {
+        var tt = ir.data.totals || {};
+        var rows = ir.data.rows || [];
+        var tot = Number(ir.data.total || 0);
+        var outN = 0;
+        if (tot <= rows.length) { rows.forEach(function (x) { if (Number(x.quantity || 0) <= 0) outN++; }); }
+        live.stockTotals = { stock_value: Number(tt.stock_value || 0), count: tot, low_stock_count: Number(tt.low_stock_count || 0), out_count: outN };
+      }
+    } catch (e) {}
+    /* مفيش نداء لـbuildData هنا: buildData بتنادي refreshDash، فالنداء العكسي بيعمل حلقة لا نهائية */
+    var dc = d.counts || {};
+    D.counts = {
+      customers: Number(dc.customers || 0), suppliers: Number(dc.suppliers || 0),
+      items: Number(dc.products || 0), draftSales: Number(dc.draft_sales || 0), draftBuy: Number(dc.draft_purchase || 0),
+      materials: 0
+    };
+    D.openOrders = Number(dc.open_orders || 0);
+    D.overdueSales = (d.overdue_sales || []).slice(0, 5).map(function (x) { return [x.party_name || '—', Math.round(Number(x.remaining || 0)), Number(x.days_late || 0)]; });
+    D.overdueBuy = (d.overdue_purchase || []).slice(0, 5).map(function (x) { return [x.party_name || '—', Math.round(Number(x.remaining || 0)), Number(x.days_late || 0)]; });
+    if (live.stockTotals && D.stock) {
+      D.stock.value = Number(live.stockTotals.stock_value || 0);
+      D.stock.items = Number(live.stockTotals.count || 0);
+      D.stock.low = Number(live.stockTotals.low_stock_count || 0);
+      D.stock.out = Number(live.stockTotals.out_count || 0);
+    }
     if (window.__recalc) window.__recalc();
   }
 
   function buildData() {
     var D = window.LIVE;
     var today = new Date(); today.setHours(0, 0, 0, 0);
-    var openInv = live.invoices.filter(function (i) { return (i.doc_status || '') !== 'voided'; });
-    var overdueSales = openInv.filter(function (i) { return Number(i.remaining || 0) > 0 && i.due_date && new Date(i.due_date) < today; })
-      .map(function (i) { return [i.customer_name || '—', Math.round(Number(i.remaining || 0)), Math.round((today - new Date(i.due_date)) / 86400000)]; })
-      .sort(function (a, b) { return b[1] - a[1]; }).slice(0, 5);
-    var overdueBuy = live.pos.filter(function (p) { return (p.doc_status || '') !== 'voided' && Number(p.remaining || 0) > 0 && p.due_date && new Date(p.due_date) < today; })
-      .map(function (p) { return [live.suppliersById[p.supplier_id] || '—', Math.round(Number(p.remaining || 0)), Math.round((today - new Date(p.due_date)) / 86400000)]; })
-      .slice(0, 5);
-    var draftSales = openInv.filter(function (i) { return i.doc_status === 'draft'; }).length;
-    var draftBuy = live.pos.filter(function (p) { return p.doc_status === 'draft'; }).length;
+    /* العدادات والمتأخرات بتيجي من rpc_dashboard_summary (live.dash)، مش من مصفوفة مقطوعة */
+    var dash = live.dash || {};
+    var dc = dash.counts || {};
 
     Object.assign(D, {
       counts: {
-        customers: live.customers.length, suppliers: live.suppliers.length,
-        items: live.products.length, draftSales: draftSales, draftBuy: draftBuy,
+        customers: Number(dc.customers || 0), suppliers: Number(dc.suppliers || 0),
+        items: Number(dc.products || 0), draftSales: Number(dc.draft_sales || 0), draftBuy: Number(dc.draft_purchase || 0),
         materials: 0
       },
-      openOrders: openInv.filter(function (i) { return Number(i.remaining || 0) > 0; }).length,
-      overdueSales: overdueSales, overdueBuy: overdueBuy,
+      openOrders: Number(dc.open_orders || 0),
+      overdueSales: (dash.overdue_sales || []).slice(0, 5).map(function (x) { return [x.party_name || '—', Math.round(Number(x.remaining || 0)), Number(x.days_late || 0)]; }),
+      overdueBuy: (dash.overdue_purchase || []).slice(0, 5).map(function (x) { return [x.party_name || '—', Math.round(Number(x.remaining || 0)), Number(x.days_late || 0)]; }),
       customers: live.customers.slice(0, 5).map(function (c) { return [c.name, Math.round(Number(c.total_purchases || 0))]; }),
       suppliers: live.suppliers.slice(0, 5).map(function (s) { return [s.name, 0]; }),
       cash: [], expenses: [], salesGroups: [], buyGroups: [],
       salesStatus: [], buyStatus: [],
       aging: { labels: ['غير متأخر', '1–30 يوماً', '31–60 يوماً', '61–90 يوماً', 'أكثر من 90 يوماً'], ar: [0, 0, 0, 0, 0], ap: [0, 0, 0, 0, 0] },
-      stock: { value: 0, items: live.products.length, low: 0, out: 0, inQty: D.stock.inQty.map(function () { return 0; }), outQty: D.stock.outQty.map(function () { return 0; }), warehouses: [], top: [], groups: [] }
+      stock: { value: Number(live.stockTotals && live.stockTotals.stock_value || 0), items: Number(live.stockTotals && live.stockTotals.count || 0), low: Number(live.stockTotals && live.stockTotals.low_stock_count || 0), out: Number(live.stockTotals && live.stockTotals.out_count || 0), inQty: D.stock.inQty.map(function () { return 0; }), outQty: D.stock.outQty.map(function () { return 0; }), warehouses: [], top: [], groups: [] }
     });
     if (window.__recalc) window.__recalc();
     try { refreshDash(); } catch (e) {}
@@ -799,6 +822,21 @@
       L['credit-notes'].stats = [['banknote', 'violet', m(ct.total || 0), 'إجمالي الإشعارات (' + (ct.count || 0) + ')'],
         ['file-text', 'orange', m(ct.total_net || 0), 'الصافي'],
         ['circle-check', 'green', m(ct.total_tax || 0), 'الضريبة']];
+    }
+    if (L['debit-notes']) {
+      L['debit-notes'].rows = function () {
+        return (live.debitNotes || []).map(function (r) {
+          return ['<bdi dir="ltr">' + txt(pk(r, ['note_number', 'debit_note_number', 'number'])) + '</bdi>',
+            nameCell(pk(r, ['supplier_name', 'party_name']), pk(r, ['supplier_phone', 'party_phone'])),
+            '<bdi dir="ltr">' + txt(pk(r, ['invoice_number', 'against_invoice', 'reference']) || '—') + '</bdi>',
+            cnStatus(r), d(pk(r, ['note_date', 'date', 'created_at'])),
+            m(pk(r, ['total', 'total_net', 'amount']) || 0)];
+        });
+      };
+      var dt = (live.totals || {})['rpc_debit_notes_list'] || {};
+      L['debit-notes'].stats = [['banknote', 'violet', m(dt.total || 0), 'إجمالي الإشعارات (' + (dt.count || 0) + ')'],
+        ['file-text', 'orange', m(dt.total_net || 0), 'الصافي'],
+        ['circle-check', 'green', m(dt.total_tax || 0), 'الضريبة']];
     }
     if (L['sales-persons']) {
       L['sales-persons'].rows = function () {
