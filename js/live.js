@@ -622,7 +622,7 @@
     }).join('');
   }
   function invLineRow() {
-    return '<tr><td><select class="ctl" data-item>' + itemOptions() + '</select></td>' +
+    return '<tr><td style="min-width:300px"><select class="ctl" data-item style="min-width:290px;max-width:100%">' + itemOptions() + '</select></td>' +
       '<td><input class="ctl" type="number" min="0" step="0.01" value="1" data-qty></td>' +
       '<td><input class="ctl" type="number" min="0" step="0.01" value="0" data-price></td>' +
       '<td data-lt><bdi dir="ltr">0.00</bdi></td>' +
@@ -632,7 +632,7 @@
     var today = new Date().toISOString().slice(0, 10);
     var custs = live.customers.map(function (c) { return '<option value="' + c.id + '">' + txt(c.name) + '</option>'; }).join('');
     return formHead('فاتورة مبيعات جديدة', btn('حفظ الفاتورة', 'save', 'p', 'data-act="save"'), 'الأسعار تُحسب نهائياً على السيرفر بعد الحفظ') +
-      '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('file-text', 14) + 'بيانات الفاتورة</div><div style="padding:16px"><div class="grid g3">' +
+      '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('file-text', 14) + 'بيانات الفاتورة</div><div style="padding:16px"><div class="grid g2">' +
       '<div class="field2" data-req><label>العميل *</label><select class="ctl" data-customer><option value="">اختر العميل...</option>' + custs + '</select><span class="err">هذا الحقل مطلوب</span></div>' +
       '<div class="field2" data-req><label>تاريخ الفاتورة *</label><input class="ctl" type="date" value="' + today + '" data-date><span class="err">هذا الحقل مطلوب</span></div>' +
       '<div class="field2"><label>تاريخ الاستحقاق</label><input class="ctl" type="date" data-due></div>' +
