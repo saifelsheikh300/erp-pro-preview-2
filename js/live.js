@@ -2311,7 +2311,9 @@
 
   /* ================= شاشات المحاسبة: ميزان المراجعة / قائمة الدخل / الميزانية العمومية ================= */
   var ACC = { tb: null, is: null, bs: null };
-  var ACC_ROUTES = { 'ميزان المراجعة': 'trial-balance', 'قائمة الدخل': 'income-statement', 'الميزانية العمومية': 'balance-sheet' };
+  var ACC_ROUTES = { 'ميزان المراجعة': 'trial-balance', 'قائمة الدخل': 'income-statement', 'الميزانية العمومية': 'balance-sheet',
+    'قيود اليومية': 'journal-entries', 'شجرة الحسابات': 'chart-of-accounts', 'مراكز التكلفة': 'cost-centers',
+    'خطابات المطالبة': 'claim-letters', 'إعدادات المحاسبة': 'accounting-settings' };
 
   function accStat(ic, col, val, lbl) {
     return '<div class="card stat"><span class="chip ' + col + '">' + icon(ic, 13) + '</span><b>' + val + '</b><span class="l">' + lbl + '</span></div>';
@@ -2338,7 +2340,7 @@
   function tbHtml() {
     setTimeout(tbLoad, 30);
     return accHead('ميزان المراجعة', 'أرصدة كل الحسابات من القيود المرحّلة — حركة الفترة والرصيد التراكمي',
-        btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="tb"')) +
+        btn('تصدير', 'download', 'g', 'data-acc-csv="tb"') + btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="tb"')) +
       '<div class="stats" id="tb-stats">' +
         accStat('banknote', 'violet', '—', 'إجمالي المدين (الفترة)') +
         accStat('banknote', 'blue', '—', 'إجمالي الدائن (الفترة)') +
@@ -2393,7 +2395,7 @@
     ACC.is = ACC.is || { from: y + '-01-01', to: ymd(new Date()) };
     setTimeout(isLoad, 30);
     return accHead('قائمة الدخل', 'الإيرادات والمصروفات وصافي الربح للفترة المحددة',
-        btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="is"')) +
+        btn('تصدير', 'download', 'g', 'data-acc-csv="is"') + btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="is"')) +
       '<div class="card sec"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">' +
         '<label class="field2" style="min-width:160px"><span>من تاريخ</span><input class="ctl" type="date" id="is-from" value="' + ACC.is.from + '"></label>' +
         '<label class="field2" style="min-width:160px"><span>إلى تاريخ</span><input class="ctl" type="date" id="is-to" value="' + ACC.is.to + '"></label>' +
@@ -2420,6 +2422,7 @@
     catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل قائمة الدخل، جرّب تاني'); return; }
     if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل قائمة الدخل، جرّب تاني'); return; }
     var st = res.data || {};
+    ACC.isData = st;
     var stats = document.getElementById('is-stats');
     if (stats) stats.innerHTML =
       accStat('banknote', 'violet', accMoney(st.totalSales), 'إجمالي المبيعات') +
@@ -2455,7 +2458,7 @@
   function bsHtml() {
     setTimeout(bsLoad, 30);
     return accHead('الميزانية العمومية', 'الأصول والخصوم وحقوق الملكية من الأرصدة الحالية',
-        btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="bs"')) +
+        btn('تصدير', 'download', 'g', 'data-acc-csv="bs"') + btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="bs"')) +
       '<div class="stats" id="bs-stats">' +
         accStat('landmark', 'violet', '—', 'إجمالي الأصول') +
         accStat('banknote', 'orange', '—', 'إجمالي الخصوم') +
@@ -2484,6 +2487,7 @@
     catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل الميزانية العمومية، جرّب تاني'); return; }
     if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل الميزانية العمومية، جرّب تاني'); return; }
     var bsd = res.data || {};
+    ACC.bsData = bsd;
     var sum = function (l) { return (l || []).reduce(function (s, x) { return s + Number(x.balance || 0); }, 0); };
     var aT = sum(bsd.assets), lT = sum(bsd.liabilities), eT = sum(bsd.equity) + Number(bsd.retainedEarnings || 0);
     var stats = document.getElementById('bs-stats');
@@ -2513,6 +2517,11 @@
     PAGES['trial-balance'] = { t: 'ميزان المراجعة', sec: 'المحاسبة', html: tbHtml };
     PAGES['income-statement'] = { t: 'قائمة الدخل', sec: 'المحاسبة', html: isHtml };
     PAGES['balance-sheet'] = { t: 'الميزانية العمومية', sec: 'المحاسبة', html: bsHtml };
+    PAGES['journal-entries'] = { t: 'قيود اليومية', sec: 'المحاسبة', html: jeHtml };
+    PAGES['chart-of-accounts'] = { t: 'شجرة الحسابات', sec: 'المحاسبة', html: coaHtml };
+    PAGES['cost-centers'] = { t: 'مراكز التكلفة', sec: 'المحاسبة', html: ccHtml };
+    PAGES['claim-letters'] = { t: 'خطابات المطالبة', sec: 'المحاسبة', html: clHtml };
+    PAGES['accounting-settings'] = { t: 'إعدادات المحاسبة', sec: 'المحاسبة', html: setHtml };
     var selRaw = window.select;
     if (typeof selRaw === 'function') {
       window.select = function (b) {
@@ -2532,10 +2541,364 @@
         e.preventDefault(); e.stopPropagation();
         var k = rf.getAttribute('data-acc-refresh');
         if (k === 'tb') tbLoad(); else if (k === 'is') isLoad(); else if (k === 'bs') bsLoad();
+        else if (k === 'je') jeLoad(); else if (k === 'coa') coaLoad(); else if (k === 'cc') ccLoad();
+        else if (k === 'cl') clLoad(); else if (k === 'set') setLoad();
       }
     }, true);
   }
   wireAccounting();
+  try { wireNavSnap(); } catch (e) {}
+
+  /* ================= شاشات المحاسبة: قيود اليومية / شجرة الحسابات / مراكز التكلفة / خطابات المطالبة / إعدادات المحاسبة ================= */
+  var ACC2 = { je: null, coa: null, cc: null, cl: null, set: null };
+
+  function accCsv(name, header, rows) {
+    download(name, csvText(header, rows));
+    toast('تم تنزيل ' + name);
+  }
+
+  /* ---------- قيود اليومية ---------- */
+  function jeHtml() {
+    setTimeout(jeLoad, 30);
+    return accHead('قيود اليومية', 'كل القيود المرحّلة من الدفاتر — رأس القيد وبنوده',
+        btn('تصدير', 'download', 'g', 'data-acc-csv="je"') + btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="je"')) +
+      '<div class="stats" id="je-stats">' +
+        accStat('file-text', 'violet', '—', 'عدد القيود') +
+        accStat('banknote', 'blue', '—', 'إجمالي المدين') +
+        accStat('banknote', 'green', '—', 'إجمالي الدائن') +
+        accStat('circle-check', 'orange', '—', 'الحالة') +
+      '</div>' +
+      '<div class="card"><div class="cardhead">' + icon('file-text', 14) + 'القيود<span class="mut" id="je-count" style="margin-inline-start:auto;font-weight:400"></span></div>' +
+      '<div id="je-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>' +
+      '<div class="card" id="je-lines-card" style="display:none"><div class="cardhead">' + icon('table', 14) + '<span id="je-lines-title">بنود القيد</span></div>' +
+      '<div id="je-lines"><div style="padding:18px;color:var(--mut)">اختار قيد من الجدول فوق.</div></div></div>';
+  }
+  async function jeLoad() {
+    var box = document.getElementById('je-body');
+    if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var hRes, lRes, aRes;
+    try {
+      hRes = await sb.from('journal_headers').select('id,entry_number,entry_date,description,reference,source,deleted_at').is('deleted_at', null).order('entry_date', { ascending: false }).limit(500);
+      lRes = await sb.from('journal_lines').select('id,header_id,line_no,account_id,debit,credit,description,deleted_at').is('deleted_at', null).limit(5000);
+      aRes = await sb.from('accounts').select('id,code,name,type').limit(1000);
+    } catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل القيود، جرّب تاني'); return; }
+    if (hRes.error) { box.innerHTML = accFail(hRes.error, 'مقدرتش أحمّل القيود، جرّب تاني'); return; }
+    var heads = hRes.data || [], lines = lRes.data || [], accs = aRes.data || [];
+    var accById = {}; accs.forEach(function (a) { accById[a.id] = a; });
+    var byHead = {}; lines.forEach(function (l) { (byHead[l.header_id] = byHead[l.header_id] || []).push(l); });
+    ACC2.je = { heads: heads, lines: lines, accById: accById, byHead: byHead };
+    var tD = 0, tC = 0;
+    heads.forEach(function (h) {
+      (byHead[h.id] || []).forEach(function (l) { tD += Number(l.debit || 0); tC += Number(l.credit || 0); });
+    });
+    var stats = document.getElementById('je-stats');
+    if (stats) stats.innerHTML =
+      accStat('file-text', 'violet', String(heads.length), 'عدد القيود') +
+      accStat('banknote', 'blue', accMoney(tD), 'إجمالي المدين') +
+      accStat('banknote', 'green', accMoney(tC), 'إجمالي الدائن') +
+      accStat('circle-check', 'orange', (Math.round(tD * 100) === Math.round(tC * 100) ? tg('متوازن', 'green') : tg('فرق', 'red')), 'الحالة');
+    var cnt = document.getElementById('je-count');
+    if (cnt) cnt.textContent = heads.length + ' قيد';
+    if (!heads.length) {
+      box.innerHTML = accEmpty('file-text', 'مفيش قيود يومية لسه', 'أول قيد يتسجل هنا، وبنوده تظهر تحته.');
+      return;
+    }
+    var body = heads.map(function (h) {
+      var ls = byHead[h.id] || [];
+      var dsum = ls.reduce(function (s, l) { return s + Number(l.debit || 0); }, 0);
+      var csum = ls.reduce(function (s, l) { return s + Number(l.credit || 0); }, 0);
+      return '<tr data-je="' + h.id + '" style="cursor:pointer"><td class="k"><bdi dir="ltr">' + txt(h.entry_number) + '</bdi></td>' +
+        '<td>' + d(h.entry_date) + '</td><td>' + txt(h.description) + '</td>' +
+        '<td class="mut"><bdi dir="ltr">' + txt(h.reference) + '</bdi></td>' +
+        '<td>' + tg(txt(h.source), 'violet') + '</td>' +
+        '<td>' + num2(dsum) + '</td><td>' + num2(csum) + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:820px;width:100%"><thead><tr><th>رقم القيد</th><th>التاريخ</th><th>البيان</th><th>المرجع</th><th>المصدر</th><th>مدين</th><th>دائن</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+    jePick(heads[0].id);
+  }
+  function jePick(id) {
+    var d0 = ACC2.je;
+    if (!d0) return;
+    var h = (d0.heads || []).filter(function (x) { return x.id === id; })[0];
+    var ls = (d0.byHead[id] || []).slice().sort(function (a, b) { return Number(a.line_no || 0) - Number(b.line_no || 0); });
+    var card = document.getElementById('je-lines-card');
+    var box = document.getElementById('je-lines');
+    var title = document.getElementById('je-lines-title');
+    if (!card || !box) return;
+    card.style.display = '';
+    if (title) title.textContent = 'بنود القيد ' + (h ? txt(h.entry_number) : '');
+    if (!ls.length) {
+      box.innerHTML = accEmpty('table', 'مفيش بنود على القيد ده', 'أي قيد لازم يكون فيه سطرين على الأقل، مدين ودائن.');
+      return;
+    }
+    var tD = 0, tC = 0;
+    var rows = ls.map(function (l) {
+      tD += Number(l.debit || 0); tC += Number(l.credit || 0);
+      var a = d0.accById[l.account_id] || {};
+      return '<tr><td>' + txt(l.line_no) + '</td><td class="k"><bdi dir="ltr">' + txt(a.code) + '</bdi></td><td>' + txt(a.name) + '</td>' +
+        '<td>' + txt(l.description) + '</td><td>' + num2(l.debit) + '</td><td>' + num2(l.credit) + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:700px;width:100%"><thead><tr><th>#</th><th>الحساب</th><th>الاسم</th><th>البيان</th><th>مدين</th><th>دائن</th></tr></thead><tbody>' + rows + '</tbody>' +
+      '<tfoot><tr style="font-weight:700;background:#f9f9fb"><td colspan="4">الإجمالي</td><td>' + num2(tD) + '</td><td>' + num2(tC) + '</td></tr></tfoot></table></div>';
+  }
+
+  /* ---------- شجرة الحسابات ---------- */
+  function coaHtml() {
+    setTimeout(coaLoad, 30);
+    return accHead('شجرة الحسابات', 'كل الحسابات بتسلسلها — المجموعات وفروعها',
+        btn('تصدير', 'download', 'g', 'data-acc-csv="coa"') + btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="coa"')) +
+      '<div class="stats" id="coa-stats">' +
+        accStat('table', 'violet', '—', 'إجمالي الحسابات') +
+        accStat('boxes', 'blue', '—', 'مجموعات') +
+        accStat('file-text', 'green', '—', 'حسابات ترحيل') +
+        accStat('circle-check', 'orange', '—', 'غير مفعّلة') +
+      '</div>' +
+      '<div class="card"><div class="cardhead">' + icon('table', 14) + 'الحسابات<span class="mut" id="coa-count" style="margin-inline-start:auto;font-weight:400"></span></div>' +
+      '<div id="coa-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function coaLoad() {
+    var box = document.getElementById('coa-body');
+    if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var res;
+    try { res = await sb.from('accounts').select('id,code,name,type,parent_id,is_group,active').order('code').limit(2000); }
+    catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل شجرة الحسابات، جرّب تاني'); return; }
+    if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل شجرة الحسابات، جرّب تاني'); return; }
+    var list = res.data || [];
+    ACC2.coa = list;
+    var groups = list.filter(function (a) { return a.is_group; }).length;
+    var inactive = list.filter(function (a) { return !a.active; }).length;
+    var stats = document.getElementById('coa-stats');
+    if (stats) stats.innerHTML =
+      accStat('table', 'violet', String(list.length), 'إجمالي الحسابات') +
+      accStat('boxes', 'blue', String(groups), 'مجموعات') +
+      accStat('file-text', 'green', String(list.length - groups), 'حسابات ترحيل') +
+      accStat('circle-check', 'orange', String(inactive), 'غير مفعّلة');
+    var cnt = document.getElementById('coa-count');
+    if (cnt) cnt.textContent = list.length + ' حساب';
+    if (!list.length) {
+      box.innerHTML = accEmpty('table', 'مفيش حسابات لسه', 'شجرة الحسابات بتتبني من إعدادات المحاسبة أو من الاستيراد.');
+      return;
+    }
+    var byParent = {}, roots = [];
+    list.forEach(function (a) { if (a.parent_id) (byParent[a.parent_id] = byParent[a.parent_id] || []).push(a); else roots.push(a); });
+    var rows = [];
+    var walk = function (node, depth) {
+      rows.push({ a: node, depth: depth });
+      (byParent[node.id] || []).forEach(function (c) { walk(c, depth + 1); });
+    };
+    roots.forEach(function (r) { walk(r, 0); });
+    var body = rows.map(function (r) {
+      var a = r.a;
+      var pad = 10 + r.depth * 18;
+      return '<tr><td class="k" style="padding-inline-start:' + pad + 'px"><bdi dir="ltr">' + txt(a.code) + '</bdi></td>' +
+        '<td style="font-weight:' + (a.is_group ? '700' : '400') + '">' + txt(a.name) + '</td>' +
+        '<td>' + txt(a.type) + '</td>' +
+        '<td>' + (a.is_group ? tg('مجموعة', 'violet') : tg('ترحيل', '')) + '</td>' +
+        '<td>' + (a.active ? tg('مفعّل', 'green') : tg('موقوف', 'red')) + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:720px;width:100%"><thead><tr><th>الكود</th><th>اسم الحساب</th><th>النوع</th><th>النوع</th><th>الحالة</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+
+  /* ---------- مراكز التكلفة ---------- */
+  function ccHtml() {
+    setTimeout(ccLoad, 30);
+    return accHead('مراكز التكلفة', 'تقسيم المصروفات والإيرادات على مراكز التكلفة',
+        btn('تصدير', 'download', 'g', 'data-acc-csv="cc"') + btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="cc"')) +
+      '<div class="stats" id="cc-stats">' +
+        accStat('target', 'violet', '—', 'عدد المراكز') +
+        accStat('circle-check', 'green', '—', 'المفعّلة') +
+      '</div>' +
+      '<div class="card"><div class="cardhead">' + icon('target', 14) + 'المراكز<span class="mut" id="cc-count" style="margin-inline-start:auto;font-weight:400"></span></div>' +
+      '<div id="cc-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function ccLoad() {
+    var box = document.getElementById('cc-body');
+    if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var res;
+    try { res = await sb.from('cost_centers').select('*').limit(500); }
+    catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل مراكز التكلفة، جرّب تاني'); return; }
+    if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل مراكز التكلفة، جرّب تاني'); return; }
+    var list = res.data || [];
+    ACC2.cc = list;
+    var stats = document.getElementById('cc-stats');
+    if (stats) stats.innerHTML =
+      accStat('target', 'violet', String(list.length), 'عدد المراكز') +
+      accStat('circle-check', 'green', String(list.filter(function (x) { return x.active !== false; }).length), 'المفعّلة');
+    var cnt = document.getElementById('cc-count');
+    if (cnt) cnt.textContent = list.length + ' مركز';
+    if (!list.length) {
+      box.innerHTML = accEmpty('target', 'مفيش مراكز تكلفة لسه', 'الجدول موجود في الداتابيز وفاضي — أول مركز يتضاف يظهر هنا.');
+      return;
+    }
+    var body = list.map(function (x) {
+      return '<tr><td class="k"><bdi dir="ltr">' + txt(x.code || x.id) + '</bdi></td><td>' + txt(x.name) + '</td><td>' + (x.active === false ? tg('موقوف', 'red') : tg('مفعّل', 'green')) + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:520px;width:100%"><thead><tr><th>الكود</th><th>المركز</th><th>الحالة</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+
+  /* ---------- خطابات المطالبة ---------- */
+  function clHtml() {
+    setTimeout(clLoad, 30);
+    return accHead('خطابات المطالبة', 'خطابات المطالبة المالية المرسلة للعملاء والموردين',
+        btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="cl"')) +
+      '<div class="card"><div class="cardhead">' + icon('file-text', 14) + 'الخطابات</div>' +
+      '<div id="cl-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function clLoad() {
+    var box = document.getElementById('cl-body');
+    if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var res;
+    try { res = await sb.from('claim_letters').select('*').limit(200); }
+    catch (e) { box.innerHTML = accEmpty('file-text', 'جدول خطابات المطالبة لسه مش موجود في الداتابيز', 'الشاشة جاهزة ومستنية الجدول — مش هعرض داتا وهمية مكانه.'); return; }
+    if (res.error) {
+      box.innerHTML = accEmpty('file-text', 'جدول خطابات المطالبة لسه مش موجود في الداتابيز', 'الشاشة جاهزة ومستنية الجدول — مش هعرض داتا وهمية مكانه.');
+      return;
+    }
+    var list = res.data || [];
+    if (!list.length) {
+      box.innerHTML = accEmpty('file-text', 'مفيش خطابات مطالبة لسه', 'أول خطاب يتسجل يظهر هنا.');
+      return;
+    }
+    var cols = Object.keys(list[0]).filter(function (k) { return k !== 'id'; }).slice(0, 6);
+    var body = list.map(function (x) {
+      return '<tr>' + cols.map(function (k, i) { return '<td class="' + (i === 0 ? 'k' : '') + '">' + txt(x[k]) + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:600px;width:100%"><thead><tr>' + cols.map(function (k) { return '<th>' + txt(k) + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+
+  /* ---------- إعدادات المحاسبة ---------- */
+  var ACC_SET_KEYS = [
+    ['currency', 'العملة'], ['inventoryValuationMethod', 'طريقة تقييم المخزون'],
+    ['taxEnabled', 'الضريبة مفعّلة'], ['taxRate', 'نسبة الضريبة %'],
+    ['vatEnabled', 'ضريبة القيمة المضافة'], ['vatMode', 'طريقة حساب الضريبة'], ['vatDefaultRate', 'نسبة القيمة المضافة %'],
+    ['vatPayableAccountId', 'حساب ضريبة القيمة المضافة المستحقة'],
+    ['defaultTreasuryAccountId', 'الخزينة الافتراضية'], ['terms_days', 'مهلة السداد (يوم)'],
+    ['operatingMode', 'وضع التشغيل'], ['brandName', 'اسم العلامة']
+  ];
+  function setHtml() {
+    setTimeout(setLoad, 30);
+    return accHead('إعدادات المحاسبة', 'الإعدادات المحاسبية المحفوظة في الداتابيز — للعرض فقط',
+        btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="set"')) +
+      '<div class="note">الإعدادات دي بتتحكم في الضريبة والتقييم والخزينة الافتراضية. الشاشة بتعرض المحفوظ فعلاً في الداتابيز؛ التعديل محتاج موافقة سيف قبل ما أوصّل الحفظ.</div>' +
+      '<div class="card"><div class="cardhead">' + icon('settings', 14) + 'القيم الحالية</div>' +
+      '<div id="set-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function setLoad() {
+    var box = document.getElementById('set-body');
+    if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var res;
+    try { res = await sb.from('settings').select('key,value'); }
+    catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل الإعدادات، جرّب تاني'); return; }
+    if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل الإعدادات، جرّب تاني'); return; }
+    var map = {}; (res.data || []).forEach(function (x) { map[x.key] = x.value; });
+    ACC2.set = map;
+    var accNames = {};
+    if (ACC2.coa) ACC2.coa.forEach(function (a) { accNames[a.id] = a.code + ' — ' + a.name; });
+    var rows = ACC_SET_KEYS.map(function (k) {
+      var v = map[k[0]];
+      var show = (v === undefined || v === null || v === '') ? '<span class="mut">— مش متسجل —</span>' : txt(v);
+      if (/AccountId$/.test(k[0]) && v) show = txt(accNames[v] || v);
+      if (/^(true|false)$/.test(String(v))) show = (String(v) === 'true' ? tg('مفعّل', 'green') : tg('موقوف', ''));
+      return '<tr><td class="k"><bdi dir="ltr">' + txt(k[0]) + '</bdi><small>' + txt(k[1]) + '</small></td><td>' + show + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:560px;width:100%"><thead><tr><th>الإعداد</th><th>القيمة</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  /* ---------- تصدير CSV ---------- */
+  function accExport(kind) {
+    if (kind === 'tb') {
+      var tb = ACC.tb;
+      if (!tb || !(tb.rows || []).length) { toast('مفيش بيانات تتصدّر'); return; }
+      accCsv('trial-balance.csv', ['كود الحساب', 'اسم الحساب', 'النوع', 'مدين الفترة', 'دائن الفترة', 'مدين تراكمي', 'دائن تراكمي'],
+        tb.rows.map(function (r) { return [r.accountCode, r.accountName, r.accountType, r.periodDebit, r.periodCredit, r.finalDebit, r.finalCredit]; })
+          .concat([['الإجمالي', '', '', tb.totals.periodDebit, tb.totals.periodCredit, tb.totals.finalDebit, tb.totals.finalCredit]]));
+      return;
+    }
+    if (kind === 'je') {
+      var d0 = ACC2.je;
+      if (!d0 || !(d0.heads || []).length) { toast('مفيش بيانات تتصدّر'); return; }
+      var rows = [];
+      d0.heads.forEach(function (h) {
+        (d0.byHead[h.id] || []).forEach(function (l) {
+          var a = d0.accById[l.account_id] || {};
+          rows.push([h.entry_number, h.entry_date, h.description, h.reference, a.code, a.name, l.description, l.debit, l.credit]);
+        });
+      });
+      accCsv('journal-entries.csv', ['رقم القيد', 'التاريخ', 'البيان', 'المرجع', 'كود الحساب', 'اسم الحساب', 'بيان السطر', 'مدين', 'دائن'], rows);
+      return;
+    }
+    if (kind === 'coa') {
+      if (!ACC2.coa || !ACC2.coa.length) { toast('مفيش بيانات تتصدّر'); return; }
+      accCsv('chart-of-accounts.csv', ['الكود', 'اسم الحساب', 'النوع', 'مجموعة', 'مفعّل'],
+        ACC2.coa.map(function (a) { return [a.code, a.name, a.type, a.is_group ? 'نعم' : 'لا', a.active ? 'نعم' : 'لا']; }));
+      return;
+    }
+    if (kind === 'cc') {
+      if (!ACC2.cc || !ACC2.cc.length) { toast('مفيش بيانات تتصدّر'); return; }
+      accCsv('cost-centers.csv', ['الكود', 'المركز', 'مفعّل'], ACC2.cc.map(function (x) { return [x.code || x.id, x.name, x.active === false ? 'لا' : 'نعم']; }));
+      return;
+    }
+    if (kind === 'is') {
+      var st = ACC.isData;
+      if (!st) { toast('مفيش بيانات تتصدّر'); return; }
+      accCsv('income-statement.csv', ['البند', 'المبلغ'], [
+        ['إجمالي المبيعات', st.totalSales], ['تكلفة البضاعة المباعة', st.cogs], ['مجمل الربح', st.grossProfit],
+        ['مصروفات تشغيلية', st.operatingExpenses], ['إجمالي المصروفات', st.totalExpenses], ['إيرادات أخرى', st.otherRevenue],
+        ['إجمالي الإيرادات', st.totalRevenue], ['صافي الربح قبل الضريبة', st.netProfitBeforeTax], ['الضريبة', st.tax],
+        ['صافي الربح بعد الضريبة', st.netProfitAfterTax]
+      ]);
+      return;
+    }
+    if (kind === 'bs') {
+      var b = ACC.bsData;
+      if (!b) { toast('مفيش بيانات تتصدّر'); return; }
+      var rr = [];
+      (b.assets || []).forEach(function (x) { rr.push(['الأصول', x.name, x.balance]); });
+      (b.liabilities || []).forEach(function (x) { rr.push(['الخصوم', x.name, x.balance]); });
+      (b.equity || []).forEach(function (x) { rr.push(['حقوق الملكية', x.name, x.balance]); });
+      rr.push(['حقوق الملكية', 'الأرباح المحتجزة', b.retainedEarnings]);
+      accCsv('balance-sheet.csv', ['القسم', 'البند', 'الرصيد'], rr);
+      return;
+    }
+    toast('مفيش بيانات تتصدّر');
+  }
+
+  /* ---------- القائمة الجانبية: منع قطع أي صف نصفي ---------- */
+  function navSnap() {
+    var nav = document.getElementById('nav');
+    if (!nav) return;
+    var items = [].slice.call(nav.querySelectorAll('.item'));
+    if (!items.length) return;
+    var st = nav.scrollTop;
+    if (st <= 0) return;
+    var best = null;
+    items.forEach(function (b) {
+      var off = b.offsetTop;
+      if (off <= st + 1 && (best === null || off > best)) best = off;
+    });
+    if (best !== null && Math.abs(best - st) > 0.5) nav.scrollTop = best;
+  }
+  function wireNavSnap() {
+    if (wired.navsnap) return; wired.navsnap = true;
+    var nav = document.getElementById('nav');
+    if (!nav) return;
+    var t = null;
+    nav.addEventListener('scroll', function () { clearTimeout(t); t = setTimeout(navSnap, 140); }, { passive: true });
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var tr = t.closest('#je-body tbody tr[data-je]');
+    if (tr) { e.preventDefault(); e.stopPropagation(); jePick(tr.getAttribute('data-je')); return; }
+    var cv = t.closest('[data-acc-csv]');
+    if (cv) { e.preventDefault(); e.stopPropagation(); accExport(cv.getAttribute('data-acc-csv')); }
+  }, true);
 
   window.__live = live;
   window.__gate = gate;
