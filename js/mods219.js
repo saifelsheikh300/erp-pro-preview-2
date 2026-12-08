@@ -377,7 +377,17 @@
       topActions: [{ name: 'eosSettle', label: 'تسوية جديدة', icon: 'plus', kind: 'eosSettle' }],
       rowOps: [
         { name: 'post', icon: 'save', label: 'صرف', title: 'صرف التسوية (بيعمل القيد)', rpc: 'rpc_hr_eos_post', idArg: 'p_settlement_id',
-          fields: [['p_entry_date', 'تاريخ القيد', 'date'], ['p_payment_account', 'حساب الدفع', 'text']] }
+          fields: [['p_entry_date', 'تاريخ القيد', 'date'], ['p_payment_account', 'حساب الدفع', 'text']] },
+        { name: 'cancel', icon: 'circle-x', label: 'إلغاء', title: 'إلغاء التسوية (مسودة مش في الدفاتر)',
+          rpc: 'rpc_hr_eos_cancel', idArg: 'p_settlement_id',
+          when: function (r) { return String(r.status || '') === 'مسودة'; },
+          fields: [['p_reason', 'سبب الإلغاء', 'area', 'req']] },
+        { name: 'reverse', icon: 'rotate-ccw', label: 'عكس القيد', title: 'عكس قيد التسوية (بيترحّل قيد جديد)',
+          rpc: 'rpc_hr_eos_reverse', idArg: 'p_settlement_id',
+          when: function (r) { return String(r.status || '') === 'مدفوع'; },
+          validate: function (p) { return stCheckDate(p.p_reverse_date); },
+          fields: [['p_reason', 'سبب العكس', 'area', 'req'],
+          ['p_reverse_date', 'تاريخ العكس', 'date', 'req', function () { return stToday(); }]] }
       ]
     },
     'stocktakes': {
@@ -755,7 +765,7 @@
         return '<td class="' + (i === 0 ? 'k' : '') + '"' + (numeric ? ' dir="ltr" style="text-align:right"' : '') + '>' + inner + '</td>';
       }).join('') + ((m.save && m.save.idArg) || m.rowOps ? '<td class="ck" style="white-space:nowrap">' +
         (m.save && m.save.idArg ? '<button class="b sq" data-m219edit="' + esc(r[m.idKey || 'id']) + '" aria-label="تعديل" title="تعديل">' + icon('pencil', 12) + '</button>' : '') +
-        (m.rowOps || []).map(function (op) {
+        (m.rowOps || []).filter(function (op) { return !op.when || op.when(r); }).map(function (op) {
           return '<button class="b sq" data-m219op="' + op.name + '" data-mid="' + esc(r[m.idKey || 'id']) + '" aria-label="' + esc(op.label) + '" title="' + esc(op.label) + '">' + icon(op.icon, 12) + '</button>';
         }).join('') + '</td>' : '') + '</tr>';
     }).join('');
@@ -1092,11 +1102,12 @@
   }
 
   /* ===== نموذج عام (مهام المشروع وغيرها) ===== */
-  function simpleForm(title, fields, extra, rpcName, onDone) {
+  function simpleForm(title, fields, extra, rpcName, onDone, validate) {
     var ctrls = fields.map(function (f) {
       var name = f[0], label = f[1], type = f[2], req = f[3] === 'req';
       var ctl;
-      if (type === 'date') ctl = '<input class="ctl" type="date" data-f="' + name + '">';
+      var dflt = (typeof f[4] === 'function') ? f[4]() : (f[4] || '');
+      if (type === 'date') ctl = '<input class="ctl" type="date" data-f="' + name + '"' + (dflt ? ' value="' + esc(dflt) + '"' : '') + '>';
       else if (type === 'num') ctl = '<input class="ctl" type="number" step="0.01" data-f="' + name + '">';
       else if (type === 'area') ctl = '<textarea class="ctl" rows="2" data-f="' + name + '"></textarea>';
       else if (type.indexOf('select:') === 0) {
@@ -1132,12 +1143,15 @@
       var errBox = over.querySelector('#m219err');
       if (missing.length) { errBox.style.display = 'block'; errBox.textContent = 'مطلوب: ' + missing.join('، '); return; }
       okBtn.disabled = true;
-      window.__sb.rpc(rpcName, payload).then(function (r) {
-        okBtn.disabled = false;
-        if (r.error) { errBox.style.display = 'block'; errBox.textContent = r.error.message; return; }
-        over.remove();
-        toast('تم الحفظ');
-        if (onDone) onDone();
+      Promise.resolve(validate ? validate(payload) : null).then(function (vmsg) {
+        if (vmsg) { okBtn.disabled = false; errBox.style.display = 'block'; errBox.textContent = vmsg; return; }
+        return window.__sb.rpc(rpcName, payload).then(function (r) {
+          okBtn.disabled = false;
+          if (r.error) { errBox.style.display = 'block'; errBox.textContent = r.error.message; return; }
+          over.remove();
+          toast('تم الحفظ');
+          if (onDone) onDone();
+        });
       });
     });
   }
@@ -2377,7 +2391,7 @@
         if (op.fields) {
           var ex = {}; ex[op.idArg] = rid;
           if (op.extra) Object.keys(op.extra).forEach(function (k) { ex[k] = op.extra[k]; });
-          simpleForm(op.title, op.fields, ex, op.rpc, function () { load(k2); });
+          simpleForm(op.title, op.fields, ex, op.rpc, function () { load(k2); }, op.validate);
         } else {
           if (op.confirm && !window.confirm(op.confirm)) return;
           var pl = {}; pl[op.idArg] = rid;
