@@ -1481,3 +1481,7 @@ body.mz .mz-inv-tbl th{ cursor:pointer; }
 body.mz .mz-inv .mz-inv-tools{ margin-top:10.2px; }
 body.mz .mz-inv .mz-inv-tabs{ margin-top:11.8px; }
 body.mz .mz-inv .mz-tblwrap{ margin-top:11.2px; }
+/* v86: final spacing pass */
+body.mz .mz-inv .mz-inv-tools{ margin-top:12.1px; }
+body.mz .mz-inv .mz-inv-tabs{ margin-top:10px; }
+body.mz .mz-inv .mz-tblwrap{ margin-top:13.1px; }
