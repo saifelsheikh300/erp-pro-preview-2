@@ -121,7 +121,7 @@
 
     var emptyRow = '<tr><td colspan="8" style="text-align:center;color:#98a2b3;padding:26px;font-size:13px">لا يوجد عميل مطابق للبحث.</td></tr>';
 
-    var table = '<div class="mz-inv-wrap"><table class="mz-inv-tbl"><thead><tr>'
+    var table = '<div class="mz-inv-wrap"><table class="mz-inv-tbl mz-cu-tbl" style="min-width:0;width:100%"><thead><tr>'
       + '<th>العميل</th><th>التليفون</th><th>المدينة</th><th>فواتير</th><th>إجمالي المشتريات</th><th>المديونية</th><th>حد الائتمان</th><th>الحالة</th>'
       + '</tr></thead><tbody>' + (body || emptyRow) + '</tbody></table></div>';
 
