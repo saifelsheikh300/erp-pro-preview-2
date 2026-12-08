@@ -147,3 +147,9 @@ body.drawer-open #mzOverlay{display:block !important; opacity:1 !important; poin
 @media (max-width:360px){
   body.mz .mz-dash .hero{ grid-template-columns:minmax(0,1fr) !important }
 }
+
+/* v16 — when zoom leaves very little room, one column instead of cramped pairs */
+html.mz-tiny body.mz .mz-dash .hero{ grid-template-columns:minmax(0,1fr) !important }
+html.mz-tiny body.mz .mz-dash .g6, html.mz-tiny body.mz .mz-dash .g4{ grid-template-columns:minmax(0,1fr) !important }
+html.mz-tiny body.mz .mz-inv-kpis > *{ flex:1 1 100% !important }
+html.mz-tiny body.mz .mz-dash .hero .quick b{ white-space:normal !important }
