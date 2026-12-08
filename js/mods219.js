@@ -827,13 +827,13 @@
     if (d.settings && typeof d.settings === 'object') d = d.settings;
     return {
       enabled: !!bkPick(d, ['enabled', 'is_enabled', 'active', 'is_active', 'backup_enabled']),
-      account: bkPick(d, ['account_email', 'drive_account', 'drive_email', 'google_account', 'email']),
-      hours: bkPick(d, ['interval_hours', 'hours', 'frequency_hours', 'every_hours']),
-      lastRunAt: bkPick(d, ['last_run_at', 'lastRunAt']),
-      lastStatus: bkPick(d, ['last_run_status', 'lastRunStatus']),
-      lastFile: bkPick(d, ['last_file_name', 'lastFileName']),
-      lastSize: bkPick(d, ['last_file_size', 'lastFileSize']),
-      lastError: bkPick(d, ['last_error', 'lastError'])
+      account: bkPick(d, ['accountEmail', 'account_email', 'drive_account', 'drive_email', 'google_account', 'email']),
+      hours: bkPick(d, ['intervalHours', 'interval_hours', 'hours', 'frequency_hours', 'every_hours']),
+      lastRunAt: bkPick(d, ['lastRunAt', 'last_run_at']),
+      lastStatus: bkPick(d, ['lastRunStatus', 'last_run_status']),
+      lastFile: bkPick(d, ['lastFileName', 'last_file_name']),
+      lastSize: bkPick(d, ['lastFileSize', 'last_file_size']),
+      lastError: bkPick(d, ['lastError', 'last_error'])
     };
   }
 
@@ -886,7 +886,8 @@
     startedAt: 'البداية', finishedAt: 'النهاية', fileName: 'الملف', fileSize: 'الحجم',
     tablesCount: 'عدد الجداول', sizeBytes: 'الحجم', errorMessage: 'الخطأ', createdAt: 'الوقت'
   };
-  var BKCOLS = ['started_at', 'finished_at', 'status', 'file_name', 'file_size', 'tables_count', 'trigger', 'error'];
+  var BKCOLS = ['startedAt', 'started_at', 'finishedAt', 'finished_at', 'status', 'fileName', 'file_name',
+    'fileSize', 'file_size', 'tablesCount', 'tables_count', 'trigger', 'error'];
 
   function showBackup() {
     var scr = document.getElementById('screen');
@@ -942,7 +943,12 @@
           box.innerHTML = '<div style="text-align:center;padding:32px 12px"><div style="font-size:13px;font-weight:600;margin-bottom:4px">لا توجد تشغيلات</div>' +
             '<div class="mut" style="font-size:11.5px">مفيش أي نسخة احتياطية اتعملت لسه. اضغط «نسخ الآن» لأول نسخة.</div></div>';
         } else {
-          var keys = BKCOLS.filter(function (k) { return runs[0][k] !== undefined; });
+          var seen = {}, keys = [];
+      Object.keys(runs[0]).filter(function (k) { return k !== 'id'; }).forEach(function (k) {
+        var canon = k.replace(/_([a-z])/g, function (m, c) { return c.toUpperCase(); });
+        if (seen[canon]) return;
+        seen[canon] = 1; keys.push(k);
+      });
           if (!keys.length) keys = Object.keys(runs[0]).filter(function (k) { return k !== 'id'; }).slice(0, 6);
           box.innerHTML = '<div class="tw"><table style="min-width:100%"><thead><tr>' + keys.map(function (k) { return '<th>' + esc(BKLBL[k] || k) + '</th>'; }).join('') + '</tr></thead><tbody>' +
             runs.slice(0, 10).map(function (r) {
@@ -997,12 +1003,16 @@
         b.disabled = true;
         var r = await bkCall('request_backup_now');
         b.disabled = false;
+        var dd = r.data || {};
+        if (Array.isArray(dd)) dd = dd[0] || {};
+        var pending = dd.alreadyPending === true || dd.alreadyPending === 'true';
         if (msg) {
           msg.style.display = 'block';
-          msg.style.background = r.error ? '#fff6f6' : '#f2fbf5';
-          msg.style.border = '1px solid ' + (r.error ? '#e7b7b7' : '#bfe3c9');
-          msg.style.color = r.error ? '#a01b1b' : '#1d6b34';
-          msg.textContent = r.error ? ('تعذّر تسجيل طلب النسخ: ' + r.error) : 'اتسجل طلب نسخة جديدة. هتظهر في القايمة بعد ما تتنفّذ.';
+          msg.style.background = r.error ? '#fff6f6' : (pending ? '#fffdf5' : '#f2fbf5');
+          msg.style.border = '1px solid ' + (r.error ? '#e7b7b7' : (pending ? '#e7d7b7' : '#bfe3c9'));
+          msg.style.color = r.error ? '#a01b1b' : (pending ? '#8a6a1b' : '#1d6b34');
+          msg.textContent = r.error ? ('تعذّر تسجيل طلب النسخ: ' + r.error)
+            : (pending ? 'فيه نسخة بتتنفذ بالفعل — مش هيتعمل طلب تاني.' : 'اتسجل طلب نسخة جديدة. هتظهر في القايمة بعد ما تتنفّذ.');
         }
         if (!r.error) load();
       });
@@ -1015,7 +1025,7 @@
         var en = scr.querySelector('[data-bk="enabled"]').value === 'true';
         if (!acc) {
           msg.style.display = 'block'; msg.style.background = '#fff6f6'; msg.style.border = '1px solid #e7b7b7'; msg.style.color = '#a01b1b';
-          msg.textContent = 'اختر حساب جوجل درايف الأول.';
+          msg.textContent = 'اختر حساب جوجل درايف الأول قبل الحفظ.';
           return;
         }
         b.disabled = true;
