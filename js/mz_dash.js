@@ -37,6 +37,21 @@
 
   function sb() { return (typeof supabaseClient !== 'undefined') ? supabaseClient : null; }
 
+  /* المستحق للموردين = رصيد حساب المراقبة 2.1.001 من القيود (دائن - مدين).
+     مش من بقايا أوامر الشراء: الأمر طلب مش التزام، والفاتورة هي اللي بتنشئ الالتزام. */
+  async function payablesFromLedger(c) {
+    try {
+      var acc = await c.from('accounts').select('id').eq('code', '2.1.001');
+      if (acc.error || !acc.data || !acc.data.length) return { total: null, rows: 0, err: 'حساب الموردين 2.1.001 غير موجود' };
+      var ids = acc.data.map(function (a) { return a.id; });
+      var lines = await c.from('journal_lines').select('debit,credit,deleted_at').in('account_id', ids);
+      if (lines.error) return { total: null, rows: 0, err: lines.error.message };
+      var rows = (lines.data || []).filter(function (x) { return !x.deleted_at; });
+      var total = rows.reduce(function (s2, x) { return s2 + (Number(x.credit) || 0) - (Number(x.debit) || 0); }, 0);
+      return { total: total, rows: rows.length, err: null };
+    } catch (e) { return { total: null, rows: 0, err: String(e && e.message || e) }; }
+  }
+
   async function loadLive() {
     var c = sb();
     if (!c || typeof api === 'undefined') return { err: 'لا توجد طبقة اتصال بقاعدة البيانات في هذه الصفحة.' };
@@ -52,6 +67,7 @@
     var sups = await api.getSuppliers();
     var exps = await api.getExpenses();
     var pos = await api.listPurchaseOrders();
+    var payLedger = await payablesFromLedger(c);
 
     var itemsTotal = (items && items.total != null) ? items.total : ((items && items.rows) ? items.rows.length : 0);
     var posted = inv.filter(function (r) { return String(r.doc_status || '') !== 'draft'; });
@@ -93,7 +109,10 @@
       revenue: revenue, cogs: cogs, gross: gross, opex: opex, net: net,
       allTimeCogs: Number(dash.expenses && dash.expenses.cogs) || 0,
       allTimeNet: Number(dash.profit && dash.profit.netProfit) || 0,
-      receivables: Number(dash.receivables) || 0, payables: Number(dash.payables) || 0,
+      receivables: Number(dash.receivables) || 0,
+      payables: (payLedger && payLedger.total !== null) ? payLedger.total : null,
+      payablesRows: (payLedger && payLedger.rows) || 0,
+      payablesErr: (payLedger && payLedger.err) || null,
       invAll: inv.length, postedN: posted.length, draftN: drafts.length,
       openN: openInv.length, paidN: paidInv.length, overdueN: overdueInv.length,
       itemsTotal: itemsTotal, custN: (custs || []).length, supN: (sups || []).length,
@@ -202,6 +221,7 @@
       + kpi('فواتير مسددة', N(D.paidN), 'مسددة بالكامل')
       + kpi('فواتير متأخرة', N(D.overdueN), 'تجاوزت الاستحقاق')
       + kpi('المستحقات القائمة', M(D.receivables), 'غير محصلة')
+      + kpi('المستحق للموردين', D.payables === null ? '—' : M(D.payables), D.payables === null ? (D.payablesErr || 'تعذّر قراءة رصيد حساب الموردين') : ('رصيد حساب الموردين من ' + N(D.payablesRows) + ' قيد'))
       + kpi('أوامر شراء', N(D.poN), 'خلال الفترة')
       + '</div>'
       + head('ذكاء الأعمال', 'تقارير الأداء', 'اتجاهات ومقارنات من فواتيرك خلال آخر ستة أشهر.')
