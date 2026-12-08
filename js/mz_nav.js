@@ -1,9 +1,11 @@
-/* mz_nav.js v2 — a screen may never show another screen's body under its own title.
-   Any sidebar screen that is not wired to the database yet gets its own honest
-   empty state (right title, right breadcrumb, "قيد التوصيل"), never a borrowed page. */
+/* mz_nav.js v3 — a screen may never show another screen's body under its own title.
+   Pages register themselves with MZREG; anything not registered gets its own honest
+   empty state (right title, right breadcrumb, «قيد التوصيل»), never a borrowed page. */
 (function () {
-  var WIRED = { home: 1, kpi: 1, invoices: 1 };
+  var PAGES = {};
   var enforcing = false;
+
+  window.MZREG = function (k, fn) { if (k && typeof fn === 'function') PAGES[k] = fn; };
 
   function app() { return document.getElementById('app'); }
   function lsget(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
@@ -15,10 +17,10 @@
     return t ? ((t.innerText || '').trim().split('\n')[0] || '') : '';
   }
   function handled(k) {
-    if (!k) return true;                    // shell renders its own "under construction" page
+    if (!k) return true;
     if (k.indexOf('soon:') === 0) return true;
-    if (k.charAt(0) === '#') return true;   // settings hubs, rendered by the shell
-    return !!WIRED[k];
+    if (k.charAt(0) === '#') return true;
+    return k === 'home' || k === 'kpi' || k === 'invoices';
   }
   function empty(k) {
     var a = app(); if (!a) return;
@@ -34,8 +36,12 @@
   function tick() {
     if (!enforcing) return;
     var k = activeKey();
-    if (handled(k)) return;
     var a = app(); if (!a) return;
+    if (PAGES[k]) {
+      if (!a.querySelector('[data-mzpage="' + k + '"]')) PAGES[k]();
+      return;
+    }
+    if (handled(k)) return;
     var s = a.querySelector('.mz-soonpage');
     if (s && s.getAttribute('data-mzk') === k) return;
     empty(k);
