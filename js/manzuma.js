@@ -309,6 +309,7 @@
       if (k === 'home' && E.dashboard) { E.dashboard(); return; }
       if (k === 'kpi' && E.dashboard) { E.dashboard(); return; }
       if (k === 'invoices' && E.mzInvoices) { document.body.classList.remove('ex-noside'); E.mzInvoices(); return; }
+      if (k && window.MZREG_HAS && window.MZREG_HAS(k)) { if (window.MZREG_RUN(k)) return; }
       if (k && k.charAt(0) !== '#') { window.navigate(k); return; }
       if (!k) return soon(label, group);
       hub(k);
