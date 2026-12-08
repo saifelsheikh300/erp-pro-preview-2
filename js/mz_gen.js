@@ -174,7 +174,7 @@
         app.innerHTML = '<div class="e15-page mz-page mz-inv" data-mzpage="' + key + '" style="padding:44px;text-align:center;color:#667085;font-size:13px">جارٍ تحميل ' + esc(cfg.title) + ' من قاعدة البيانات…</div>';
         load(key).then(function (res) {
           if (res && res.noAuth) { if (window.MZGateLost) window.MZGateLost(); app.innerHTML = '<div class="e15-page mz-page mz-inv" data-mzpage="' + key + '" style="padding:44px;text-align:center;font-size:13px;color:#b45309">سجّل الدخول لعرض ' + esc(cfg.title) + ' من قاعدة البيانات.</div>'; return; }
-          LIVE[key] = res.rows; render();
+          LIVE[key] = res.sections ? res : res.rows; render();
         }).catch(function (e) {
           app.innerHTML = '<div class="e15-page mz-page mz-inv" data-mzpage="' + key + '" style="padding:44px;text-align:center;font-size:13px;color:#b91c1c">تعذّر تحميل ' + esc(cfg.title) + ': ' + esc(e && e.message || e) + '</div>';
         });
