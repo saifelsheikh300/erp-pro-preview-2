@@ -61,7 +61,7 @@
       var company = '';
       (st.data || []).forEach(function (r) { if (/^(companyName|company_name|brandName|company)$/.test(r.key)) company = r.value; });
       window.LIVE.user = { name: (p.data && p.data.full_name) || '', company: company || '' };
-      window.__profile = p.data || null;
+      window.__profile = p.data || null; window.__userErr = (p.error && p.error.message) || null;
     } catch (e) { console.warn('user', e); }
   }
 
@@ -147,7 +147,7 @@
   }
 
   function applyLists() {
-    var L = window.LISTS; if (!L) return;
+    var L = (typeof LISTS !== 'undefined') ? LISTS : null; if (!L) return;
 
     L.customers.rows = function () {
       return live.customers.map(function (c) {
@@ -222,17 +222,22 @@
     /* القوايم اللي ملهاش جدول في الداتابيز: فاضية بصراحة */
     ['quotations', 'orders', 'delivery-notes', 'credit-notes', 'cash-invoice', 'sales-persons', 'sales-teams',
       'rep-expenses', 'customer-groups', 'payment-term-rules', 'loyalty-programs', 'debit-notes', 'cash-expense',
-      'stock', 'transfers', 'adjustments'].forEach(function (k) {
-        if (L[k]) { L[k].rows = function () { return []; }; }
+      'stock', 'transfers', 'adjustments', 'supplier-groups', 'buy-config'].forEach(function (k) {
+        if (!L[k]) return;
+        L[k].rows = function () { return []; };
+        if (L[k].stats) L[k].stats = L[k].stats.map(function (x) {
+          var money0 = (typeof x[2] === 'string' && x[2].indexOf('ج.م') >= 0);
+          return [x[0], x[1], money0 ? m(0) : 0, x[3]];
+        });
       });
   }
 
   function rerender() {
     try {
-      var route = window.ROUTE;
-      if (route && window.LISTS && window.LISTS[route] && $('#tbl')) { window.table(); return; }
-      var cur = (typeof window.current === 'string') ? window.current : 'overview';
-      window.show(cur);
+      var route = (typeof ROUTE !== 'undefined') ? ROUTE : '';
+      if (route && typeof LISTS !== 'undefined' && LISTS[route] && $('#tbl')) { table(); return; }
+      var cur = (typeof current === 'string') ? current : 'overview';
+      show(cur);
     } catch (e) { console.warn('rerender', e); }
   }
 
