@@ -1,6 +1,24 @@
 /* منظومة shell: full sidebar tree + top bar + hamburger + navigation hubs.
    Skin/navigation only — every screen function stays in erp15.js. */
 (function () {
+  /* v55: one number rule for the whole shell. Saif's instruction: plain digits,
+     no thousands separators, no forced decimals — 3700, not 3,700.00.
+     Every screen formats through toLocaleString, so the rule lives here once. */
+  (function () {
+    var orig = Number.prototype.toLocaleString;
+    Number.prototype.toLocaleString = function (locales, opts) {
+      var n = Number(this);
+      if (!isFinite(n)) return orig.call(this, locales, opts);
+      var maxF = (opts && typeof opts.maximumFractionDigits === 'number') ? opts.maximumFractionDigits : 2;
+      if (maxF > 6) maxF = 6;
+      var s = Math.abs(n).toFixed(maxF);
+      if (s.indexOf('.') >= 0) {
+        s = s.replace(/0+$/, '').replace(/\.$/, '');
+      }
+      return (n < 0 ? '-' : '') + s;
+    };
+  })();
+
   'use strict';
   var E = window.ERP15 = window.ERP15 || {};
   function svg(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; }
