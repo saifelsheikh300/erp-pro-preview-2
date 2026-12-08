@@ -380,6 +380,16 @@
           fields: [['p_entry_date', 'تاريخ القيد', 'date'], ['p_payment_account', 'حساب الدفع', 'text']] }
       ]
     },
+    'stocktakes': {
+      rpc: 'rpc_stocktakes_list', t: 'الجرد', icon: 'clipboard-list', limitOffset: true,
+      emptyT: 'لا توجد جلسات جرد', emptyD: 'مفيش جلسات جرد على النظام. اضغط «جلسة جديدة» — بتختار المستودع، وبعد كده بتفتح الجلسة وتعدّ الأصناف وترحّل بتاريخ الجرد اللي تختاره.',
+      dynamicCols: true, custom: 'stocktakeSession',
+      detail: { row: true },
+      save: {
+        rpc: 'rpc_stocktake_start', label: 'جلسة جديدة',
+        fields: [['p_warehouse_id', 'المستودع', 'select:warehouses', 'req'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
     'gratuity-slabs': {
       rpc: 'rpc_hr_gratuity_slabs_list', t: 'سلالم مكافأة نهاية الخدمة', icon: 'calculator', paged: false,
       emptyT: 'لا توجد سلالم', emptyD: 'مفيش سلالم مكافأة معرّفة. اضغط «سلم جديد» — كل سلم بيحدد شريحة سنوات الخدمة ومعاملها، والتسوية بتستخدمه في حساب المكافأة.',
@@ -641,7 +651,12 @@
     createdAt: 'تاريخ الإنشاء', journalId: 'القيد', paidAt: 'تاريخ الصرف',
     date: 'التاريخ', customerName: 'العميل',
     reason: 'السبب', invoiceNumber: 'الفاتورة', itemsCount: 'عدد الأصناف', returnNumber: 'رقم المرتجع',
-    saleNumber: 'فاتورة البيع', isVoided: 'ملغي', voided: 'ملغي'
+    saleNumber: 'فاتورة البيع', isVoided: 'ملغي', voided: 'ملغي',
+    sessionNumber: 'رقم المستند', sessionNo: 'رقم المستند', docNo: 'رقم المستند', documentNo: 'رقم المستند', number2: 'الرقم',
+    warehouseName: 'المستودع', warehouse: 'المستودع', startedAt: 'بدأت', started_at: 'بدأت',
+    postedAt: 'تاريخ الترحيل', posted_at: 'تاريخ الترحيل', items: 'عدد الأصناف', lines: 'عدد الأصناف',
+    varianceValue: 'فرق القيمة', variance: 'الفرق', createdBy: 'أنشأها', closed: 'مقفلة', state: 'الحالة',
+    sessionDate: 'تاريخ الجلسة', stocktakeDate: 'تاريخ الجرد', totalVariance: 'إجمالي الفرق'
   };
   Object.assign(DLBL, {
     employeeName: 'الموظف', departmentName: 'القسم', attendanceDate: 'التاريخ', checkIn: 'الحضور', checkOut: 'الانصراف',
@@ -728,7 +743,7 @@
       colsSpec.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') +
       ((m.save && m.save.idArg) || m.rowOps ? '<th style="width:40px"></th>' : '');
     var body = s.rows.map(function (r) {
-      return '<tr data-mid="' + esc(r.id) + '" style="cursor:' + (m.detail ? 'pointer' : 'default') + '"><td class="ck"><input type="checkbox" aria-label="تحديد"></td>' + colsSpec.map(function (c, i) {
+      return '<tr data-mid="' + esc(r[m.idKey || 'id']) + '" style="cursor:' + (m.detail ? 'pointer' : 'default') + '"><td class="ck"><input type="checkbox" aria-label="تحديد"></td>' + colsSpec.map(function (c, i) {
         var v = r[c[0]], type = c[2];
         var inner = type === 'tag'
           ? '<span class="tag2 ' + (TAGS[v] || 'blue') + '">' + esc(v || '—') + '</span>'
@@ -736,9 +751,9 @@
         var numeric = type === 'money' || type === 'int' || type === 'pct';
         return '<td class="' + (i === 0 ? 'k' : '') + '"' + (numeric ? ' dir="ltr" style="text-align:right"' : '') + '>' + inner + '</td>';
       }).join('') + ((m.save && m.save.idArg) || m.rowOps ? '<td class="ck" style="white-space:nowrap">' +
-        (m.save && m.save.idArg ? '<button class="b sq" data-m219edit="' + esc(r.id) + '" aria-label="تعديل" title="تعديل">' + icon('pencil', 12) + '</button>' : '') +
+        (m.save && m.save.idArg ? '<button class="b sq" data-m219edit="' + esc(r[m.idKey || 'id']) + '" aria-label="تعديل" title="تعديل">' + icon('pencil', 12) + '</button>' : '') +
         (m.rowOps || []).map(function (op) {
-          return '<button class="b sq" data-m219op="' + op.name + '" data-mid="' + esc(r.id) + '" aria-label="' + esc(op.label) + '" title="' + esc(op.label) + '">' + icon(op.icon, 12) + '</button>';
+          return '<button class="b sq" data-m219op="' + op.name + '" data-mid="' + esc(r[m.idKey || 'id']) + '" aria-label="' + esc(op.label) + '" title="' + esc(op.label) + '">' + icon(op.icon, 12) + '</button>';
         }).join('') + '</td>' : '') + '</tr>';
     }).join('');
     return '<div class="tw"><table style="min-width:100%"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' +
@@ -817,6 +832,7 @@
         var m = MODULES[key];
         if (!m.detail) return;
         if (m.detail.row) { showItemDetail(key, tr.getAttribute('data-mid')); return; }
+        if (m.custom === 'stocktakeSession') { showStocktakeSession(key, tr.getAttribute('data-mid')); return; }
         openDetail(key, tr.getAttribute('data-mid'));
       });
     });
@@ -855,6 +871,10 @@
         s.rows = (r.data && (r.data.rows || (m.listKey && r.data[m.listKey]))) || [];
         s.total = (r.data && r.data.total) || s.rows.length || 0;
         s.totals = (r.data && r.data.totals) || {};
+        if (m.dynamicCols && s.rows.length) {
+          var r0 = s.rows[0];
+          m.idKey = r0.id ? 'id' : (r0.sessionId ? 'sessionId' : (r0.session_id ? 'session_id' : Object.keys(r0)[0]));
+        }
         if (r.data && r.data.totalAmount !== undefined && s.totals.totalAmount === undefined) s.totals.totalAmount = r.data.totalAmount;
       }
     } catch (e) { s.err = (e && e.message) || String(e); s.rows = []; s.total = 0; }
@@ -948,6 +968,15 @@
   async function optionsFor(src) {
     if (OPTS[src]) return OPTS[src].map(function (v) { return { v: v, t: v }; });
     var SRC = { courses: 'rpc_hr_courses_list', applicants: 'rpc_hr_applicants_list', customers: 'rpc_customers_list', assetCats: 'rpc_asset_categories_list', departments: 'rpc_hr_departments_list', grades: 'rpc_hr_grades_list', employees: 'rpc_employees_list', suppliers: 'rpc_suppliers_list', leaveTypes: 'rpc_hr_leave_types_list' };
+    if (src === 'warehouses') {
+      if (CACHE.warehouses) return CACHE.warehouses;
+      var lv = await window.__sb.rpc('rpc_stock_levels', {});
+      var lrows = (lv.data && lv.data.rows) || [];
+      var seen = {};
+      CACHE.warehouses = lrows.filter(function (x) { return x.warehouseId && !seen[x.warehouseId] && (seen[x.warehouseId] = 1); })
+        .map(function (x) { return { v: x.warehouseId, t: x.warehouseName || x.warehouseId }; });
+      return CACHE.warehouses;
+    }
     if (SRC[src]) {
       if (CACHE[src]) return CACHE[src];
       var r = await window.__sb.rpc(SRC[src], { p_page: 1, p_size: 200 });
@@ -1918,6 +1947,7 @@
   LABEL2KEY['إنهاء الخدمة'] = 'hr-eos';
   LABEL2KEY['مراكز التكلفة'] = 'cost-centers';
   LABEL2KEY['الأصناف'] = 'items';
+  LABEL2KEY['الجرد'] = 'stocktakes';
 
   /* ===== أرصدة الإجازات: عرض + تسوية + إقفال سنة ===== */
   var LB_COLS = [['employeeName', 'الموظف'], ['departmentName', 'القسم'], ['leaveTypeName', 'نوع الإجازة'],
@@ -2097,6 +2127,127 @@
       printHtml('fn_bank_sheet_html', { p_month_label: m }, 'كشف البنك — ' + m);
     });
     run();
+  }
+
+  /* ===== جلسة الجرد: تاريخ الجرد + العدّ + الترحيل ===== */
+  function stToday() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + dd;
+  }
+  function stIsPosted(row) {
+    var t = String((row && (row.status || row.state || '')) || '');
+    if (/مرحّل|مرحل|posted|closed|مقفل/i.test(t)) return true;
+    return !!(row && (row.postedAt || row.posted_at));
+  }
+  async function stCheckDate(val) {
+    if (!val) return 'اختار تاريخ الجرد الأول.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return 'تاريخ الجرد مش صحيح.';
+    if (val > stToday()) return 'تاريخ الجرد ما ينفعش يكون في المستقبل — اختار تاريخ النهاردة أو قبله.';
+    var label = val.slice(0, 7);
+    var r = await window.__sb.rpc('rpc_period_summary', { p_period_label: label });
+    if (r.error) return 'مش قادر أتأكد إن الشهر مفتوح: ' + r.error.message;
+    var d = (r.data && r.data.rows && r.data.rows[0]) || r.data || {};
+    if (d && d.closed) return 'شهر ' + label + ' مقفول في الدفاتر — لازم يفتح قبل ترحيل الجرد.';
+    return null;
+  }
+  async function stLoadItems(key, id, posted) {
+    var host = document.getElementById('stItems');
+    if (!host) return;
+    host.innerHTML = '<div class="card" style="padding:18px;text-align:center;font-size:12px">جاري تحميل الأصناف…</div>';
+    var r = await window.__sb.rpc('rpc_stocktake_get', { p_session_id: id });
+    if (r.error) {
+      host.innerHTML = '<div class="card" style="border-color:#e7b7b7;background:#fff6f6;color:#a01b1b;padding:12px;font-size:12.5px">تعذّر تحميل أصناف الجلسة: ' + esc(r.error.message) + '</div>';
+      return;
+    }
+    var items = (r.data && (r.data.items || r.data.rows)) || [];
+    if (!items.length) {
+      host.innerHTML = '<div class="card" style="text-align:center;padding:36px 16px">' +
+        '<div style="font-size:13px;font-weight:600;margin-bottom:4px">الجلسة لسه فاضية</div>' +
+        '<div class="mut" style="font-size:11.5px">مفيش أصناف محمّلة في الجلسة دي.</div></div>';
+      return;
+    }
+    host.innerHTML = '<div class="tw"><table style="min-width:100%"><thead><tr><th>الكود</th><th>رصيد النظام</th><th>المعدود</th><th>الفرق</th><th>فرق القيمة</th>' +
+      (posted ? '' : '<th>العدّ</th>') + '</tr></thead><tbody>' +
+      items.map(function (x, i) {
+        var cnt = (x.counted_qty === null || x.counted_qty === undefined) ? '—' : fmtCell(x.counted_qty, 'num2');
+        var vr = (x.variance_qty === null || x.variance_qty === undefined) ? '—' : fmtCell(x.variance_qty, 'num2');
+        var vv = (x.variance_value === null || x.variance_value === undefined) ? '—' : money(x.variance_value);
+        return '<tr><td class="k">' + esc(x.code) + '</td>' +
+          '<td dir="ltr" style="text-align:right">' + fmtCell(x.system_qty, 'num2') + '</td>' +
+          '<td dir="ltr" style="text-align:right">' + cnt + '</td>' +
+          '<td dir="ltr" style="text-align:right">' + vr + '</td>' +
+          '<td dir="ltr" style="text-align:right">' + vv + '</td>' +
+          (posted ? '' : '<td style="white-space:nowrap"><input class="ctl" type="number" step="0.01" data-stqty="' + i + '" style="height:28px;width:92px;display:inline-block" value="' +
+            ((x.counted_qty === null || x.counted_qty === undefined) ? '' : x.counted_qty) + '"> ' +
+            '<button class="b sq" data-stcount="' + i + '" title="حفظ العدّ" aria-label="حفظ العدّ">' + icon('check', 12) + '</button></td>') +
+          '</tr>';
+      }).join('') + '</tbody></table></div>';
+    host.querySelectorAll('[data-stcount]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var ix = Number(b.getAttribute('data-stcount'));
+        var inp = host.querySelector('[data-stqty="' + ix + '"]');
+        var qty = (inp.value || '').trim();
+        var errEl = document.getElementById('stErr');
+        if (qty === '') { if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'اكتب الكمية المعدودة الأول.'; } return; }
+        b.disabled = true;
+        var rr = await window.__sb.rpc('rpc_stocktake_count', { p_session_id: id, p_variant_code: items[ix].code, p_counted_qty: Number(qty) });
+        b.disabled = false;
+        if (rr.error) { if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'تعذّر حفظ العدّ: ' + rr.error.message; } return; }
+        if (errEl) errEl.style.display = 'none';
+        await stLoadItems(key, id, posted);
+      });
+    });
+  }
+  async function showStocktakeSession(key, id) {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    var m = MODULES[key], s = st(key);
+    window.__m219cur = key;
+    var row = (s.rows || []).filter(function (x) { return String(x[m.idKey || 'id']) === String(id); })[0] || {};
+    var posted = stIsPosted(row);
+    var docNo = row.docNo || row.documentNo || row.sessionNumber || row.sessionNo || row.number || '';
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>جلسة جرد</h2><span class="count">' + esc(docNo) + '</span></div>' +
+      '<div class="acts">' + btn('رجوع', 'arrow-right', 'g', 'data-stback') + btn('تحديث', 'rotate-ccw', 'g', 'data-streload') + '</div></div>' +
+      '<div class="card" style="padding:12px 14px"><div style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap">' +
+      '<div><label for="stDate" style="display:block;font-size:11px;margin-bottom:4px" class="mut">تاريخ الجرد</label>' +
+      '<input class="ctl" type="date" id="stDate" value="' + stToday() + '"' + (posted ? ' disabled' : '') + ' style="height:32px;min-width:165px"></div>' +
+      (posted ? '<span class="tag2 green">مرحّلة</span>' : btn('ترحيل الجلسة', 'save', 'p', 'data-stpost')) +
+      '</div><div class="mut" style="font-size:11px;margin-top:8px;line-height:1.7">' +
+      (posted ? 'الجلسة اترحلت — تاريخ الجرد للقراءة بس.' : 'الترحيل هيسجل حركة المخزون والقيد بالتاريخ اللي فوق. لازم يكون تاريخ مفتوح (الشهر مش مقفول) ومش في المستقبل.') +
+      '</div><div id="stErr" style="display:none;margin-top:8px;font-size:12px;color:#a01b1b;background:#fff6f6;border:1px solid #e7b7b7;border-radius:8px;padding:8px 10px"></div>' +
+      '<div id="stOk" style="display:none;margin-top:8px;font-size:12px;color:#0a6b2e;background:#f2fbf5;border:1px solid #bfe6cc;border-radius:8px;padding:8px 10px"></div></div>' +
+      '<div id="stItems" style="margin-top:10px"></div>';
+    var back = scr.querySelector('[data-stback]');
+    if (back) back.addEventListener('click', function () { show(key); });
+    var rl = scr.querySelector('[data-streload]');
+    if (rl) rl.addEventListener('click', function () { showStocktakeSession(key, id); });
+    await stLoadItems(key, id, posted);
+    var postBtn = scr.querySelector('[data-stpost]');
+    if (postBtn) postBtn.addEventListener('click', async function () {
+      var errEl = document.getElementById('stErr'), okEl = document.getElementById('stOk');
+      var val = (document.getElementById('stDate') || {}).value || '';
+      var bad = await stCheckDate(val);
+      if (bad) { okEl.style.display = 'none'; errEl.style.display = 'block'; errEl.textContent = bad; return; }
+      errEl.style.display = 'none';
+      postBtn.disabled = true;
+      var r = await window.__sb.rpc('rpc_stocktake_post', { p_session_id: id, p_stocktake_date: val });
+      var dateSent = true;
+      if (r.error && /could not find the function|schema cache/i.test(r.error.message || '')) {
+        r = await window.__sb.rpc('rpc_stocktake_post', { p_session_id: id });
+        dateSent = false;
+      }
+      postBtn.disabled = false;
+      if (r.error) { errEl.style.display = 'block'; errEl.textContent = 'الترحيل فشل: ' + r.error.message; return; }
+      var d = r.data || {};
+      okEl.style.display = 'block';
+      okEl.textContent = 'اترحلت الجلسة' + (d.doc_no ? ' — مستند ' + d.doc_no : '') + '.' +
+        (dateSent ? '' : ' السيرفر لسه مش مستلم تاريخ الجرد، فاترحلت بتاريخه الافتراضي — محتاج تأكيد من الباك إند.');
+      postBtn.style.display = 'none';
+      var di = document.getElementById('stDate'); if (di) di.disabled = true;
+      await stLoadItems(key, id, true);
+      load(key);
+    });
   }
 
   /* ===== تفاصيل الصنف من صف القايمة (مفيش دالة get للصنف) ===== */
