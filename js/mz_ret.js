@@ -4,7 +4,7 @@
 (function () {
   var E = window.ERP15 || window.E;
   if (!E) return;
-  var PARTIAL_READY = false; /* flips true when the return model that credits the customer instead of refunding cash is live */
+  var PARTIAL_READY = true; /* flips true when the return model that credits the customer instead of refunding cash is live */
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]; }); }
   function num(v) { return (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
   function money(v) { return num(v) + ' ج.م.'; }
@@ -79,7 +79,7 @@
     }
     state.busy = true; state.err = null; render();
     try {
-      var res = await api.recordReturn(null, f.uuid, picks, isFull, state.treasuryId);
+      var res = await api.recordReturn(null, f.uuid, picks, isFull, null);
       state.result = { ref: res.ref || '', refund: res.refund || 0, cogs: res.cogsReversed || 0, lines: picks.length, customer: f.customer };
       state.open = false; state.found = null; state.search = '';
     } catch (e) {
@@ -136,14 +136,11 @@
         + '<div class="h"><b>مرتجع جديد</b><button type="button" class="mz-ret-x" title="إغلاق">×</button></div>'
         + '<div class="row"><input class="mz-ret-q" type="text" placeholder="رقم فاتورة البيع أو اسم العميل…" value="' + esc(state.search) + '">'
         + '<button type="button" class="mz-ret-find">هات الفاتورة</button></div>'
-        + '<div class="row"><select class="mz-ret-tre">' + (state.treasuries.length ? state.treasuries.map(function (t) {
-            return '<option value="' + esc(t.id) + '"' + (state.treasuryId === t.id ? ' selected' : '') + '>' + esc(t.name) + ' — ' + esc(t.type || '') + ' — ' + money(t.current_balance) + '</option>';
-          }).join('') : '<option value="">لا يوجد حساب خزنة أو بنك</option>') + '</select></div>'
         + (state.found
           ? '<div class="meta">' + esc(state.found.number) + ' — ' + esc(state.found.customer) + ' — ' + dateAr(state.found.date) + ' — ' + money(state.found.total) + '</div>'
             + '<table class="mz-ret-tbl"><thead><tr><th>الصنف</th><th>الكود</th><th>المباع</th><th>السعر</th><th>كمية الإرجاع</th></tr></thead><tbody>' + lines + '</tbody></table>'
             + '<div class="acts"><button type="button" class="mz-ret-post"' + (state.busy ? ' disabled' : '') + '>' + (state.busy ? 'جارٍ التسجيل…' : 'تسجيل المرتجع') + '</button>'
-            + '<span class="hint">الكمية القصوى لكل سطر هي الكمية المباعة. المرتجع بيرجّع البضاعة والتكلفة، والفلوس بتترد بسند صرف من الخزنة.</span></div>'
+            + '<span class="hint">الكمية القصوى لكل سطر هي الكمية المباعة. المرتجع بيرجّع البضاعة والتكلفة وبيفتح رصيد دائن للعميل، والفلوس بتترد بسند صرف منفصل.</span></div>'
           : '')
         + (state.err ? '<div class="err">' + esc(state.err) + '</div>' : '')
         + '</div>';
@@ -165,7 +162,7 @@
     var banner = state.result
       ? (state.result.cancelled
         ? '<div class="mz-ret-ok" dir="rtl">تم إلغاء المرتجع <b>' + esc(state.result.ref) + '</b> — رجعت الكميات للمخزون واتعكست القيود.</div>'
-        : '<div class="mz-ret-ok" dir="rtl">تم تسجيل المرتجع <b>' + esc(state.result.ref) + '</b> للعميل ' + esc(state.result.customer || '') + ' — قيمة المرتجع ' + money(state.result.refund) + ' — عكس تكلفة ' + money(state.result.cogs) + ' على ' + num(state.result.lines) + ' سطر.</div>')
+        : '<div class="mz-ret-ok" dir="rtl">تم تسجيل المرتجع <b>' + esc(state.result.ref) + '</b> للعميل ' + esc(state.result.customer || '') + ' — قيمة المرتجع ' + money(state.result.refund) + ' اتسجلت رصيد دائن للعميل — عكس تكلفة ' + money(state.result.cogs) + ' على ' + num(state.result.lines) + ' سطر.</div>')
       : '';
 
     var body = all.map(function (r) {
@@ -244,8 +241,6 @@
         render();
       }).catch(function (e) { state.busy = false; state.err = 'تعذّر البحث: ' + ((e && e.message) || e); render(); });
     });
-    var ts = app.querySelector('.mz-ret-tre');
-    if (ts) ts.addEventListener('change', function () { state.treasuryId = ts.value; });
     var pb = app.querySelector('.mz-ret-post');
     if (pb) pb.addEventListener('click', postReturn);
     var sv = app.querySelector('.mz-ret-showvoid');
