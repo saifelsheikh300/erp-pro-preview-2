@@ -585,6 +585,13 @@
     for (var i = 0; i < REPX.reps.length; i++) { if (REPX.reps[i].id === id) return pk(REPX.reps[i], ['name', 'full_name', 'rep_name']) || '—'; }
     return '—';
   }
+  function repxFillRepSelects() {
+    var opts = (REPX.reps || []).map(function (r) { return '<option value="' + r.id + '">' + txt(pk(r, ['name', 'full_name', 'rep_name']) || '—') + '</option>'; }).join('');
+    var a = document.getElementById('repx-rep');
+    if (a) a.innerHTML = '<option value="">اختر المندوب...</option>' + opts;
+    var b = document.getElementById('repx-filter-rep');
+    if (b) b.innerHTML = '<option value="">كل المناديب</option>' + opts;
+  }
   function repxHtml() {
     var repOpts = REPX.reps.map(function (r) {
       return '<option value="' + r.id + '">' + txt(pk(r, ['name', 'full_name', 'rep_name']) || '—') + '</option>';
@@ -717,6 +724,7 @@
     pg.html = function () {
       setTimeout(async function () {
         await repxLoadReps();
+        repxFillRepSelects();
         var n = document.getElementById('repx-new');
         if (n) n.onclick = function () { repxFillForm(null); };
         var c = document.getElementById('repx-cancel');
