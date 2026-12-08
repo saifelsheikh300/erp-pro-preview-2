@@ -1,8 +1,7 @@
 /* ============================================================
    mods219.js — شاشات الموديولات على دوال الداتابيز الحقيقية
-   المشاريع · الأصول · فئات الأصول · الموظفون · هيكل الرواتب · مكونات الرواتب
-   · فحوصات الجودة · قوالب الجودة · معايير الجودة · العملاء المحتملون
-   الأعمدة والبارامترات مأخوذة بالحرف من API_CONTRACT.txt.
+   قوايم + نماذج إضافة/تعديل + تفاصيل المشروع بمهامه.
+   كل الأعمدة والبارامترات مأخوذة بالحرف من API_CONTRACT.txt.
    البحث والفلترة والترقيم بيتبعتوا للدالة (p_search / p_status / p_page / p_size).
    ============================================================ */
 (function () {
@@ -15,26 +14,47 @@
     'نشط': 'green', 'غير نشط': 'red', 'مفعّل': 'green', 'معطّل': 'red', 'مكتمل': 'green'
   };
 
+  var PROJECT_STATUS = ['مخطط', 'قيد التنفيذ', 'متوقف', 'منتهي', 'ملغي'];
+  var ASSET_STATUS = ['قيد الاستخدام', 'موقوف', 'مباع', 'مشطوب'];
+
   var MODULES = {
     'projects': {
       rpc: 'rpc_projects_list', t: 'المشاريع', icon: 'folder-kanban',
-      emptyT: 'لا توجد مشاريع', emptyD: 'مفيش مشاريع متسجلة لسه. أول مشروع هيتضاف هيظهر هنا.',
+      emptyT: 'لا توجد مشاريع', emptyD: 'مفيش مشاريع متسجلة لسه. اضغط «مشروع جديد» وابدأ.',
       cols: [['code', 'الكود'], ['name', 'اسم المشروع'], ['customerName', 'العميل'], ['managerName', 'المدير'],
       ['startDate', 'البداية'], ['endDate', 'النهاية'], ['status', 'الحالة', 'tag'], ['budget', 'الميزانية', 'money'],
       ['contractValue', 'قيمة العقد', 'money'], ['progressPct', 'الإنجاز', 'pct'], ['tasksDone', 'مهام منتهية', 'int'],
       ['tasksCount', 'إجمالي المهام', 'int']],
-      status: ['مخطط', 'قيد التنفيذ', 'متوقف', 'منتهي', 'ملغي'],
+      status: PROJECT_STATUS,
       totals: [['projects', 'إجمالي المشاريع'], ['active', 'المشاريع النشطة'], ['budget_total', 'إجمالي الميزانيات', 'money'], ['contract_total', 'إجمالي العقود', 'money']],
-      links: [['المهام', 'project-tasks']]
+      addLabel: 'مشروع جديد',
+      save: {
+        rpc: 'rpc_project_save',
+        fields: [['p_code', 'كود المشروع', 'text'], ['p_name', 'اسم المشروع', 'text', 'req'],
+        ['p_customer_id', 'العميل', 'select:customers'], ['p_start_date', 'تاريخ البداية', 'date'],
+        ['p_end_date', 'تاريخ النهاية', 'date'], ['p_status', 'الحالة', 'select:projectStatus'],
+        ['p_budget', 'الميزانية', 'num'], ['p_contract_value', 'قيمة العقد', 'num'],
+        ['p_estimated_costing', 'التكلفة التقديرية', 'num'], ['p_notes', 'ملاحظات', 'area']]
+      },
+      detail: { rpc: 'rpc_project_get', idArg: 'p_project_id' }
     },
     'assets': {
       rpc: 'rpc_assets_list', t: 'الأصول', icon: 'landmark',
-      emptyT: 'لا توجد أصول', emptyD: 'مفيش أصول متسجلة لسه. أول أصل هيتضاف هيظهر هنا.',
+      emptyT: 'لا توجد أصول', emptyD: 'مفيش أصول متسجلة لسه. اضغط «أصل جديد» وابدأ.',
       cols: [['code', 'الكود'], ['name', 'اسم الأصل'], ['categoryName', 'الفئة'], ['location', 'الموقع'],
       ['cost', 'قيمة الشراء', 'money'], ['accumulated', 'مجمع الإهلاك', 'money'], ['netBookValue', 'القيمة الدفترية', 'money'],
       ['acquiredAt', 'تاريخ الشراء'], ['status', 'الحالة', 'tag']],
-      status: ['قيد الاستخدام', 'موقوف', 'مباع', 'مشطوب'],
+      status: ASSET_STATUS,
       totals: [['assets', 'إجمالي الأصول'], ['cost_total', 'إجمالي التكلفة', 'money'], ['accumulated_total', 'مجمع الإهلاك', 'money'], ['net_book_value', 'القيمة الدفترية', 'money']],
+      addLabel: 'أصل جديد',
+      save: {
+        rpc: 'rpc_asset_save',
+        fields: [['p_code', 'كود الأصل', 'text'], ['p_name', 'اسم الأصل', 'text', 'req'],
+        ['p_category_id', 'الفئة', 'select:assetCats'], ['p_amount', 'قيمة الشراء', 'num'],
+        ['p_acquired_at', 'تاريخ الشراء', 'date'], ['p_useful_life_months', 'العمر الإنتاجي (شهور)', 'num'],
+        ['p_salvage_value', 'القيمة التخريدية', 'num'], ['p_location', 'الموقع', 'text'],
+        ['p_status', 'الحالة', 'select:assetStatus'], ['p_notes', 'ملاحظات', 'area']]
+      },
       links: [['فئات الأصول', 'asset-categories']]
     },
     'asset-categories': {
@@ -46,10 +66,16 @@
     },
     'employees': {
       rpc: 'rpc_employees_list', t: 'الموظفون', icon: 'user-cog',
-      emptyT: 'لا يوجد موظفون', emptyD: 'مفيش موظفين متسجلين لسه.',
+      emptyT: 'لا يوجد موظفون', emptyD: 'مفيش موظفين متسجلين لسه. اضغط «موظف جديد» وابدأ.',
       cols: [['name', 'الاسم'], ['jobTitle', 'المسمى الوظيفي'], ['departmentName', 'القسم'], ['gradeName', 'الدرجة'],
       ['baseSalary', 'الراتب الأساسي', 'money'], ['phone', 'الهاتف'], ['hiredAt', 'تاريخ التعيين'], ['status', 'الحالة', 'tag']],
-      totals: [['employees', 'إجمالي الموظفين'], ['active', 'الموظفون النشطون'], ['base_salary_total', 'إجمالي الرواتب', 'money']]
+      totals: [['employees', 'إجمالي الموظفين'], ['active', 'الموظفون النشطون'], ['base_salary_total', 'إجمالي الرواتب', 'money']],
+      addLabel: 'موظف جديد',
+      save: {
+        rpc: 'rpc_add_employee',
+        fields: [['p_name', 'الاسم', 'text', 'req'], ['p_job_title', 'المسمى الوظيفي', 'text'],
+        ['p_base_salary', 'الراتب الأساسي', 'num'], ['p_phone', 'الهاتف', 'text']]
+      }
     },
     'payroll-structures': {
       rpc: 'rpc_salary_structures_list', t: 'هياكل الرواتب', icon: 'calculator',
@@ -68,7 +94,6 @@
       emptyT: 'لا توجد فحوصات جودة', emptyD: 'مفيش فحوصات جودة متسجلة لسه.',
       cols: [['number', 'الرقم'], ['templateName', 'القالب'], ['referenceType', 'نوع المرجع'], ['referenceName', 'المرجع'],
       ['reportDate', 'تاريخ التقرير'], ['sampleSize', 'حجم العينة', 'int'], ['readings', 'القراءات', 'int'], ['status', 'الحالة', 'tag']],
-      status: ['جديد', 'قيد التنفيذ', 'مكتمل', 'ملغي'],
       totals: [['inspections', 'الفحوصات']],
       links: [['قوالب الجودة', 'qm-templates'], ['معايير الجودة', 'qm-parameters']]
     },
@@ -86,11 +111,22 @@
     },
     'crm-leads': {
       rpc: 'rpc_crm_leads_list', t: 'العملاء المحتملون', icon: 'target',
-      emptyT: 'لا يوجد عملاء محتملون', emptyD: 'مفيش عملاء محتملين متسجلين لسه.',
+      emptyT: 'لا يوجد عملاء محتملون', emptyD: 'مفيش عملاء محتملين متسجلين لسه. اضغط «عميل محتمل جديد».',
       cols: [['number', 'الرقم'], ['personName', 'الاسم'], ['organizationName', 'الجهة'], ['email', 'البريد'],
-      ['phone', 'الهاتف'], ['type', 'النوع'], ['source', 'المصدر'], ['status', 'الحالة', 'tag']]
+      ['phone', 'الهاتف'], ['type', 'النوع'], ['source', 'المصدر'], ['status', 'الحالة', 'tag']],
+      addLabel: 'عميل محتمل جديد',
+      save: {
+        rpc: 'rpc_crm_lead_save',
+        fields: [['p_person_name', 'الاسم', 'text', 'req'], ['p_organization_name', 'الجهة', 'text'],
+        ['p_email', 'البريد الإلكتروني', 'text'], ['p_phone', 'الهاتف', 'text'],
+        ['p_lead_type', 'النوع', 'select:leadType'], ['p_status', 'الحالة', 'select:leadStatus'],
+        ['p_source', 'المصدر', 'text'], ['p_notes', 'ملاحظات', 'area']]
+      }
     }
   };
+
+  var OPTS = { projectStatus: PROJECT_STATUS, assetStatus: ASSET_STATUS, leadType: ['عميل', 'شركة', 'فرد'], leadStatus: ['جديد', 'مؤهل', 'مرفوض'] };
+  var CACHE = { customers: null, assetCats: null };
 
   var ST = {};
   function st(k) {
@@ -99,7 +135,7 @@
   }
   function esc(v) {
     return String(v === null || v === undefined ? '' : v)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
   function money(v) {
     var n = Number(v || 0);
@@ -116,9 +152,9 @@
     return esc(v);
   }
 
-  function statCards(m) {
-    var s = st(m.rpc);
-    if (!m.totals || !s.totals) return '';
+  function statCards(key) {
+    var m = MODULES[key], s = st(key);
+    if (!m.totals) return '';
     return '<div class="stats">' + m.totals.map(function (t) {
       var v = s.totals[t[0]];
       var val = t[2] === 'money' ? money(v) : Number(v || 0).toLocaleString('en-US');
@@ -143,7 +179,7 @@
     var head = '<th class="ck"><input type="checkbox" aria-label="تحديد الكل"></th>' +
       m.cols.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('');
     var body = s.rows.map(function (r) {
-      return '<tr><td class="ck"><input type="checkbox" aria-label="تحديد"></td>' + m.cols.map(function (c, i) {
+      return '<tr data-mid="' + esc(r.id) + '" style="cursor:' + (m.detail ? 'pointer' : 'default') + '"><td class="ck"><input type="checkbox" aria-label="تحديد"></td>' + m.cols.map(function (c, i) {
         var v = r[c[0]], type = c[2];
         var inner = type === 'tag'
           ? '<span class="tag2 ' + (TAGS[v] || 'blue') + '">' + esc(v || '—') + '</span>'
@@ -170,28 +206,36 @@
     var links = (m.links || []).map(function (l) {
       return btn(l[0], 'arrow-left', 'g', 'data-m219go="' + l[1] + '"');
     }).join('');
+    var add = m.save ? btn(m.addLabel || 'جديد', 'plus', 'p', 'data-m219add') : '';
     return '<div class="phead"><div class="ptitle"><h2>' + esc(m.t) + '</h2><span class="count">' + s.total + '</span></div>' +
-      '<div class="acts">' + links + btn('تحديث', 'rotate-ccw', 'g', 'data-m219="reload"') + '</div></div>' +
-      statCards(m) +
+      '<div class="acts">' + add + links + btn('تحديث', 'rotate-ccw', 'g', 'data-m219="reload"') + '</div></div>' +
+      statCards(key) +
       '<div class="bar2"><div class="sbox">' + icon('search', 14) +
       '<input id="m219q" placeholder="بحث..." aria-label="بحث" value="' + esc(s.search) + '"></div></div>' +
       pills + '<div id="m219tbl"></div>';
   }
 
   function paint(key) {
-    var m = MODULES[key], s = st(key);
     var host = document.getElementById('m219wrap');
     if (!host) return;
-    host.innerHTML = '<div id="m219stats">' + statCards(m) + '</div>' + tableHtml(key);
+    host.innerHTML = tableHtml(key);
     var c = document.querySelector('#screen .ptitle .count');
-    if (c) c.textContent = String(s.total);
+    if (c) c.textContent = String(st(key).total);
     host.querySelectorAll('[data-m219]').forEach(function (b) {
       b.addEventListener('click', function () {
-        var a = b.getAttribute('data-m219');
+        var s = st(key), a = b.getAttribute('data-m219');
         var pages = Math.max(1, Math.ceil(s.total / s.size));
         if (a === 'reload') load(key);
         if (a === 'prev' && s.page > 1) { s.page--; load(key); }
         if (a === 'next' && s.page < pages) { s.page++; load(key); }
+      });
+    });
+    host.querySelectorAll('tr[data-mid]').forEach(function (tr) {
+      tr.addEventListener('click', function (e) {
+        if (e.target.closest('.ck')) return;
+        var m = MODULES[key];
+        if (!m.detail) return;
+        openDetail(key, tr.getAttribute('data-mid'));
       });
     });
   }
@@ -223,6 +267,7 @@
     var s = st(key);
     var scr = document.getElementById('screen');
     if (!scr) return;
+    window.__m219cur = key;
     scr.innerHTML = html(key) + '<div id="m219wrap"></div>';
     paint(key);
     var q = document.getElementById('m219q');
@@ -249,6 +294,121 @@
     load(key);
   }
 
+  /* ===== نماذج الإضافة/التعديل ===== */
+  async function optionsFor(src) {
+    if (OPTS[src]) return OPTS[src].map(function (v) { return { v: v, t: v }; });
+    if (src === 'customers' || src === 'assetCats') {
+      if (CACHE[src]) return CACHE[src];
+      var rpc = src === 'customers' ? 'rpc_customers_list' : 'rpc_asset_categories_list';
+      var r = await window.__sb.rpc(rpc, { p_page: 1, p_size: 200 });
+      var rows = (r.data && r.data.rows) || [];
+      CACHE[src] = rows.map(function (x) { return { v: x.id, t: (x.code ? x.code + ' — ' : '') + (x.name || x.companyName || '') }; });
+      return CACHE[src];
+    }
+    return [];
+  }
+
+  async function openForm(key, rec) {
+    var m = MODULES[key];
+    if (!m || !m.save) return;
+    var fields = m.save.fields;
+    var ctrls = [];
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i], name = f[0], label = f[1], type = f[2], req = f[3] === 'req';
+      var val = rec ? (rec[name] !== undefined ? rec[name] : (rec[name.replace(/^p_/, '')] !== undefined ? rec[name.replace(/^p_/, '')] : '')) : '';
+      var ctl;
+      if (type.indexOf('select:') === 0) {
+        var opts = await optionsFor(type.slice(7));
+        ctl = '<select class="ctl" data-f="' + name + '"><option value="">اختر...</option>' +
+          opts.map(function (o) { return '<option value="' + esc(o.v) + '"' + (String(o.v) === String(val) ? ' selected' : '') + '>' + esc(o.t) + '</option>'; }).join('') + '</select>';
+      } else if (type === 'date') {
+        ctl = '<input class="ctl" type="date" data-f="' + name + '" value="' + esc(String(val).slice(0, 10)) + '">';
+      } else if (type === 'num') {
+        ctl = '<input class="ctl" type="number" step="0.01" data-f="' + name + '" value="' + esc(val) + '">';
+      } else if (type === 'area') {
+        ctl = '<textarea class="ctl" rows="2" data-f="' + name + '">' + esc(val) + '</textarea>';
+      } else {
+        ctl = '<input class="ctl" data-f="' + name + '" value="' + esc(val) + '">';
+      }
+      ctrls.push(field(label, ctl, req));
+    }
+    var body = '<div class="cols" style="--n:2">' + ctrls.join('') + '</div><div id="m219err" style="display:none;margin-top:10px;padding:10px;border-radius:8px;background:#fff6f6;border:1px solid #e7b7b7;color:#a01b1b;font-size:12px"></div>';
+    var over = document.createElement('div');
+    over.className = 'over';
+    over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="' + esc(m.addLabel || 'جديد') + '">' +
+      '<header><h4>' + esc((rec ? 'تعديل — ' : '') + (m.addLabel || 'جديد')) + '</h4><button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+      '<div class="mb">' + body + '</div>' +
+      '<div class="mf">' + btn('حفظ', 'save', 'p', 'data-ok') + btn('إلغاء', '', '', 'data-x') + '</div></div>';
+    document.body.append(over);
+    over.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (e.target === over || e.target.closest('[data-x]')) return over.remove();
+      var okBtn = e.target.closest('[data-ok]');
+      if (!okBtn) return;
+      var payload = {};
+      var missing = [];
+      fields.forEach(function (f) {
+        var el = over.querySelector('[data-f="' + f[0] + '"]');
+        var v = el ? el.value.trim() : '';
+        if (f[3] === 'req' && !v) { missing.push(f[1]); return; }
+        if (v === '') payload[f[0]] = null;
+        else if (f[2] === 'num') payload[f[0]] = Number(v);
+        else payload[f[0]] = v;
+      });
+      var errBox = over.querySelector('#m219err');
+      if (missing.length) {
+        errBox.style.display = 'block';
+        errBox.textContent = 'مطلوب: ' + missing.join('، ');
+        return;
+      }
+      okBtn.disabled = true;
+      window.__sb.rpc(m.save.rpc, payload).then(function (r) {
+        okBtn.disabled = false;
+        if (r.error) {
+          errBox.style.display = 'block';
+          errBox.textContent = r.error.message;
+          return;
+        }
+        over.remove();
+        toast('تم الحفظ');
+        st(key).page = 1;
+        load(key);
+      });
+    });
+  }
+
+  /* ===== تفاصيل المشروع بمهامه ===== */
+  async function openDetail(key, id) {
+    var m = MODULES[key];
+    if (!m || !m.detail || !id) return;
+    var args = {}; args[m.detail.idArg] = id;
+    var r = await window.__sb.rpc(m.detail.rpc, args);
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    if (r.error) {
+      scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>تفاصيل المشروع</h2></div><div class="acts">' +
+        btn('رجوع', 'arrow-right', 'g', 'data-m219back') + '</div></div>' +
+        '<div class="card" style="border-color:#e7b7b7;background:#fff6f6;color:#a01b1b;padding:12px;font-size:12.5px">تعذّر تحميل المشروع: ' + esc(r.error.message) + '</div>';
+      scr.querySelector('[data-m219back]').addEventListener('click', function () { show(key); });
+      return;
+    }
+    var d = r.data || {};
+    var tasks = d.tasks || [];
+    var head = '<th>المهمة</th><th>المسند إليه</th><th>البداية</th><th>النهاية</th><th>الحالة</th><th>الإنجاز</th><th>ساعات مقدّرة</th><th>ساعات مسجلة</th>';
+    var rows = tasks.map(function (t) {
+      return '<tr><td class="k">' + esc(t.name || '—') + '</td><td>' + esc(t.assigneeName || '—') + '</td><td>' + esc(t.startDate || '—') + '</td><td>' + esc(t.dueDate || '—') + '</td><td><span class="tag2 ' + (TAGS[t.status] || 'blue') + '">' + esc(t.status || '—') + '</span></td><td dir="ltr" style="text-align:right">' + Number(t.progressPct || 0) + '%</td><td dir="ltr" style="text-align:right">' + Number(t.estHours || 0) + '</td><td dir="ltr" style="text-align:right">' + Number(t.loggedHours || 0) + '</td></tr>';
+    }).join('');
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><button class="b sq g" data-m219back aria-label="رجوع">' + icon('arrow-right', 14) + '</button>' +
+      '<div><h2>تفاصيل المشروع</h2><small class="mut">' + esc(d.code || '') + ' — ' + esc(d.name || '') + '</small></div></div>' +
+      '<div class="acts">' + btn('رجوع', 'arrow-right', 'g', 'data-m219back') + '</div></div>' +
+      (tasks.length
+        ? '<div class="tw"><table style="min-width:100%"><thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+        : '<div class="card" style="text-align:center;padding:40px 16px"><div style="font-size:13.5px;font-weight:600;margin-bottom:4px">لا توجد مهام على المشروع</div><div class="mut" style="font-size:11.5px">أول مهمة تتضاف على المشروع هتظهر هنا.</div></div>');
+    scr.querySelectorAll('[data-m219back]').forEach(function (b) {
+      b.addEventListener('click', function () { show(key); });
+    });
+  }
+
   var LABEL2KEY = {
     'المشاريع': 'projects',
     'الأصول': 'assets',
@@ -269,6 +429,12 @@
       e.preventDefault();
       e.stopPropagation();
       show(key);
+    }, true);
+    document.addEventListener('click', function (e) {
+      var add = e.target.closest && e.target.closest('[data-m219add]');
+      if (!add) return;
+      e.preventDefault();
+      openForm(window.__m219cur);
     }, true);
     window.__mods219show = show;
   }
