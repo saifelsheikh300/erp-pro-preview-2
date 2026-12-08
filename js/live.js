@@ -2522,6 +2522,170 @@
     PAGES['cost-centers'] = { t: 'مراكز التكلفة', sec: 'المحاسبة', html: ccHtml };
     PAGES['claim-letters'] = { t: 'خطابات المطالبة', sec: 'المحاسبة', html: clHtml };
     PAGES['accounting-settings'] = { t: 'إعدادات المحاسبة', sec: 'المحاسبة', html: setHtml };
+    PAGES['pos-terminals'] = { t: 'أجهزة نقاط البيع', sec: 'نقاط البيع', html: posTermHtml };
+    PAGES['pos-products'] = { t: 'أصناف نقاط البيع', sec: 'نقاط البيع', html: posProdHtml };
+    PAGES['pos-sessions'] = { t: 'ورديات الكاشير', sec: 'نقاط البيع', html: posSessHtml };
+
+  /* ================= شاشات نقاط البيع: الأجهزة / الأصناف / الورديات ================= */
+  var POS = { term: null, prod: null, sess: null };
+  var POS_ROUTES = { 'شاشة البيع': 'pos-products', 'فتح نقطة البيع': 'pos-terminals', 'إقفال نقطة البيع': 'pos-sessions' };
+
+  function posDT(v) {
+    if (!v) return '—';
+    try { var d = new Date(v); if (isNaN(d.getTime())) return String(v);
+      return d.toLocaleString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return String(v); }
+  }
+  function posCtx() { return (typeof sb !== 'undefined' && sb) ? sb : window.__sb; }
+
+  function posTermHtml() {
+    setTimeout(posTermLoad, 30);
+    return accHead('أجهزة نقاط البيع', 'الأجهزة المسجّلة ووردياتها — من هنا تفتح وردية على أي جهاز',
+        btn('تحديث', 'rotate-ccw', 'g', 'data-pos-refresh="term"')) +
+      '<div class="stats" id="term-stats">' +
+        accStat('store', 'violet', '—', 'عدد الأجهزة') +
+        accStat('circle-check', 'green', '—', 'المفعّلة') +
+      '</div>' +
+      '<div class="card"><div class="cardhead">' + icon('store', 14) + 'الأجهزة<span class="mut" id="term-count" style="margin-inline-start:auto;font-weight:400"></span></div>' +
+      '<div id="term-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function posTermLoad() {
+    var box = document.getElementById('term-body'); if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var res;
+    try { res = await posCtx().rpc('rpc_pos_terminals_list', { p_page: 1, p_size: 100 }); }
+    catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل أجهزة نقاط البيع، جرّب تاني'); return; }
+    if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل أجهزة نقاط البيع، جرّب تاني'); return; }
+    var d = res.data || {}, rows = d.rows || [], tt = d.totals || {};
+    POS.term = rows;
+    var st = document.getElementById('term-stats');
+    if (st) st.innerHTML =
+      accStat('store', 'violet', String(tt.terminals == null ? rows.length : tt.terminals), 'عدد الأجهزة') +
+      accStat('circle-check', 'green', String(tt.active == null ? rows.filter(function (x) { return x.isActive !== false; }).length : tt.active), 'المفعّلة');
+    var cnt = document.getElementById('term-count'); if (cnt) cnt.textContent = rows.length + ' جهاز';
+    if (!rows.length) {
+      box.innerHTML = accEmpty('store', 'مفيش أجهزة نقاط بيع لسه', 'أول جهاز يتسجّل من هنا يظهر في الجدول.');
+      return;
+    }
+    var body = rows.map(function (x) {
+      return '<tr><td class="k"><bdi dir="ltr">' + txt(x.code) + '</bdi></td>' +
+        '<td><b>' + txt(x.name) + '</b>' + (x.notes ? '<div class="mut" style="font-size:12px">' + txt(x.notes) + '</div>' : '') + '</td>' +
+        '<td>' + txt(x.warehouseName || '—') + '</td>' +
+        '<td>' + txt(x.treasuryName || '—') + '</td>' +
+        '<td><bdi dir="ltr">' + txt(x.invoicePrefix || '—') + '</bdi></td>' +
+        '<td>' + (x.openSessions ? tg('وردية ' + txt(x.openShiftNo || ''), 'green') : tg('مقفول', '')) + '</td>' +
+        '<td>' + (x.isActive === false ? tg('موقوف', 'red') : tg('مفعّل', 'green')) + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:900px;width:100%"><thead><tr>' +
+      '<th>الكود</th><th>الجهاز</th><th>المخزن</th><th>الخزنة</th><th>بادئة الفاتورة</th><th>الوردية</th><th>الحالة</th>' +
+      '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+
+  function posProdHtml() {
+    setTimeout(function () { posProdLoad(); }, 30);
+    return accHead('أصناف نقاط البيع', 'كتالوج البيع بسعر قائمة الأسعار الافتراضية والكمية المتاحة',
+        btn('تحديث', 'rotate-ccw', 'g', 'data-pos-refresh="prod"')) +
+      '<div class="stats" id="prod-stats">' +
+        accStat('boxes', 'violet', '—', 'الأصناف') +
+        accStat('circle-check', 'green', '—', 'متوفر') +
+        accStat('triangle-alert', 'orange', '—', 'غير متوفر') +
+      '</div>' +
+      '<div class="card"><div class="cardhead">' + icon('boxes', 14) + 'الكتالوج<span class="mut" id="prod-count" style="margin-inline-start:auto;font-weight:400"></span></div>' +
+      '<div style="display:flex;gap:8px;padding:0 18px 12px;flex-wrap:wrap">' +
+        '<input class="in" id="pos-q" placeholder="ابحث بالاسم أو الكود" style="flex:1;min-width:200px" />' +
+        '<input class="in" id="pos-bc" placeholder="امسح الباركود" style="width:200px" dir="ltr" />' +
+        '<button class="btn g" data-pos-search="1">' + icon('search', 14) + 'بحث</button>' +
+      '</div>' +
+      '<div id="prod-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function posProdLoad() {
+    var box = document.getElementById('prod-body'); if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var q = (document.getElementById('pos-q') || {}).value || '';
+    var bc = (document.getElementById('pos-bc') || {}).value || '';
+    var res;
+    try { res = await posCtx().rpc('rpc_pos_products_list', { p_search: q || null, p_barcode: bc || null, p_page: 1, p_size: 200 }); }
+    catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل أصناف نقاط البيع، جرّب تاني'); return; }
+    if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل أصناف نقاط البيع، جرّب تاني'); return; }
+    var d = res.data || {}, rows = d.rows || [], tt = d.totals || {};
+    POS.prod = rows;
+    var st = document.getElementById('prod-stats');
+    if (st) st.innerHTML =
+      accStat('boxes', 'violet', String(tt.products == null ? rows.length : tt.products), 'الأصناف') +
+      accStat('circle-check', 'green', String(tt.in_stock || 0), 'متوفر') +
+      accStat('triangle-alert', 'orange', String(tt.out_of_stock || 0), 'غير متوفر');
+    var cnt = document.getElementById('prod-count'); if (cnt) cnt.textContent = rows.length + ' صنف' + (d.currency ? ' · ' + d.currency : '');
+    if (!rows.length) {
+      box.innerHTML = accEmpty('boxes', 'لا توجد سجلات', 'مفيش أصناف مطابقة للبحث. جرّب كلمة تانية أو امسح الباركود.');
+      return;
+    }
+    var body = rows.map(function (x) {
+      var qty = Number(x.quantity || 0);
+      return '<tr><td><b>' + txt(x.name) + '</b>' + (x.label ? '<div class="mut" style="font-size:12px">' + txt(x.label) + '</div>' : '') + '</td>' +
+        '<td class="k"><bdi dir="ltr">' + txt(x.variantCode || x.productCode || '—') + '</bdi></td>' +
+        '<td><bdi dir="ltr">' + txt(x.barcode || '—') + '</bdi></td>' +
+        '<td>' + txt(x.uom || '—') + '</td>' +
+        '<td><b>' + num2(x.price) + '</b></td>' +
+        '<td>' + (qty > 0 ? tg(num2(qty), 'green') : tg('0', 'red')) + '</td>' +
+        '<td>' + txt(x.warehouseName || 'غير مسند') + '</td>' +
+        '<td>' + txt(x.categoryName || '—') + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1000px;width:100%"><thead><tr>' +
+      '<th>الصنف</th><th>الكود</th><th>الباركود</th><th>الوحدة</th><th>السعر</th><th>الكمية</th><th>المخزن</th><th>الفئة</th>' +
+      '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+
+  function posSessHtml() {
+    setTimeout(posSessLoad, 30);
+    return accHead('ورديات الكاشير', 'ورديات نقاط البيع: الفتح والإقفال والكاش والفرق',
+        btn('تحديث', 'rotate-ccw', 'g', 'data-pos-refresh="sess"')) +
+      '<div class="stats" id="sess-stats">' +
+        accStat('store', 'violet', '—', 'الورديات') +
+        accStat('clock', 'green', '—', 'المفتوحة') +
+        accStat('banknote', 'blue', '—', 'مبيعات كاش') +
+        accStat('triangle-alert', 'orange', '—', 'فرق') +
+      '</div>' +
+      '<div class="card"><div class="cardhead">' + icon('store', 14) + 'الورديات<span class="mut" id="sess-count" style="margin-inline-start:auto;font-weight:400"></span></div>' +
+      '<div id="sess-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function posSessLoad() {
+    var box = document.getElementById('sess-body'); if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var res;
+    try { res = await posCtx().rpc('rpc_pos_sessions_list', { p_page: 1, p_size: 100 }); }
+    catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل ورديات الكاشير، جرّب تاني'); return; }
+    if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل ورديات الكاشير، جرّب تاني'); return; }
+    var d = res.data || {}, rows = d.rows || [], tt = d.totals || {};
+    POS.sess = rows;
+    var st = document.getElementById('sess-stats');
+    if (st) st.innerHTML =
+      accStat('store', 'violet', String(tt.sessions == null ? rows.length : tt.sessions), 'الورديات') +
+      accStat('clock', 'green', String(tt.open || 0), 'المفتوحة') +
+      accStat('banknote', 'blue', num2(tt.cash_sales || 0), 'مبيعات كاش') +
+      accStat('triangle-alert', 'orange', num2(tt.difference || 0), 'فرق');
+    var cnt = document.getElementById('sess-count'); if (cnt) cnt.textContent = rows.length + ' وردية';
+    if (!rows.length) {
+      box.innerHTML = accEmpty('store', 'لا توجد سجلات', 'مفيش ورديات مفتوحة أو مقفولة لحد دلوقتي — أول وردية تفتحها تظهر هنا.');
+      return;
+    }
+    var body = rows.map(function (x) {
+      var open = String(x.status || '') === 'مفتوحة';
+      return '<tr><td class="k"><bdi dir="ltr">' + txt(x.shiftNo || '—') + '</bdi></td>' +
+        '<td>' + txt(x.terminalName || '—') + '</td>' +
+        '<td>' + txt(x.userName || x.username || '—') + '</td>' +
+        '<td>' + (open ? tg('مفتوحة', 'green') : tg(txt(x.status || 'مقفولة'), '')) + '</td>' +
+        '<td>' + txt(posDT(x.openedAt)) + '</td>' +
+        '<td>' + txt(x.closedAt ? posDT(x.closedAt) : '—') + '</td>' +
+        '<td>' + num2(x.openingBalance) + '</td>' +
+        '<td>' + num2(x.cashSales) + '</td>' +
+        '<td>' + num2(x.creditSales) + '</td>' +
+        '<td>' + num2(x.expectedCash) + '</td>' +
+        '<td>' + (Number(x.difference || 0) === 0 ? num2(0) : tg(num2(x.difference), 'red')) + '</td>' +
+        '<td>' + num2(x.invoicesCount) + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1100px;width:100%"><thead><tr>' +
+      '<th>الوردية</th><th>الجهاز</th><th>المستخدم</th><th>الحالة</th><th>الفتح</th><th>الإقفال</th><th>رصيد افتتاحي</th><th>كاش</th><th>آجل</th><th>المتوقع</th><th>الفرق</th><th>فواتير</th>' +
+      '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
     var selRaw = window.select;
     if (typeof selRaw === 'function') {
       window.select = function (b) {
@@ -2529,7 +2693,7 @@
         try {
           var sub = b.closest && b.closest('.sub');
           var nm = ((b.querySelector('span') || b).textContent || '').trim();
-          if (sub && ACC_ROUTES[nm]) accOpen(ACC_ROUTES[nm]);
+          if (sub && (ACC_ROUTES[nm] || POS_ROUTES[nm])) accOpen(ACC_ROUTES[nm] || POS_ROUTES[nm]);
         } catch (e) { console.warn('acc nav', e); }
       };
     }
@@ -2543,6 +2707,7 @@
         if (k === 'tb') tbLoad(); else if (k === 'is') isLoad(); else if (k === 'bs') bsLoad();
         else if (k === 'je') jeLoad(); else if (k === 'coa') coaLoad(); else if (k === 'cc') ccLoad();
         else if (k === 'cl') clLoad(); else if (k === 'set') setLoad();
+        else if (k === 'term') posTermLoad(); else if (k === 'prod') posProdLoad(); else if (k === 'sess') posSessLoad();
       }
     }, true);
   }
