@@ -59,7 +59,17 @@
         ['p_salvage_value', 'القيمة التخريدية', 'num'], ['p_location', 'الموقع', 'text'],
         ['p_status', 'الحالة', 'select:assetStatus'], ['p_notes', 'ملاحظات', 'area']]
       },
-      links: [['فئات الأصول', 'asset-categories']]
+      links: [['فئات الأصول', 'asset-categories']],
+      rowOps: [
+        { name: 'move', icon: 'arrow-right', label: 'حركة', title: 'حركة أصل', rpc: 'rpc_asset_move', idArg: 'p_asset_id',
+          fields: [['p_purpose', 'الغرض من الحركة', 'text', 'req'], ['p_to_location', 'الموقع الجديد', 'text'],
+          ['p_movement_date', 'تاريخ الحركة', 'date'], ['p_custodian', 'العهدة عند', 'text'], ['p_notes', 'ملاحظات', 'area']] },
+        { name: 'dispose', icon: 'trash-2', label: 'استبعاد', title: 'استبعاد أصل', rpc: 'rpc_asset_dispose', idArg: 'p_asset_id',
+          fields: [['p_disposal_date', 'تاريخ الاستبعاد', 'date'], ['p_proceeds', 'قيمة البيع', 'num'],
+          ['p_reason', 'السبب', 'text']] }
+      ],
+      topActions: [{ name: 'depreciate', icon: 'calculator', label: 'إهلاك الشهر', title: 'إهلاك الشهر', rpc: 'rpc_assets_depreciate',
+        fields: [['p_entry_date', 'تاريخ القيد', 'date']] }]
     },
     'asset-categories': {
       rpc: 'rpc_asset_categories_list', t: 'فئات الأصول', icon: 'boxes',
@@ -123,6 +133,7 @@
       cols: [['number', 'الرقم'], ['personName', 'الاسم'], ['organizationName', 'الجهة'], ['email', 'البريد'],
       ['phone', 'الهاتف'], ['type', 'النوع'], ['source', 'المصدر'], ['status', 'الحالة', 'tag']],
       addLabel: 'عميل محتمل جديد',
+      rowOps: [{ name: 'convert', icon: 'user-check', label: 'تحويل لعميل', title: 'تحويل عميل محتمل', rpc: 'rpc_crm_lead_convert', idArg: 'p_lead_id', confirm: 'تحويل العميل المحتمل لعميل فعلي؟' }],
       save: {
         rpc: 'rpc_crm_lead_save',
         idArg: 'p_id',
@@ -188,7 +199,7 @@
     var shown = Math.min(s.size, Math.max(0, s.total - from));
     var head = '<th class="ck"><input type="checkbox" aria-label="تحديد الكل"></th>' +
       m.cols.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') +
-      (m.save && m.save.idArg ? '<th style="width:40px"></th>' : '');
+      ((m.save && m.save.idArg) || m.rowOps ? '<th style="width:40px"></th>' : '');
     var body = s.rows.map(function (r) {
       return '<tr data-mid="' + esc(r.id) + '" style="cursor:' + (m.detail ? 'pointer' : 'default') + '"><td class="ck"><input type="checkbox" aria-label="تحديد"></td>' + m.cols.map(function (c, i) {
         var v = r[c[0]], type = c[2];
@@ -197,7 +208,11 @@
           : fmtCell(v, type);
         var numeric = type === 'money' || type === 'int' || type === 'pct';
         return '<td class="' + (i === 0 ? 'k' : '') + '"' + (numeric ? ' dir="ltr" style="text-align:right"' : '') + '>' + inner + '</td>';
-      }).join('') + (m.save && m.save.idArg ? '<td class="ck"><button class="b sq" data-m219edit="' + esc(r.id) + '" aria-label="تعديل" title="تعديل">' + icon('pencil', 12) + '</button></td>' : '') + '</tr>';
+      }).join('') + ((m.save && m.save.idArg) || m.rowOps ? '<td class="ck" style="white-space:nowrap">' +
+        (m.save && m.save.idArg ? '<button class="b sq" data-m219edit="' + esc(r.id) + '" aria-label="تعديل" title="تعديل">' + icon('pencil', 12) + '</button>' : '') +
+        (m.rowOps || []).map(function (op) {
+          return '<button class="b sq" data-m219op="' + op.name + '" data-mid="' + esc(r.id) + '" aria-label="' + esc(op.label) + '" title="' + esc(op.label) + '">' + icon(op.icon, 12) + '</button>';
+        }).join('') + '</td>' : '') + '</tr>';
     }).join('');
     return '<div class="tw"><table style="min-width:100%"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' +
       '<div class="pager" style="margin-top:10px"><span>' +
@@ -218,8 +233,11 @@
       return btn(l[0], 'arrow-left', 'g', 'data-m219go="' + l[1] + '"');
     }).join('');
     var add = m.save ? btn(m.addLabel || 'جديد', 'plus', 'p', 'data-m219add') : '';
+    var top = (m.topActions || []).map(function (a) {
+      return btn(a.label, a.icon, 'g', 'data-m219top="' + a.name + '"');
+    }).join('');
     return '<div class="phead"><div class="ptitle"><h2>' + esc(m.t) + '</h2><span class="count">' + s.total + '</span></div>' +
-      '<div class="acts">' + add + links + btn('تحديث', 'rotate-ccw', 'g', 'data-m219="reload"') + '</div></div>' +
+      '<div class="acts">' + add + top + links + btn('تحديث', 'rotate-ccw', 'g', 'data-m219="reload"') + '</div></div>' +
       statCards(key) +
       '<div class="bar2"><div class="sbox">' + icon('search', 14) +
       '<input id="m219q" placeholder="بحث..." aria-label="بحث" value="' + esc(s.search) + '"></div></div>' +
@@ -243,7 +261,7 @@
     });
     host.querySelectorAll('tr[data-mid]').forEach(function (tr) {
       tr.addEventListener('click', function (e) {
-        if (e.target.closest('.ck') || e.target.closest('[data-m219edit]')) return;
+        if (e.target.closest('.ck') || e.target.closest('[data-m219edit]') || e.target.closest('[data-m219op]')) return;
         var m = MODULES[key];
         if (!m.detail) return;
         openDetail(key, tr.getAttribute('data-mid'));
@@ -581,6 +599,38 @@
         var k = window.__m219cur, id = ed.getAttribute('data-m219edit');
         var row = (st(k).rows || []).filter(function (r) { return String(r.id) === String(id); })[0];
         if (row) openForm(k, row);
+        return;
+      }
+      var opb = e.target.closest && e.target.closest('[data-m219op]');
+      if (opb) {
+        e.preventDefault();
+        e.stopPropagation();
+        var k2 = window.__m219cur, m2 = MODULES[k2];
+        var op = (m2.rowOps || []).filter(function (o) { return o.name === opb.getAttribute('data-m219op'); })[0];
+        var rid = opb.getAttribute('data-mid');
+        if (!op) return;
+        if (op.fields) {
+          var ex = {}; ex[op.idArg] = rid;
+          simpleForm(op.title, op.fields, ex, op.rpc, function () { load(k2); });
+        } else {
+          if (op.confirm && !window.confirm(op.confirm)) return;
+          var pl = {}; pl[op.idArg] = rid;
+          window.__sb.rpc(op.rpc, pl).then(function (r) {
+            if (r.error) { toast(r.error.message); return; }
+            toast('تم');
+            load(k2);
+          });
+        }
+        return;
+      }
+      var topb = e.target.closest && e.target.closest('[data-m219top]');
+      if (topb) {
+        e.preventDefault();
+        e.stopPropagation();
+        var k3 = window.__m219cur, m3 = MODULES[k3];
+        var ta = (m3.topActions || []).filter(function (o) { return o.name === topb.getAttribute('data-m219top'); })[0];
+        if (!ta) return;
+        simpleForm(ta.title, ta.fields, {}, ta.rpc, function () { load(k3); });
         return;
       }
       var add = e.target.closest && e.target.closest('[data-m219add]');
