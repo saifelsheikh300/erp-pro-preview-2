@@ -81,7 +81,7 @@
         ['p_base_salary', 'الراتب الأساسي', 'num'], ['p_phone', 'الهاتف', 'text']]
       }
     },
-    'payroll-structures': {
+    'payroll-structures': { paged: false,
       rpc: 'rpc_salary_structures_list', t: 'هياكل الرواتب', icon: 'calculator',
       emptyT: 'لا توجد هياكل رواتب', emptyD: 'مفيش هياكل رواتب متسجلة لسه.',
       cols: [['code', 'الكود'], ['name', 'الاسم'], ['isActive', 'مفعّل', 'bool'], ['lines', 'عدد البنود', 'int']],
@@ -91,7 +91,7 @@
     'payroll-run': {
       rpc: null, t: 'تشغيل الرواتب', icon: 'calculator', custom: 'payrollRun'
     },
-    'payroll-components': {
+    'payroll-components': { paged: false,
       rpc: 'rpc_salary_components_list', t: 'مكونات الرواتب', icon: 'sliders-horizontal',
       emptyT: 'لا توجد مكونات رواتب', emptyD: 'مفيش مكونات رواتب متسجلة لسه.',
       cols: [['code', 'الكود'], ['name', 'الاسم'], ['type', 'النوع'], ['account', 'الحساب'], ['isStatutory', 'قانوني', 'bool']],
@@ -105,13 +105,13 @@
       totals: [['inspections', 'الفحوصات']],
       links: [['قوالب الجودة', 'qm-templates'], ['معايير الجودة', 'qm-parameters']]
     },
-    'qm-templates': {
+    'qm-templates': { paged: false,
       rpc: 'rpc_qm_templates_list', t: 'قوالب الجودة', icon: 'file-chart-column',
       emptyT: 'لا توجد قوالب جودة', emptyD: 'مفيش قوالب جودة متسجلة لسه.',
       cols: [['name', 'اسم القالب'], ['itemName', 'الصنف'], ['lines', 'عدد البنود', 'int']],
       totals: [['templates', 'القوالب']]
     },
-    'qm-parameters': {
+    'qm-parameters': { paged: false,
       rpc: 'rpc_qm_parameters_list', t: 'معايير الجودة', icon: 'sliders-horizontal',
       emptyT: 'لا توجد معايير جودة', emptyD: 'مفيش معايير جودة متسجلة لسه.',
       cols: [['name', 'اسم المعيار'], ['notes', 'ملاحظات']],
@@ -256,7 +256,7 @@
     if (s.busy) return;
     s.busy = true;
     try {
-      var args = { p_page: s.page, p_size: s.size };
+      var args = m.paged === false ? {} : { p_page: s.page, p_size: s.size };
       if (s.search) args.p_search = s.search;
       if (s.status && s.status !== 'الكل') args.p_status = s.status;
       var r = await window.__sb.rpc(m.rpc, args);
