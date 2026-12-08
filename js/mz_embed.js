@@ -11,7 +11,7 @@
     s.id = 'mzEmbedCss';
     s.textContent =
       '#mzSide,#mzSide *,#mzTop,#mzOverlay,#mzDrawerBtn,#sidebarBackdrop{display:none!important}' +
-      'body{padding:0!important;margin:0!important;background:#fff!important}' +
+      'html,body,body.mz{padding:0!important;margin:0!important;background:#fff!important;min-height:0!important}' +
       '#app{width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;border-radius:0!important}';
     document.head.appendChild(s);
   }
