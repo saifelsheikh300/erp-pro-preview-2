@@ -373,12 +373,32 @@
       ['leaveAmount', 'بدل الإجازات', 'money'], ['total', 'الإجمالي', 'money'], ['status', 'الحالة', 'tag'],
       ['journalNumber', 'القيد'], ['paidAt', 'تاريخ الصرف']],
       status: ['مسودة', 'معتمد', 'مدفوع', 'ملغي'], filterParam: 'p_status',
-      links: [['الموظفون', 'employees']],
+      links: [['الموظفون', 'employees'], ['سلالم المكافأة', 'gratuity-slabs']],
       topActions: [{ name: 'eosSettle', label: 'تسوية جديدة', icon: 'plus', kind: 'eosSettle' }],
       rowOps: [
         { name: 'post', icon: 'save', label: 'صرف', title: 'صرف التسوية (بيعمل القيد)', rpc: 'rpc_hr_eos_post', idArg: 'p_settlement_id',
           fields: [['p_entry_date', 'تاريخ القيد', 'date'], ['p_payment_account', 'حساب الدفع', 'text']] }
       ]
+    },
+    'gratuity-slabs': {
+      rpc: 'rpc_hr_gratuity_slabs_list', t: 'سلالم مكافأة نهاية الخدمة', icon: 'calculator', paged: false,
+      emptyT: 'لا توجد سلالم', emptyD: 'مفيش سلالم مكافأة معرّفة. اضغط «سلم جديد» — كل سلم بيحدد شريحة سنوات الخدمة ومعاملها، والتسوية بتستخدمه في حساب المكافأة.',
+      cols: [['fromYears', 'من سنة', 'num2'], ['toYears', 'إلى سنة', 'num2'], ['fraction', 'المعامل', 'num2'], ['notes', 'ملاحظات']],
+      links: [['إنهاء الخدمة', 'hr-eos']],
+      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_gratuity_slab_delete', idArg: 'p_id',
+        confirm: 'تحذف السلم ده؟ التسويات الجديدة مش هتلاقي الشريحة دي.' }],
+      save: {
+        rpc: 'rpc_hr_gratuity_slab_save', idArg: 'p_id', label: 'سلم جديد',
+        rowMap: { p_id: 'id', p_from_years: 'fromYears', p_to_years: 'toYears', p_fraction: 'fraction', p_notes: 'notes' },
+        validate: function (p) {
+          var to = (p.p_to_years === null || p.p_to_years === '' || p.p_to_years === undefined) ? null : Number(p.p_to_years);
+          if (to !== null && Number(p.p_from_years) >= to) return '«إلى سنة» لازم تكون أكبر من «من سنة» — غير كده الشريحة مش هتشتغل.';
+          if (Number(p.p_fraction) <= 0) return 'المعامل لازم يكون أكبر من صفر.';
+          return null;
+        },
+        fields: [['p_from_years', 'من سنة (سنوات الخدمة)', 'num', 'req'], ['p_to_years', 'إلى سنة (سيبها فاضية = مفتوحة)', 'num'],
+        ['p_fraction', 'المعامل (شهر لكل سنة)', 'num', 'req'], ['p_notes', 'ملاحظات', 'area']]
+      }
     },
     'items': {
       rpc: 'rpc_items_list', t: 'الأصناف', icon: 'boxes',
@@ -386,7 +406,7 @@
       cols: [['product_code', 'كود الصنف'], ['product_name', 'الاسم'], ['warehouse_name', 'المخزن'],
       ['quantity', 'الكمية', 'num2'], ['price', 'سعر البيع', 'money'], ['stock_value', 'القيمة', 'money'],
       ['status', 'الحالة', 'arstatus'], ['is_low_stock', 'ناقص', 'flag']],
-      switchParam: 'p_low_stock', switchLabel: 'النواقص بس',
+      switchParam: 'p_low_stock', switchLabel: 'النواقص بس', codeSearch: true,
       totals: [['quantity', 'إجمالي الكمية'], ['stock_value', 'قيمة المخزون', 'money'], ['low_stock_count', 'أصناف ناقصة']],
       links: [['مراكز التكلفة', 'cost-centers']],
       detail: { row: true }
@@ -746,8 +766,16 @@
     return '<div class="phead"><div class="ptitle"><h2>' + esc(m.t) + '</h2><span class="count">' + s.total + '</span></div>' +
       '<div class="acts">' + add + top + links + btn('تحديث', 'rotate-ccw', 'g', 'data-m219="reload"') + '</div></div>' +
       '<div id="m219stats">' + statCards(key) + '</div>' +
-      (m.noSearch ? '' : '<div class="bar2"><div class="sbox">' + icon('search', 14) +
-      '<input id="m219q" placeholder="بحث..." aria-label="بحث" value="' + esc(s.search) + '"></div></div>') +
+      (m.noSearch ? '' : (m.codeSearch
+        ? '<div class="bar2" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+        '<div class="sbox" style="flex:1;min-width:170px">' + icon('search', 14) +
+        '<input id="m219qc" placeholder="كود الصنف أو الباركود..." aria-label="بحث بالكود" value="' + esc(s.code || '') + '"></div>' +
+        '<div class="sbox" style="flex:2;min-width:210px">' + icon('search', 14) +
+        '<input id="m219q" placeholder="اسم الصنف (3 حروف على الأقل)..." aria-label="بحث بالاسم" value="' + esc(s.search) + '"></div>' +
+        '<span id="m219spin" style="display:none;width:15px;height:15px;border:2px solid #e5e7eb;border-top-color:#6d28d9;border-radius:50%;animation:m219spin .7s linear infinite"></span>' +
+        '<span id="m219qhint" class="mut" style="font-size:11px"></span></div>'
+        : '<div class="bar2"><div class="sbox">' + icon('search', 14) +
+        '<input id="m219q" placeholder="بحث..." aria-label="بحث" value="' + esc(s.search) + '"></div></div>')) +
       (m.dates ? '<div class="bar2" style="margin-top:-4px"><div style="display:flex;gap:8px;align-items:center;font-size:11.5px">' +
         '<span class="mut">من</span><input class="ctl" type="date" id="m219from" value="' + esc(s.from || '') + '" style="height:30px">' +
         '<span class="mut">إلى</span><input class="ctl" type="date" id="m219to" value="' + esc(s.to || '') + '" style="height:30px">' +
@@ -803,7 +831,10 @@
       if (m.paged === false) args = {};
       else if (m.limitOffset) args = { p_limit: s.size, p_offset: (s.page - 1) * s.size };
       else args = { p_page: s.page, p_size: s.size };
-      if (s.search) args.p_search = s.search;
+      if (m.codeSearch) {
+        if (s.code) { args.p_code = s.code; delete args.p_search; }
+        else if (s.search) args.p_search = s.search;
+      } else if (s.search) args.p_search = s.search;
       if (s.status && s.status !== 'الكل') args[m.filterParam || 'p_status'] = s.status;
       if (m.openFilter && s.openOnly) args.p_open_only = true;
       if (m.switchParam && s.sw) args[m.switchParam] = true;
@@ -815,6 +846,8 @@
         if (s.from) args.p_from = s.from;
         if (s.to) args.p_to = s.to;
       }
+      var sp = document.getElementById('m219spin');
+      if (sp) sp.style.display = 'inline-block';
       var r = await window.__sb.rpc(m.rpc, args);
       if (r.error) { s.err = r.error.message; s.rows = []; s.total = 0; s.totals = {}; }
       else {
@@ -823,13 +856,24 @@
         s.total = (r.data && r.data.total) || s.rows.length || 0;
         s.totals = (r.data && r.data.totals) || {};
         if (r.data && r.data.totalAmount !== undefined && s.totals.totalAmount === undefined) s.totals.totalAmount = r.data.totalAmount;
+        if (m.codeSearch && s.code) s.total = s.rows.length;
       }
     } catch (e) { s.err = (e && e.message) || String(e); s.rows = []; s.total = 0; }
-    finally { s.busy = false; }
+    finally {
+      s.busy = false;
+      var sp2 = document.getElementById('m219spin');
+      if (sp2) sp2.style.display = 'none';
+    }
     paint(key);
   }
 
   function show(key) {
+    if (!document.getElementById('m219spinCss')) {
+      var stl = document.createElement('style');
+      stl.id = 'm219spinCss';
+      stl.textContent = '@keyframes m219spin{to{transform:rotate(360deg)}}';
+      document.head.appendChild(stl);
+    }
     var m = MODULES[key];
     if (!m) return;
     if (m.custom === 'payrollRun') { window.__m219cur = key; return showPayrollRun(key); }
@@ -843,15 +887,31 @@
     scr.innerHTML = html(key) + '<div id="m219wrap"></div>';
     paint(key);
     var q = document.getElementById('m219q');
+    var qc = document.getElementById('m219qc');
+    var hint = document.getElementById('m219qhint');
     if (q) {
       var tm = null;
-      q.addEventListener('input', function () {
-        clearTimeout(tm);
-        tm = setTimeout(function () { s.search = q.value.trim(); s.page = 1; load(key); }, 350);
-      });
-      q.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); clearTimeout(tm); s.search = q.value.trim(); s.page = 1; load(key); }
-      });
+      var fire = function (force) {
+        var v = q.value.trim();
+        if (!force && v.length > 0 && v.length < 3) { if (hint) hint.textContent = 'اكتب 3 حروف على الأقل'; return; }
+        if (hint) hint.textContent = '';
+        s.search = v; s.page = 1;
+        if (v && qc) { s.code = ''; qc.value = ''; }
+        load(key);
+      };
+      q.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(function () { fire(false); }, 350); });
+      q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(tm); fire(true); } });
+    }
+    if (qc) {
+      var tm2 = null;
+      var fire2 = function () {
+        var v = qc.value.trim();
+        s.code = v; s.page = 1;
+        if (v && q) { s.search = ''; q.value = ''; if (hint) hint.textContent = ''; }
+        load(key);
+      };
+      qc.addEventListener('input', function () { clearTimeout(tm2); tm2 = setTimeout(fire2, 200); });
+      qc.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(tm2); fire2(); } });
     }
     scr.querySelectorAll('[data-m219st]').forEach(function (b) {
       b.addEventListener('click', function () {
