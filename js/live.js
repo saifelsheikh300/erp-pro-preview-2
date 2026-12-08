@@ -618,7 +618,7 @@
   function itemOptions(sel) {
     if (!ITEMS.length) return '<option value="">لا توجد أصناف متاحة</option>';
     return '<option value="">اختر الصنف...</option>' + ITEMS.map(function (it) {
-      return '<option value="' + it.v + '" data-price="' + it.p + '">' + it.n + (it.u ? ' — ' + it.u : '') + '</option>';
+      return '<option value="' + it.v + '" data-price="' + it.p + '">' + it.label + '</option>';
     }).join('');
   }
   function invLineRow() {
@@ -664,11 +664,20 @@
   async function loadItems() {
     var map = function (r) {
       return (r || []).map(function (it) {
-        return { v: it.variant_id || it.id, n: it.name || it.item_name || it.product_name || '—', p: Number(it.price || it.sale_price || it.unit_price || 0), u: it.uom || it.unit || '' };
+        var name = it.product_name || it.name || it.item_name || '—';
+        if (it.variant_name) name += ' — ' + it.variant_name;
+        var bits = [name];
+        if (it.variant_code) bits.push(it.variant_code);
+        var price = Number(it.sale_price != null ? it.sale_price : (it.price || it.unit_price || 0));
+        var avail = (it.available_qty != null ? it.available_qty : it.stock_qty);
+        var label = bits.join(' · ') + ' · ' + price.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ج.م';
+        if (avail != null) label += ' · متاح ' + Number(avail).toLocaleString('en-US', { maximumFractionDigits: 2 });
+        if (it.uom) label += ' ' + it.uom;
+        return { v: it.variant_id || it.id, n: name, label: label, p: price, u: it.uom || '' };
       }).filter(function (x) { return x.v; });
     };
     try {
-      var a = await sb.rpc('rpc_items_for_picker', {});
+      var a = await sb.rpc('rpc_items_for_picker', { p_search: null, p_limit: 200 });
       if (!a.error && a.data) { ITEMS = map(a.data.rows || a.data.items || a.data); if (ITEMS.length) return; }
     } catch (e) {}
     try {
