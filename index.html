@@ -384,7 +384,7 @@ const aging=(t,d,v)=>chartCard(t,d,barChart,{items:DATA.aging.labels.map((l,i)=>
 function summary(){
   const card=(t,v,ic,extra='')=>`<div class="card fin"><div class="top"><span>${t}</span><span class="chip">${icon(ic,13)}</span></div><div class="val">${money(v)}</div>${extra}</div>`;
   return `<div class="card"><div class="cardhead">${icon('chart-line',16)}الملخص المالي لمالك الشركة<span class="pill">دورة الأرباح والخسائر الذكية</span></div>
-  <div class="flow">${card('إجمالي المبيعات',DATA.fin.sales,'arrow-up-right')}${card('تكلفة البضاعة المباعة',DATA.fin.cogs,'arrow-down-right')}${card('مجمل الربح',gross,'percent',`<div class="under"><em>${(gross/DATA.fin.sales*100).toFixed(1)}% هامش مجمل الربح</em></div>`)}${card('المصروفات التشغيلية',DATA.fin.opex,'trending-down')}</div>
+  <div class="flow">${card('إجمالي المبيعات',DATA.fin.sales,'arrow-up-right')}${card('تكلفة البضاعة المباعة',DATA.fin.cogs,'arrow-down-right')}${card('مجمل الربح',gross,'percent',`<div class="under"><em>${DATA.fin.sales>0?(gross/DATA.fin.sales*100).toFixed(1)+'%':'—'} هامش مجمل الربح</em></div>`)}${card('المصروفات التشغيلية',DATA.fin.opex,'trending-down')}</div>
   <div class="card net"><span class="mut">صافي الربح</span><b style="color:${net<0?'var(--red)':'var(--green)'}">${money(net)}</b></div></div>`;
 }
 const profit=()=>chartCard('هيكل الربحية','المبيعات والتكاليف ومصروفات التشغيل وصافي الربح.',barChart,{items:[['المبيعات',DATA.fin.sales],['التكلفة',DATA.fin.cogs],['مصروفات التشغيل',DATA.fin.opex],['صافي الربح',net]]},['المبلغ']);
@@ -964,6 +964,6 @@ const BUY_ROUTES={'الموردون':'suppliers','أوامر الشراء':'purc
 
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/live.js?v=4"></script>
+<script src="js/live.js?v=5"></script>
 </body>
-</html>
+                                                                                                                                                                                                             </html>
