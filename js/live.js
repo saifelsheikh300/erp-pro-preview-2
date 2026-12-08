@@ -1356,8 +1356,8 @@
         '<div><div style="font-size:15px;font-weight:700">تسجيل الدخول</div>' +
         '<div class="mut" style="font-size:11px">' + (msg || 'ادخل ببيانات حسابك لعرض بيانات شركتك.') + '</div></div>' +
       '</div>' +
-      '<label class="field2"><span>اسم المستخدم</span><input id="lg-u" autocomplete="username" placeholder="saif"></label>' +
-      '<label class="field2"><span>كلمة المرور</span><input id="lg-p" type="password" autocomplete="current-password" placeholder="••••••••"></label>' +
+      '<div class="field2"><label for="lg-u">اسم المستخدم</label><input class="ctl" id="lg-u" autocomplete="username" placeholder="saif"></div>' +
+      '<div class="field2"><label for="lg-p">كلمة المرور</label><input class="ctl" id="lg-p" type="password" autocomplete="current-password" placeholder="••••••••"></div>' +
       '<div id="lg-err" style="color:var(--red);font-size:11px;min-height:14px"></div>' +
       '<button class="b p" id="lg-go" style="height:36px">دخول</button>' +
       '<div class="mut" style="font-size:10px;text-align:center">البيانات بتقرأ من حسابك على السيرفر</div></div>';
