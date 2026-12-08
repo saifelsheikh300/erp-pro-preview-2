@@ -188,6 +188,34 @@
         ['p_check_out', 'وقت الانصراف', 'time'], ['p_notes', 'ملاحظات', 'area']]
       }
     },
+    'advances': { paged: false,
+      rpc: 'rpc_employee_advances_list', t: 'السلف والأقساط', icon: 'banknote',
+      emptyT: 'لا توجد سلف', emptyD: 'مفيش سلف مسجلة. السلفة بتتعمل من طلبات الموظفين بنوع «سلفة».',
+      cols: [['advanceNo', 'رقم السلفة'], ['employeeName', 'الموظف'], ['departmentName', 'القسم'],
+      ['advanceDate', 'التاريخ'], ['amount', 'المبلغ', 'money'], ['settledAmount', 'المسدد', 'money'],
+      ['remaining', 'المتبقي', 'money'], ['installmentsCount', 'عدد الأقساط', 'int'],
+      ['installmentsPaid', 'أقساط مدفوعة', 'int'], ['installmentAmount', 'قيمة القسط', 'money'], ['status', 'الحالة', 'tag']],
+      links: [['طلبات الموظفين', 'hr-requests'], ['الخصومات والجزاءات', 'hr-deductions']],
+      rowOps: [{ name: 'plan', icon: 'calculator', label: 'خطة أقساط', title: 'خطة أقساط السلفة', rpc: 'rpc_employee_advance_plan', idArg: 'p_advance_id',
+        fields: [['p_installment_amount', 'قيمة القسط', 'num', 'req'], ['p_start_date', 'بداية الأقساط', 'date']] }]
+    },
+    'hr-deductions': {
+      rpc: 'rpc_hr_deductions_list', t: 'الخصومات والجزاءات', icon: 'banknote', dates: true,
+      emptyT: 'لا توجد خصومات', emptyD: 'مفيش خصومات أو جزاءات مسجلة في الفترة دي.',
+      cols: [['deductionNo', 'الرقم'], ['employeeName', 'الموظف'], ['departmentName', 'القسم'],
+      ['kind', 'النوع'], ['amount', 'المبلغ', 'money'], ['deductionDate', 'التاريخ'], ['reason', 'السبب'], ['status', 'الحالة', 'tag']],
+      totals: [['totalAmount', 'إجمالي الخصومات', 'money']],
+      addLabel: 'خصم جديد',
+      links: [['السلف والأقساط', 'advances'], ['طلبات الموظفين', 'hr-requests']],
+      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_deduction_delete', idArg: 'p_id', confirm: 'تحذف الخصم ده؟' }],
+      save: {
+        rpc: 'rpc_hr_deduction_save', idArg: 'p_id',
+        rowMap: { p_employee_id: 'employeeId', p_kind: 'kind', p_amount: 'amount', p_deduction_date: 'deductionDate', p_reason: 'reason', p_notes: 'notes' },
+        fields: [['p_employee_id', 'الموظف', 'select:employees', 'req'], ['p_kind', 'نوع الخصم', 'text', 'req'],
+        ['p_amount', 'المبلغ', 'num', 'req'], ['p_deduction_date', 'التاريخ', 'date'],
+        ['p_reason', 'السبب', 'area'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
     'work-schedules': { paged: false,
       rpc: 'rpc_hr_work_schedules_list', t: 'جداول العمل', icon: 'clock',
       emptyT: 'لا توجد جداول عمل', emptyD: 'مفيش جداول عمل متسجلة لسه. اضغط «جدول جديد» وابدأ.',
@@ -210,7 +238,7 @@
       }
     },
     'hr-holidays': { paged: false,
-      rpc: 'rpc_hr_holidays_list', t: 'العطلات الرسمية', icon: 'calendar',
+      rpc: 'rpc_hr_holidays_list', t: 'العطلات الرسمية', icon: 'calendar', yearFilter: true,
       emptyT: 'لا توجد عطلات مسجلة', emptyD: 'مفيش عطلات رسمية مسجلة لسه. اضغط «عطلة جديدة» وابدأ.',
       cols: [['name', 'العطلة'], ['holidayDate', 'التاريخ'], ['isPaid', 'مدفوعة', 'bool'], ['notes', 'ملاحظات']],
       addLabel: 'عطلة جديدة',
@@ -520,6 +548,13 @@
         '<span class="mut">من</span><input class="ctl" type="date" id="m219from" value="' + esc(s.from || '') + '" style="height:30px">' +
         '<span class="mut">إلى</span><input class="ctl" type="date" id="m219to" value="' + esc(s.to || '') + '" style="height:30px">' +
         '</div></div>' : '') +
+      (m.yearFilter ? '<div class="bar2" style="margin-top:-4px"><div style="display:flex;gap:8px;align-items:center;font-size:11.5px">' +
+        '<span class="mut">السنة</span><select class="ctl" id="m219year" style="height:30px;min-width:120px">' +
+        (function () {
+          var y = new Date().getFullYear(), cur = s.year || String(y), out = '';
+          for (var i = 0; i < 6; i++) { var v = y - i; out += '<option value="' + v + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + v + '</option>'; }
+          return out + '<option value="all"' + (cur === 'all' ? ' selected' : '') + '>كل السنين</option>';
+        })() + '</select></div></div>' : '') +
       pills + '<div id="m219tbl"></div>';
   }
 
@@ -561,6 +596,10 @@
       else args = { p_page: s.page, p_size: s.size };
       if (s.search) args.p_search = s.search;
       if (s.status && s.status !== 'الكل') args[m.filterParam || 'p_status'] = s.status;
+      if (m.yearFilter) {
+        var yv = s.year || String(new Date().getFullYear());
+        if (yv !== 'all') args.p_year = Number(yv);
+      }
       if (m.dates) {
         if (s.from) args.p_from = s.from;
         if (s.to) args.p_to = s.to;
@@ -572,6 +611,7 @@
         s.rows = (r.data && (r.data.rows || (m.listKey && r.data[m.listKey]))) || [];
         s.total = (r.data && r.data.total) || s.rows.length || 0;
         s.totals = (r.data && r.data.totals) || {};
+        if (r.data && r.data.totalAmount !== undefined && s.totals.totalAmount === undefined) s.totals.totalAmount = r.data.totalAmount;
       }
     } catch (e) { s.err = (e && e.message) || String(e); s.rows = []; s.total = 0; }
     finally { s.busy = false; }
@@ -609,6 +649,8 @@
         s.status = b.getAttribute('data-m219st'); s.page = 1; load(key);
       });
     });
+    var yEl = document.getElementById('m219year');
+    if (yEl) yEl.addEventListener('change', function () { s.year = yEl.value; load(key); });
     ['from', 'to'].forEach(function (which) {
       var el = document.getElementById('m219' + which);
       if (!el) return;
@@ -1584,6 +1626,9 @@
   LABEL2KEY['كشف البنك'] = 'payroll-sheet';
   LABEL2KEY['جداول العمل'] = 'work-schedules';
   LABEL2KEY['العطلات الرسمية'] = 'hr-holidays';
+  LABEL2KEY['السلف والأقساط'] = 'advances';
+  LABEL2KEY['السلف'] = 'advances';
+  LABEL2KEY['الخصومات والجزاءات'] = 'hr-deductions';
 
   /* ===== أرصدة الإجازات: عرض + تسوية + إقفال سنة ===== */
   var LB_COLS = [['employeeName', 'الموظف'], ['departmentName', 'القسم'], ['leaveTypeName', 'نوع الإجازة'],
