@@ -1445,3 +1445,9 @@ body.mz .mz-inv .mz-inv-tbl thead th.cb .box{ display:block; height:16px; }
 body.mz .mz-inv-head .rh .ic{ order:3; }
 body.mz .mz-inv-head .rh h1{ order:1; }
 body.mz .mz-inv-head .rh .cnt{ order:2; }
+/* v82: reproduce their horizontal table scroll — table 1238 inside the 982 wrapper, page never scrolls */
+body.mz .mz-inv .mz-tblwrap{ overflow-x:auto !important; overflow-y:hidden; }
+body.mz .mz-inv .mz-inv-tbl{ width:1238px !important; min-width:1238px !important; table-layout:fixed !important; }
+body.mz .mz-inv .mz-inv-tbl th.cb, body.mz .mz-inv .mz-inv-tbl td.cb{ width:44px !important; }
+body.mz .mz-inv .mz-inv-tbl th:nth-child(2), body.mz .mz-inv .mz-inv-tbl td:nth-child(2){ width:210px !important; }
+body.mz .mz-inv .mz-inv-tbl th:nth-child(n+3), body.mz .mz-inv .mz-inv-tbl td:nth-child(n+3){ width:140px !important; }
