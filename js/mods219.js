@@ -30,6 +30,8 @@
       addLabel: 'مشروع جديد',
       save: {
         rpc: 'rpc_project_save',
+        idArg: 'p_id',
+        rowMap: { p_code: 'code', p_name: 'name', p_customer_id: 'customerId', p_start_date: 'startDate', p_end_date: 'endDate', p_status: 'status', p_budget: 'budget', p_contract_value: 'contractValue', p_notes: 'notes' },
         fields: [['p_code', 'كود المشروع', 'text'], ['p_name', 'اسم المشروع', 'text', 'req'],
         ['p_customer_id', 'العميل', 'select:customers'], ['p_start_date', 'تاريخ البداية', 'date'],
         ['p_end_date', 'تاريخ النهاية', 'date'], ['p_status', 'الحالة', 'select:projectStatus'],
@@ -49,6 +51,8 @@
       addLabel: 'أصل جديد',
       save: {
         rpc: 'rpc_asset_save',
+        idArg: 'p_id',
+        rowMap: { p_code: 'code', p_name: 'name', p_category_id: 'categoryId', p_amount: 'cost', p_acquired_at: 'acquiredAt', p_useful_life_months: 'usefulLifeMonths', p_salvage_value: 'salvageValue', p_location: 'location', p_status: 'status' },
         fields: [['p_code', 'كود الأصل', 'text'], ['p_name', 'اسم الأصل', 'text', 'req'],
         ['p_category_id', 'الفئة', 'select:assetCats'], ['p_amount', 'قيمة الشراء', 'num'],
         ['p_acquired_at', 'تاريخ الشراء', 'date'], ['p_useful_life_months', 'العمر الإنتاجي (شهور)', 'num'],
@@ -81,7 +85,11 @@
       rpc: 'rpc_salary_structures_list', t: 'هياكل الرواتب', icon: 'calculator',
       emptyT: 'لا توجد هياكل رواتب', emptyD: 'مفيش هياكل رواتب متسجلة لسه.',
       cols: [['code', 'الكود'], ['name', 'الاسم'], ['isActive', 'مفعّل', 'bool'], ['lines', 'عدد البنود', 'int']],
-      totals: [['structures', 'الهياكل']]
+      totals: [['structures', 'الهياكل']],
+      links: [['تشغيل الرواتب', 'payroll-run']]
+    },
+    'payroll-run': {
+      rpc: null, t: 'تشغيل الرواتب', icon: 'calculator', custom: 'payrollRun'
     },
     'payroll-components': {
       rpc: 'rpc_salary_components_list', t: 'مكونات الرواتب', icon: 'sliders-horizontal',
@@ -117,6 +125,8 @@
       addLabel: 'عميل محتمل جديد',
       save: {
         rpc: 'rpc_crm_lead_save',
+        idArg: 'p_id',
+        rowMap: { p_person_name: 'personName', p_organization_name: 'organizationName', p_email: 'email', p_phone: 'phone', p_lead_type: 'type', p_status: 'status', p_source: 'source' },
         fields: [['p_person_name', 'الاسم', 'text', 'req'], ['p_organization_name', 'الجهة', 'text'],
         ['p_email', 'البريد الإلكتروني', 'text'], ['p_phone', 'الهاتف', 'text'],
         ['p_lead_type', 'النوع', 'select:leadType'], ['p_status', 'الحالة', 'select:leadStatus'],
@@ -177,7 +187,8 @@
     var from = (s.page - 1) * s.size;
     var shown = Math.min(s.size, Math.max(0, s.total - from));
     var head = '<th class="ck"><input type="checkbox" aria-label="تحديد الكل"></th>' +
-      m.cols.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('');
+      m.cols.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') +
+      (m.save && m.save.idArg ? '<th style="width:40px"></th>' : '');
     var body = s.rows.map(function (r) {
       return '<tr data-mid="' + esc(r.id) + '" style="cursor:' + (m.detail ? 'pointer' : 'default') + '"><td class="ck"><input type="checkbox" aria-label="تحديد"></td>' + m.cols.map(function (c, i) {
         var v = r[c[0]], type = c[2];
@@ -186,7 +197,7 @@
           : fmtCell(v, type);
         var numeric = type === 'money' || type === 'int' || type === 'pct';
         return '<td class="' + (i === 0 ? 'k' : '') + '"' + (numeric ? ' dir="ltr" style="text-align:right"' : '') + '>' + inner + '</td>';
-      }).join('') + '</tr>';
+      }).join('') + (m.save && m.save.idArg ? '<td class="ck"><button class="b sq" data-m219edit="' + esc(r.id) + '" aria-label="تعديل" title="تعديل">' + icon('pencil', 12) + '</button></td>' : '') + '</tr>';
     }).join('');
     return '<div class="tw"><table style="min-width:100%"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' +
       '<div class="pager" style="margin-top:10px"><span>' +
@@ -232,7 +243,7 @@
     });
     host.querySelectorAll('tr[data-mid]').forEach(function (tr) {
       tr.addEventListener('click', function (e) {
-        if (e.target.closest('.ck')) return;
+        if (e.target.closest('.ck') || e.target.closest('[data-m219edit]')) return;
         var m = MODULES[key];
         if (!m.detail) return;
         openDetail(key, tr.getAttribute('data-mid'));
@@ -264,6 +275,7 @@
   function show(key) {
     var m = MODULES[key];
     if (!m) return;
+    if (m.custom === 'payrollRun') { window.__m219cur = key; return showPayrollRun(key); }
     var s = st(key);
     var scr = document.getElementById('screen');
     if (!scr) return;
@@ -315,7 +327,8 @@
     var ctrls = [];
     for (var i = 0; i < fields.length; i++) {
       var f = fields[i], name = f[0], label = f[1], type = f[2], req = f[3] === 'req';
-      var val = rec ? (rec[name] !== undefined ? rec[name] : (rec[name.replace(/^p_/, '')] !== undefined ? rec[name.replace(/^p_/, '')] : '')) : '';
+      var rk = (m.save.rowMap && m.save.rowMap[name]) || name.replace(/^p_/, '');
+      var val = rec ? (rec[rk] !== undefined && rec[rk] !== null ? rec[rk] : '') : '';
       var ctl;
       if (type.indexOf('select:') === 0) {
         var opts = await optionsFor(type.slice(7));
@@ -346,6 +359,7 @@
       var okBtn = e.target.closest('[data-ok]');
       if (!okBtn) return;
       var payload = {};
+      if (rec && rec.id && m.save.idArg) payload[m.save.idArg] = rec.id;
       var missing = [];
       fields.forEach(function (f) {
         var el = over.querySelector('[data-f="' + f[0] + '"]');
@@ -377,6 +391,57 @@
     });
   }
 
+  /* ===== نموذج عام (مهام المشروع وغيرها) ===== */
+  function simpleForm(title, fields, extra, rpcName, onDone) {
+    var ctrls = fields.map(function (f) {
+      var name = f[0], label = f[1], type = f[2], req = f[3] === 'req';
+      var ctl;
+      if (type === 'date') ctl = '<input class="ctl" type="date" data-f="' + name + '">';
+      else if (type === 'num') ctl = '<input class="ctl" type="number" step="0.01" data-f="' + name + '">';
+      else if (type === 'area') ctl = '<textarea class="ctl" rows="2" data-f="' + name + '"></textarea>';
+      else if (type.indexOf('select:') === 0) {
+        var opts = OPTS[type.slice(7)] || [];
+        ctl = '<select class="ctl" data-f="' + name + '"><option value="">اختر...</option>' +
+          opts.map(function (o) { return '<option value="' + esc(o) + '">' + esc(o) + '</option>'; }).join('') + '</select>';
+      } else ctl = '<input class="ctl" data-f="' + name + '">';
+      return field(label, ctl, req);
+    }).join('');
+    var over = document.createElement('div');
+    over.className = 'over';
+    over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+      '<header><h4>' + esc(title) + '</h4><button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+      '<div class="mb"><div class="cols" style="--n:2">' + ctrls + '</div>' +
+      '<div id="m219err" style="display:none;margin-top:10px;padding:10px;border-radius:8px;background:#fff6f6;border:1px solid #e7b7b7;color:#a01b1b;font-size:12px"></div></div>' +
+      '<div class="mf">' + btn('حفظ', 'save', 'p', 'data-ok') + btn('إلغاء', '', '', 'data-x') + '</div></div>';
+    document.body.append(over);
+    over.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (e.target === over || e.target.closest('[data-x]')) return over.remove();
+      var okBtn = e.target.closest('[data-ok]');
+      if (!okBtn) return;
+      var payload = {}, missing = [];
+      Object.keys(extra || {}).forEach(function (k) { payload[k] = extra[k]; });
+      fields.forEach(function (f) {
+        var el = over.querySelector('[data-f="' + f[0] + '"]');
+        var v = el ? el.value.trim() : '';
+        if (f[3] === 'req' && !v) { missing.push(f[1]); return; }
+        if (v === '') payload[f[0]] = null;
+        else if (f[2] === 'num') payload[f[0]] = Number(v);
+        else payload[f[0]] = v;
+      });
+      var errBox = over.querySelector('#m219err');
+      if (missing.length) { errBox.style.display = 'block'; errBox.textContent = 'مطلوب: ' + missing.join('، '); return; }
+      okBtn.disabled = true;
+      window.__sb.rpc(rpcName, payload).then(function (r) {
+        okBtn.disabled = false;
+        if (r.error) { errBox.style.display = 'block'; errBox.textContent = r.error.message; return; }
+        over.remove();
+        toast('تم الحفظ');
+        if (onDone) onDone();
+      });
+    });
+  }
+
   /* ===== تفاصيل المشروع بمهامه ===== */
   async function openDetail(key, id) {
     var m = MODULES[key];
@@ -396,16 +461,94 @@
     var tasks = d.tasks || [];
     var head = '<th>المهمة</th><th>المسند إليه</th><th>البداية</th><th>النهاية</th><th>الحالة</th><th>الإنجاز</th><th>ساعات مقدّرة</th><th>ساعات مسجلة</th>';
     var rows = tasks.map(function (t) {
-      return '<tr><td class="k">' + esc(t.name || '—') + '</td><td>' + esc(t.assigneeName || '—') + '</td><td>' + esc(t.startDate || '—') + '</td><td>' + esc(t.dueDate || '—') + '</td><td><span class="tag2 ' + (TAGS[t.status] || 'blue') + '">' + esc(t.status || '—') + '</span></td><td dir="ltr" style="text-align:right">' + Number(t.progressPct || 0) + '%</td><td dir="ltr" style="text-align:right">' + Number(t.estHours || 0) + '</td><td dir="ltr" style="text-align:right">' + Number(t.loggedHours || 0) + '</td></tr>';
+      var stSel = '<select class="ctl" data-taskst="' + esc(t.id) + '" style="height:26px;font-size:11px;padding:0 6px">' +
+        ['بانتظار', 'قيد التنفيذ', 'منتهي', 'متوقف'].map(function (v) {
+          return '<option' + (v === t.status ? ' selected' : '') + '>' + v + '</option>';
+        }).join('') + '</select>';
+      return '<tr><td class="k">' + esc(t.name || '—') + '</td><td>' + esc(t.assigneeName || '—') + '</td><td>' + esc(t.startDate || '—') + '</td><td>' + esc(t.dueDate || '—') + '</td><td>' + stSel + '</td><td dir="ltr" style="text-align:right">' + Number(t.progressPct || 0) + '%</td><td dir="ltr" style="text-align:right">' + Number(t.estHours || 0) + '</td><td dir="ltr" style="text-align:right">' + Number(t.loggedHours || 0) + '</td></tr>';
     }).join('');
     scr.innerHTML = '<div class="phead"><div class="ptitle"><button class="b sq g" data-m219back aria-label="رجوع">' + icon('arrow-right', 14) + '</button>' +
       '<div><h2>تفاصيل المشروع</h2><small class="mut">' + esc(d.code || '') + ' — ' + esc(d.name || '') + '</small></div></div>' +
-      '<div class="acts">' + btn('رجوع', 'arrow-right', 'g', 'data-m219back') + '</div></div>' +
+      '<div class="acts">' + btn('مهمة جديدة', 'plus', 'p', 'data-m219task') + btn('رجوع', 'arrow-right', 'g', 'data-m219back') + '</div></div>' +
       (tasks.length
         ? '<div class="tw"><table style="min-width:100%"><thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
         : '<div class="card" style="text-align:center;padding:40px 16px"><div style="font-size:13.5px;font-weight:600;margin-bottom:4px">لا توجد مهام على المشروع</div><div class="mut" style="font-size:11.5px">أول مهمة تتضاف على المشروع هتظهر هنا.</div></div>');
     scr.querySelectorAll('[data-m219back]').forEach(function (b) {
       b.addEventListener('click', function () { show(key); });
+    });
+    var tbtn = scr.querySelector('[data-m219task]');
+    if (tbtn) tbtn.addEventListener('click', function () {
+      simpleForm('مهمة جديدة', [['p_name', 'اسم المهمة', 'text', 'req'], ['p_start_date', 'تاريخ البداية', 'date'],
+      ['p_due_date', 'تاريخ النهاية', 'date'], ['p_est_hours', 'ساعات مقدّرة', 'num'], ['p_notes', 'ملاحظات', 'area']],
+        { p_project_id: id }, 'rpc_project_task_save', function () { openDetail(key, id); });
+    });
+    scr.querySelectorAll('[data-taskst]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var tid = sel.getAttribute('data-taskst');
+        sel.disabled = true;
+        window.__sb.rpc('rpc_project_task_set_status', { p_task_id: tid, p_status: sel.value, p_progress_pct: null }).then(function (r) {
+          sel.disabled = false;
+          if (r.error) { toast(r.error.message); return; }
+          toast('تم تحديث حالة المهمة');
+          openDetail(key, id);
+        });
+      });
+    });
+  }
+
+  /* ===== تشغيل الرواتب ===== */
+  function monthDefaults() {
+    var d = new Date();
+    var y = d.getFullYear(), m = d.getMonth();
+    var names = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var last = new Date(y, m + 1, 0).getDate();
+    return { label: names[m] + ' ' + y, start: y + '-' + pad(m + 1) + '-01', end: y + '-' + pad(m + 1) + '-' + pad(last) };
+  }
+
+  function showPayrollRun(key) {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    var d = monthDefaults();
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><button class="b sq g" data-m219back aria-label="رجوع">' + icon('arrow-right', 14) + '</button>' +
+      '<div><h2>تشغيل الرواتب</h2><small class="mut">تحضير مسير الشهر من بيانات الموظفين</small></div></div>' +
+      '<div class="acts">' + btn('رجوع', 'arrow-right', 'g', 'data-m219back') + '</div></div>' +
+      '<div class="card sec"><h4>بيانات المسير</h4><div class="cols" style="--n:3">' +
+      field('اسم الشهر', '<input class="ctl" data-pr="label" value="' + esc(d.label) + '">', 1) +
+      field('بداية الفترة', '<input class="ctl" type="date" data-pr="start" value="' + d.start + '">', 1) +
+      field('نهاية الفترة', '<input class="ctl" type="date" data-pr="end" value="' + d.end + '">', 1) +
+      '</div><div class="acts" style="margin-top:14px">' + btn('تحضير المسير', 'calculator', 'p', 'data-prgo') + '</div>' +
+      '<div id="prres" style="margin-top:14px"></div></div>';
+    scr.querySelectorAll('[data-m219back]').forEach(function (b) {
+      b.addEventListener('click', function () { show('payroll-structures'); });
+    });
+    var go = scr.querySelector('[data-prgo]');
+    go.addEventListener('click', function () {
+      var label = scr.querySelector('[data-pr="label"]').value.trim();
+      var st0 = scr.querySelector('[data-pr="start"]').value;
+      var en = scr.querySelector('[data-pr="end"]').value;
+      var out = scr.querySelector('#prres');
+      if (!label || !st0 || !en) {
+        out.innerHTML = '<div class="card" style="border-color:#e7b7b7;background:#fff6f6;color:#a01b1b;padding:12px;font-size:12.5px">لازم اسم الشهر وبداية ونهاية الفترة.</div>';
+        return;
+      }
+      go.disabled = true;
+      out.innerHTML = '<div class="mut" style="font-size:12px">جاري التحضير...</div>';
+      window.__sb.rpc('rpc_payroll_prepare', { p_month_label: label, p_period_start: st0, p_period_end: en }).then(function (r) {
+        go.disabled = false;
+        if (r.error) {
+          out.innerHTML = '<div class="card" style="border-color:#e7b7b7;background:#fff6f6;color:#a01b1b;padding:12px;font-size:12.5px">تعذّر تحضير المسير: ' + esc(r.error.message) + '</div>';
+          return;
+        }
+        var x = r.data || {};
+        var rows = (x.rows && x.rows[0]) || x;
+        out.innerHTML = '<div class="stats">' +
+          '<div class="card stat"><span class="chip violet">' + icon('calculator', 13) + '</span><b>' + esc(rows.month || label) + '</b><span class="l">الشهر</span></div>' +
+          '<div class="card stat"><span class="chip blue">' + icon('users', 13) + '</span><b>' + Number(rows.slips || 0) + '</b><span class="l">قسائم</span></div>' +
+          '<div class="card stat"><span class="chip green">' + icon('plus', 13) + '</span><b>' + money(rows.earnings) + '</b><span class="l">استحقاقات</span></div>' +
+          '<div class="card stat"><span class="chip orange">' + icon('banknote', 13) + '</span><b>' + money(rows.deductions) + '</b><span class="l">استقطاعات</span></div></div>' +
+          '<div class="mut" style="font-size:11.5px;margin-top:10px">اعتماد المسير وصرفه محتاجين رقم القيد من قايمة المسيرات، ودي لسه مش متاحة على الشاشة.</div>';
+      });
     });
   }
 
@@ -431,6 +574,15 @@
       show(key);
     }, true);
     document.addEventListener('click', function (e) {
+      var ed = e.target.closest && e.target.closest('[data-m219edit]');
+      if (ed) {
+        e.preventDefault();
+        e.stopPropagation();
+        var k = window.__m219cur, id = ed.getAttribute('data-m219edit');
+        var row = (st(k).rows || []).filter(function (r) { return String(r.id) === String(id); })[0];
+        if (row) openForm(k, row);
+        return;
+      }
       var add = e.target.closest && e.target.closest('[data-m219add]');
       if (!add) return;
       e.preventDefault();
