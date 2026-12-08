@@ -73,7 +73,7 @@
     state.busy = true; state.err = null; render();
     try {
       var db = c();
-      var r = await db.rpc('rpc_void_supplier_return', { id: id, reason: state.cancelReason || 'إلغاء من شاشة مرتجعات الشراء' });
+      var r = await db.rpc('rpc_void_supplier_return', { p_return_id: id, p_reason: state.cancelReason || 'إلغاء من شاشة مرتجعات الشراء' });
       if (r.error) throw r.error;
       state.result = { cancelled: true, amount: (r.data && (r.data.amount || r.data.total)) || 0 };
       state.cancelFor = null; state.cancelReason = '';
