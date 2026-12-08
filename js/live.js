@@ -373,6 +373,7 @@
     try { wireExpenses(); } catch (e) { console.warn('expenses', e); }
     try { wireRepExpenses(); } catch (e) { console.warn('repexp', e); }
     try { wireMoreLists(); } catch (e) { console.warn('morelists', e); }
+    try { wireBulk(); } catch (e) { console.warn('bulk', e); }
   }
 
 
@@ -795,6 +796,144 @@
         ['circle-check', 'green', (live.reps || []).length, 'ظاهرون'],
         ['user-check', 'blue', m(rt.target_amount || 0), 'إجمالي المستهدف']];
     }
+  }
+
+  /* ---------- التحديد المتعدد والعمليات الجماعية ---------- */
+  var BULK_MAP = {
+    suppliers: { entity: 'supplier', src: function () { return live.suppliers; }, del: 1 },
+    customers: { entity: 'customer', src: function () { return live.customers; }, del: 1 },
+    'purchase-orders': { entity: null, src: function () { return live.pos; }, del: 0 },
+    invoices: { entity: null, src: function () { return live.invoices; }, del: 0, void: 1 }
+  };
+  function bulkRoute() {
+    try { return (typeof ROUTE !== 'undefined' && ROUTE) ? String(ROUTE) : ''; } catch (e) { return ''; }
+  }
+  function askReasonP(title) {
+    return new Promise(function (resolve) {
+      try { askReason(title, function (v) { resolve(v); }); } catch (e) { resolve(null); }
+    });
+  }
+  function bulkSelected() {
+    return [].slice.call(document.querySelectorAll('#screen input[data-bulk-idx]:checked')).map(function (c) {
+      return Number(c.getAttribute('data-bulk-idx'));
+    });
+  }
+  function bulkResultCard(rows) {
+    var box = document.getElementById('bulk-result');
+    if (!box) return;
+    var ok = rows.filter(function (r) { return r.ok; }).length;
+    var bad = rows.length - ok;
+    box.innerHTML = '<div class="card" style="margin-bottom:12px"><div class="cardhead">' + icon('list-checks', 14) +
+      'نتيجة العملية — نجح ' + ok + ' وفشل ' + bad + '</div>' +
+      '<div class="tw" style="margin:0"><table><thead><tr><th>الصف</th><th>النتيجة</th><th>السبب</th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        return '<tr><td>' + txt(r.label || '—') + '</td><td>' + (r.ok ? tg('نجح', 'green') : tg('فشل', 'red')) +
+          '</td><td>' + txt(r.error || '—') + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+  }
+  async function bulkDelete(route) {
+    var map = BULK_MAP[route]; if (!map || !map.entity) return;
+    var idx = bulkSelected();
+    if (!idx.length) { toast('حدد صفاً واحداً على الأقل'); return; }
+    var src = map.src() || [];
+    var ids = idx.map(function (i) { return src[i] ? pk(src[i], ['id']) : null; }).filter(Boolean);
+    if (!ids.length) { toast('مفيش صفوف صالحة للحذف'); return; }
+    if (!confirm('حذف ' + ids.length + ' صف؟')) return;
+    try {
+      var r = await sb.rpc('rpc_bulk_delete', { p_entity: map.entity, p_ids: ids });
+      if (r.error) throw r.error;
+      var d = r.data || {};
+      var res = (d.results || []).map(function (x) {
+        return { label: pk(x, ['label', 'code', 'id']) || '', ok: !!x.ok, error: x.error || '' };
+      });
+      bulkResultCard(res);
+      await loadAll(); buildData(); applyLists();
+    } catch (e) { toast(arErr(e, 'مقدرتش أحذف المحدد، جرّب تاني')); }
+  }
+  async function bulkVoid() {
+    var idx = bulkSelected();
+    if (!idx.length) { toast('حدد فاتورة واحدة على الأقل'); return; }
+    var src = live.invoices || [];
+    var ids = idx.map(function (i) { return src[i] ? pk(src[i], ['id']) : null; }).filter(Boolean);
+    if (!ids.length) { toast('مفيش فواتير صالحة'); return; }
+    var reason = await askReasonP('سبب إلغاء الفواتير المحددة');
+    if (!reason) return;
+    try {
+      var r = await sb.rpc('rpc_bulk_void_invoices', { p_ids: ids, p_reason: reason });
+      if (r.error) throw r.error;
+      var d = r.data || {};
+      var res = (d.results || []).map(function (x) {
+        return { label: pk(x, ['invoice_number', 'label', 'id']) || '', ok: !!x.ok, error: x.error || '' };
+      });
+      bulkResultCard(res);
+      await loadAll(); buildData(); applyLists();
+    } catch (e) { toast(arErr(e, 'مقدرتش ألغي المحدد، جرّب تاني')); }
+  }
+  function bulkDecorate() {
+    var route = bulkRoute();
+    var map = BULK_MAP[route];
+    if (!map) return;
+    var table = document.querySelector('#screen table');
+    if (!table) return;
+    var thead = table.querySelector('thead tr');
+    var tbody = table.querySelector('tbody');
+    if (!thead || !tbody) return;
+    if (!thead.querySelector('.bulk-th')) {
+      var th = document.createElement('th');
+      th.className = 'bulk-th';
+      th.style.width = '38px';
+      th.innerHTML = '<input type="checkbox" id="bulk-all" aria-label="تحديد الكل">';
+      thead.insertBefore(th, thead.firstChild);
+      var all = document.getElementById('bulk-all');
+      if (all) all.onclick = function () {
+        var on = all.checked;
+        [].slice.call(tbody.querySelectorAll('input[data-bulk-idx]')).forEach(function (c) { c.checked = on; });
+      };
+    }
+    [].slice.call(tbody.querySelectorAll('tr')).forEach(function (tr, i) {
+      if (tr.querySelector('input[data-bulk-idx]')) return;
+      var td = document.createElement('td');
+      td.innerHTML = '<input type="checkbox" data-bulk-idx="' + i + '" aria-label="تحديد الصف">';
+      tr.insertBefore(td, tr.firstChild);
+    });
+    if (!document.getElementById('bulk-bar')) {
+      var bar = document.createElement('div');
+      bar.id = 'bulk-bar';
+      bar.className = 'card';
+      bar.style.cssText = 'padding:10px 14px;margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+      bar.innerHTML = '<span class="mut">تحديد متعدد:</span>' +
+        '<button class="b g" id="bulk-clear">إلغاء التحديد</button>' +
+        (map.del ? '<button class="b" id="bulk-del" style="background:var(--red);color:#fff">حذف المحدد</button>' : '') +
+        (map.void ? '<button class="b" id="bulk-void" style="background:var(--red);color:#fff">إلغاء المحدد</button>' : '');
+      var host = table.closest('.tw') || table;
+      host.parentNode.insertBefore(bar, host);
+      var clr = document.getElementById('bulk-clear');
+      if (clr) clr.onclick = function () {
+        [].slice.call(document.querySelectorAll('#screen input[data-bulk-idx]')).forEach(function (c) { c.checked = false; });
+        var a = document.getElementById('bulk-all'); if (a) a.checked = false;
+      };
+      var del = document.getElementById('bulk-del');
+      if (del) del.onclick = function () { bulkDelete(bulkRoute()); };
+      var vd = document.getElementById('bulk-void');
+      if (vd) vd.onclick = function () { bulkVoid(); };
+    }
+    if (!document.getElementById('bulk-result')) {
+      var res = document.createElement('div');
+      res.id = 'bulk-result';
+      var host2 = document.getElementById('bulk-bar');
+      if (host2 && host2.parentNode) host2.parentNode.insertBefore(res, host2);
+    }
+  }
+  function wireBulk() {
+    if (window.__bulkObs) return;
+    var screen = document.getElementById('screen');
+    if (!screen) return;
+    var t = null;
+    window.__bulkObs = new MutationObserver(function () {
+      if (t) clearTimeout(t);
+      t = setTimeout(function () { try { bulkDecorate(); } catch (e) {} }, 120);
+    });
+    window.__bulkObs.observe(screen, { childList: true, subtree: true });
   }
 
   function wirePeriod() {
