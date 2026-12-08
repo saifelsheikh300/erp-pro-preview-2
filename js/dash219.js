@@ -42,7 +42,7 @@
   function html() {
     setTimeout(load, 30);
     return head('لوحة التحكم', 'كل الأرقام من دوال الداتابيز — واللي مش موصول مكتوب عليه كده', bt('تحديث', 'rotate-ccw', 'g', 'data-d219="refresh"')) +
-      '<div class="stats" id="d219-kpi"><div class="card stat"><span class="chip violet">' + ic('activity', 13) + '</span><b>—</b><span class="l">جارٍ التحميل</span></div></div>' +
+      '<div class="stats" id="d219-kpi" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px"><div class="card stat"><span class="chip violet">' + ic('activity', 13) + '</span><b>—</b><span class="l">جارٍ التحميل</span></div></div>' +
       '<div class="grid" id="d219-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start"></div>' +
       '<div id="d219-rest" style="display:grid;gap:12px;margin-top:12px"></div>';
   }
