@@ -2003,7 +2003,13 @@
       return '<tr><td style="overflow-wrap:anywhere"><bdi dir="ltr">' + txt(code) + '</bdi></td><td style="overflow-wrap:anywhere">' + nm + '</td><td style="overflow-wrap:anywhere">' + txt(it.category_name || '—') +
         '</td><td style="overflow-wrap:anywhere">' + txt(it.supplier_name || '—') + '</td><td>' + itpNum(it.quantity) + '</td><td>' + itpNum(it.price) +
         '</td><td>' + itpNum(it.stock_value) + '</td><td>' + low + '</td></tr>';
-    }).join('') : '<tr><td colspan="8"><div style="padding:16px;text-align:center;color:var(--mut)">لا توجد أصناف مطابقة</div></td></tr>';
+    }).join('') : '';
+    if (!ITP.rows.length) {
+      var host = document.getElementById('it-rows');
+      var tbl = host ? host.closest('table') : null;
+      var wrap = tbl ? tbl.parentElement : null;
+      if (wrap) wrap.innerHTML = spEmptyHtml('items', !!(ITP.q || ITP.status));
+    }
     var t = ITP.totals || {};
     var sum = document.getElementById('it-sum');
     if (sum) sum.innerHTML = '<span class="mut">إجمالي الأصناف <b>' + ITP.total + '</b> · إجمالي الكميات <b>' + itpNum(t.quantity || 0) +
@@ -2069,6 +2075,10 @@
     var to = (st.page - 1) * st.size + arr;
     pager.innerHTML = '<span>عرض <bdi dir="ltr">' + from + '–' + to + '</bdi> من ' + st.total + '</span>' +
       '<span class="acts">' + btn('السابق', 'chevron-right', '', 'data-sp="prev"') + btn('التالي', 'chevron-left', '', 'data-sp="next"') + '</span>';
+    if (!arr) {
+      var em = document.querySelector('#tbl .empty2');
+      if (em) em.outerHTML = spEmptyHtml(k, !!(st.q || st.status));
+    }
     var prev = pager.querySelector('[data-sp="prev"]'), next = pager.querySelector('[data-sp="next"]');
     if (prev) { prev.disabled = st.page <= 1; prev.onclick = function () { if (st.page > 1) { st.page--; spLoad(k); } }; }
     if (next) { next.disabled = to >= st.total; next.onclick = function () { if (to < st.total) { st.page++; spLoad(k); } }; }
@@ -2110,6 +2120,31 @@
     spWire(k);
     spLoad(k);
   }
+
+  /* ---------- حالات فاضية مصممة لكل قايمة ---------- */
+  var SP_EMPTY = {
+    invoices: { icon: 'file-text', t: 'مفيش فواتير لسه', d: 'أول فاتورة بيع بتتسجل هنا، وكل الأرقام بتيجي من السيرفر.', cta: ['إنشاء أول فاتورة', 'invoices/new'] },
+    'purchase-orders': { icon: 'shopping-cart', t: 'مفيش أوامر شراء لسه', d: 'ابدأ أمر شراء للموردين عشان تتابع الاستلام والفوترة.', cta: ['إنشاء أول أمر شراء', 'purchase-orders/new'] },
+    customers: { icon: 'users', t: 'مفيش عملاء لسه', d: 'ضيف أول عميل، وبعدها تقدر تعمل فاتورة باسمه.', cta: ['إضافة أول عميل', 'customers/new'] },
+    suppliers: { icon: 'truck', t: 'مفيش موردين لسه', d: 'ضيف الموردين اللي بتشتري منهم عشان أوامر الشراء.', cta: null },
+    items: { icon: 'boxes', t: 'مفيش أصناف لسه', d: 'أضف أصنافك أو استوردها من ملف CSV من شاشة الاستيراد.', cta: null },
+    expenses: { icon: 'wallet', t: 'مفيش مصروفات في الفترة دي', d: 'غيّر الفترة أو سجّل مصروف جديد.', cta: null }
+  };
+  function spEmptyHtml(k, filtered) {
+    var e = SP_EMPTY[k];
+    if (!e) return '<div class="empty2"><span class="chip">' + icon('inbox', 18) + '</span><b>مفيش سجلات</b>جرّب تعديل الفلاتر.</div>';
+    if (filtered) return '<div class="empty2"><span class="chip">' + icon('search', 18) + '</span><b>مفيش نتائج مطابقة</b>جرّب كلمة بحث أقل أو امسح الفلتر.</div>';
+    return '<div class="empty2"><span class="chip">' + icon(e.icon, 18) + '</span><b>' + e.t + '</b>' + e.d +
+      (e.cta ? '<div style="margin-top:14px">' + btn(e.cta[0], 'plus', 'p', 'data-empty-cta="' + e.cta[1] + '"') + '</div>' : '') + '</div>';
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var c = t.closest('[data-empty-cta]');
+    if (!c) return;
+    e.preventDefault(); e.stopPropagation();
+    openRoute(c.getAttribute('data-empty-cta'));
+  }, true);
 
   window.__live = live;
   window.__gate = gate;
