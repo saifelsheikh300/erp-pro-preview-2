@@ -193,7 +193,7 @@
       var isOpen = !!open[g.n];
       var kids = isOpen ? (g.kids || []).map(function (k) { return row(k, i, 0); }).join('') : '';
       return '<div class="mz-grp' + (isOpen ? ' open' : '') + (g.k && active === g.k ? ' on' : '') + '" data-grp="' + i + '">'
-        + ((g.kids && g.kids.length) ? '<span class="lab">' + g.n + '</span>' + svg(g.ic) : svg(g.ic) + '<span class="lab">' + g.n + '</span>')
+        + svg(g.ic) + '<span class="lab">' + g.n + '</span>'
         + (g.soon ? '<span class="mz-soonchip">قريباً</span>' : '')
         + ((g.kids && g.kids.length) ? '<span class="chev">' + svg('<path d="m6 9 6 6 6-6"/>') + '</span>' : '')
         + '</div>' + kids;
