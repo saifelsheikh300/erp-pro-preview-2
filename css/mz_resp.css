@@ -121,3 +121,8 @@ body.drawer-open #mzOverlay{display:block !important; opacity:1 !important; poin
   body.mz .mz-invf .mz-segbar > *{ flex:0 0 auto !important }
   body.mz .mz-invf-tot{ width:100% !important }
 }
+
+/* v11 — tablet (768): quick actions two per row so the hero is not a tower */
+@media (max-width:1100px){
+  body.mz .mz-dash .hero .quick{ flex:0 0 calc(50% - 5px) !important; width:calc(50% - 5px) !important; min-width:0 !important }
+}
