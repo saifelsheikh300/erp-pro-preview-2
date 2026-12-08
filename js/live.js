@@ -2472,7 +2472,8 @@
       '<span class="mut" style="margin-inline-start:auto;font-weight:400">' + (list || []).length + '</span></div>' +
       ((list || []).length ? '<div class="tw" style="margin:0"><table style="width:100%"><thead><tr><th>البند</th><th>الرصيد</th></tr></thead><tbody>' + rows + '</tbody>' +
         '<tfoot><tr style="font-weight:700;background:#f9f9fb"><td>' + totalLbl + '</td><td>' + num2(total) + '</td></tr></tfoot></table></div>'
-        : accEmpty(ic, 'مفيش بنود هنا', 'أرصدة هذا القسم هتظهر أول ما تتسجل.'));
+        : accEmpty(ic, 'مفيش بنود هنا', 'أرصدة هذا القسم هتظهر أول ما تتسجل.')) +
+      '</div>';
   }
   async function bsLoad() {
     var box = document.getElementById('bs-body');
