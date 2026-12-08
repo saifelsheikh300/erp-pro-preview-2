@@ -703,7 +703,7 @@ const PAGES={
  'configuration':{t:'الإعدادات والبيانات الأساسية',html:()=>`<div class="card sec phead"><div class="ptitle"><span class="chip violet">${icon('briefcase')}</span><div><h2>إعدادات المبيعات</h2><small>إدارة إعدادات الوحدة وبياناتها الأساسية من مكان واحد.</small></div></div><div class="sbox" style="margin:0;max-width:240px">${icon('search')}<input id="cfgq" placeholder="البحث في الإعدادات..." aria-label="بحث في الإعدادات"></div></div>
   <h3>إعدادات الوحدة <span class="count">1</span></h3><div class="cards3">${mcard(['settings','إعدادات المبيعات','تهيئة إعدادات المبيعات لهذه الوحدة.','settings','إعداد'])}</div>
   <h3>البيانات الأساسية <span class="count">14</span></h3><div class="cards3">${MASTERS.map(mcard).join('')}</div>`},
- 'settings':{t:'إعدادات المبيعات',up:'configuration',html:()=>`<div class="split"><div class="card side2">${[['shopping-cart','المبيعات'],['truck','المشتريات'],['box','المخزون'],['factory','التصنيع'],['truck','الأسطول'],['receipt','قوالب الضرائب'],['calculator','إعدادات الحسابات'],['users','المستخدمون'],['shield','الأدوار'],['sliders-horizontal','تخصيص'],['bell','الإشعارات'],['sparkles','منجز AI']].map(([i,t],k)=>`<button class="${k?'':'on'}" data-act="${k?'unseen':''}">${icon(i,13)}${t}</button>`).join('')}</div>
+ 'settings':{t:'إعدادات المبيعات',up:'configuration',html:()=>`<div class="split"><div class="card side2">${[['shopping-cart','المبيعات'],['truck','المشتريات'],['box','المخزون'],['factory','التصنيع'],['truck','الأسطول'],['receipt','قوالب الضرائب'],['calculator','إعدادات الحسابات'],['users','المستخدمون'],['shield','الأدوار'],['sliders-horizontal','تخصيص'],['bell','الإشعارات'],['sparkles','منجز AI']].map(([i,t],k)=>`<button class="${k?'':'on'}" data-act="${k?'unseen':''}">${icon(i,13)}${t}</button>`).join('')}<button data-m219backup>${icon('database',13)}النسخ الاحتياطي</button></div>
   <div style="display:flex;flex-direction:column;gap:14px"><div class="card sec"><h4>إعدادات المبيعات</h4><div class="cols">${field('تسمية العميل بـ',select2(['*اسم العميل','تسلسل تلقائي']))}${field('قائمة أسعار البيع الافتراضية',select2(['*أسعار البيع']))}${field('أمر بيع مطلوب',select2(['*لا','نعم']))}${field('إذن تسليم مطلوب',select2(['*لا','نعم']))}</div>
    <div class="acts" style="margin:16px 0">${sw('السماح بأصناف متعددة',1)}${sw('التحقق من سعر البيع')}${sw('الحفاظ على نفس سعر البيع')}</div>${btn('حفظ','save','p','data-act="save"')}</div>
   <div class="card sec"><h4>حدود الائتمان</h4><p class="mut" style="margin-bottom:12px">عند التفعيل يُفحص حد الائتمان في أوامر البيع والفواتير.</p>${sw('استخدام حدود الائتمان',1)}</div>
@@ -970,6 +970,6 @@ const BUY_ROUTES={'الموردون':'suppliers','أوامر الشراء':'purc
 <script src="js/lists219.js?v=3"></script>
 <script src="js/dash219.js?v=4"></script>
 <script src="js/masters219.js?v=2"></script>
-<script src="js/mods219.js?v=10"></script>
+<script src="js/mods219.js?v=11"></script>
 </body>
-    </html>
+</html>
