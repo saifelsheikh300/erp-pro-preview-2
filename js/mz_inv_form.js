@@ -55,13 +55,31 @@
       + '</div><div class="grid4">' + fld('المستودع', 'المخازن', '', true) + '</div></div>';
 
     var rows = items.map(function (it, i) {
-      return '<tr><td>' + (i + 1) + '</td><td>' + esc(it.n || '') + '</td><td>' + (Number(it.q) || 0) + '</td>'
-        + '<td>' + num(it.r) + '</td><td>' + num((Number(it.q) || 0) * (Number(it.r) || 0)) + '</td></tr>';
+      var q = Number(it.q) || 0, rt = Number(it.r) || 0;
+      return '<tr>'
+        + '<td class="c-item"><span class="inpico">' + search + '</span><input disabled value="' + esc(it.n || '') + '"></td>'
+        + '<td class="c-uom"><input disabled value=""></td>'
+        + '<td class="c-qty"><input disabled class="n" value="' + q + '"></td>'
+        + '<td class="c-rate"><input disabled class="n" value="' + num(rt) + '"></td>'
+        + '<td class="c-amt"><span class="curwrap"><i>ج.م.</i><input disabled class="n" value="' + num(q * rt) + '"></span></td>'
+        + '<td class="c-act"><button class="mz-invf-x" title="حذف">&#215;</button></td>'
+        + '</tr>';
     }).join('');
-    var itemsCard = '<div class="mz-card mz-invf-items"><div class="ch"><b>البنود</b></div>'
-      + '<div class="mz-invf-tblwrap"><table class="mz-invf-tbl"><thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>'
-      + '<tbody>' + rows + '</tbody></table></div>'
-      + '<div class="mz-invf-tot"><div><span>الإجمالي الفرعي</span><b>' + num(sub) + ' ج.م.</b></div>'
+
+    var segbar = '<div class="mz-segbar"><button class="sg">خدمة</button><button class="sg">معدل ضريبي</button>'
+      + '<button class="sg">الخصم</button><button class="sg">متكرر</button></div>';
+
+    var itemsCard = '<div class="mz-card mz-invf-items">'
+      + '<div class="mz-invf-sechead"><h2>الأصناف</h2><span class="mz-invf-toggle">تحديث المخزون</span></div>'
+      + '<div class="mz-invf-tblwrap"><table class="mz-invf-tbl"><thead><tr>'
+      + '<th class="c-item">الصنف</th><th class="c-uom">وحدة القياس</th><th class="c-qty">الكمية</th>'
+      + '<th class="c-rate">السعر</th><th class="c-amt">المبلغ</th><th class="c-act"></th>'
+      + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + '<div class="mz-invf-itemsfoot"><button class="mz-invf-b green">مسح</button>'
+      + '<button class="mz-invf-b purple">+ إضافة صنف</button></div></div>';
+
+    var totCard = '<div class="mz-card mz-invf-totcard"><div class="mz-invf-tot">'
+      + '<div><span>الإجمالي الفرعي</span><b>' + num(sub) + ' ج.م.</b></div>'
       + '<div><span>الضريبة (14%)</span><b>' + num(tax) + ' ج.م.</b></div>'
       + '<div class="tot"><span>الإجمالي</span><b>' + num(sub + tax) + ' ج.م.</b></div></div></div>';
 
