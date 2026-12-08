@@ -1,4 +1,4 @@
-/* mz_dash.js v5 — dashboard rebuilt on Saif's prototype, figures read live from Supabase (read-only). */
+/* mz_dash.js v6 — dashboard rebuilt on Saif's prototype, figures read live from Supabase (read-only). */
 (function () {
   var E = window.ERP15 || window.E; if (!E) return;
   var P = 'this_month';
@@ -145,7 +145,7 @@
   function render(D) {
     var greet = new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير';
     var name = 'سيف';
-    var company = (E.companyName && E.companyName()) || 'اسم الشركة';
+    var company = (window.MZCO && window.MZCO.name) ? window.MZCO.name : 'شركتي';
     var head = function (k, t, d) { return '<div class="head"><div><p class="kicker">' + k + '</p><h3>' + t + '</h3></div><p>' + (d || '') + '</p></div>'; };
     var kpi = function (l, v, s) { return '<div class="card kpi"><span>' + l + '</span><b>' + v + '</b><small>' + (s || '') + '</small></div>'; };
     var list = function (t, rows, empty, sub) {
