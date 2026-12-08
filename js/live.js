@@ -488,7 +488,9 @@
       var accs = (r.data || []).filter(function (a) {
         var code = String(a.code || '');
         var nm = String(a.name || '');
-        return /^1\.1\.0/.test(code) || /نقد|بنك|صندوق|خزينة/.test(nm);
+        var isTreasury = /نقد|بنك|صندوق|خزينة/.test(nm);
+        var notTreasury = /العملاء|مدينون|المخزون|العهدة|موردون|دائنون/.test(nm);
+        return isTreasury && !notTreasury;
       });
       if (!accs.length) return;
       sel.innerHTML = '<option value="">اختر الحساب...</option>' + accs.map(function (a) {
