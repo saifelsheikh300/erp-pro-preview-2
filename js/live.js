@@ -1959,11 +1959,11 @@
     var coAddr = ppick(co, ['companyAddress', 'company_address', 'address']);
     var coTax = ppick(co, ['taxNumber', 'tax_number', 'companyTaxNumber', 'vat_number']);
     var rows = (items || []).map(function (it, i) {
-      var nm = ppick(it, ['name', 'item_name', 'product_name', 'variantName', 'variant_name', 'itemName', 'name_override', 'variant_name_override']) || '—';
-      var cd = ppick(it, ['code', 'item_code', 'variantCode', 'variant_code', 'sku']);
-      var q = ppick(it, ['qty', 'quantity', 'qtyEntered', 'qty_entered']);
-      var pr = ppick(it, ['price', 'unitPrice', 'unit_price', 'rate']);
-      var lt = ppick(it, ['lineTotal', 'line_total', 'total', 'amount', 'line_amount']);
+      var nm = ppick(it, ['productName', 'variantName', 'itemName', 'name', 'item_name', 'product_name', 'variant_name', 'name_override', 'variant_name_override']) || '—';
+      var cd = ppick(it, ['variantCode', 'productCode', 'itemCode', 'code', 'item_code', 'variant_code', 'sku']);
+      var q = ppick(it, ['qtyEntered', 'qty', 'quantity', 'qty_entered']);
+      var pr = ppick(it, ['unitPrice', 'price', 'unit_price', 'rate']);
+      var lt = ppick(it, ['amountBase', 'lineTotal', 'line_total', 'total', 'amount', 'line_amount']);
       if (lt === null && q !== null && pr !== null) lt = Number(q) * Number(pr);
       return '<tr><td class="num">' + (i + 1) + '</td><td>' + pesc(nm) + (cd ? '<span class="cd">' + pesc(cd) + '</span>' : '') +
         '</td><td class="num">' + (q === null ? '—' : pn(q)) + '</td><td class="num">' + (pr === null ? '—' : pn(pr)) + '</td><td class="num">' + (lt === null ? '—' : pn(lt)) + '</td></tr>';
