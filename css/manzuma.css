@@ -1451,3 +1451,12 @@ body.mz .mz-inv .mz-inv-tbl{ width:1238px !important; min-width:1238px !importan
 body.mz .mz-inv .mz-inv-tbl th.cb, body.mz .mz-inv .mz-inv-tbl td.cb{ width:44px !important; }
 body.mz .mz-inv .mz-inv-tbl th:nth-child(2), body.mz .mz-inv .mz-inv-tbl td:nth-child(2){ width:210px !important; }
 body.mz .mz-inv .mz-inv-tbl th:nth-child(n+3), body.mz .mz-inv .mz-inv-tbl td:nth-child(n+3){ width:140px !important; }
+/* v83: sidebar group icons purple and on the right of the label; resizable column handles */
+body.mz .mz-side .mz-grp svg{ color:#7c3aed; }
+body.mz .mz-side .mz-grp .lab{ color:#172033; }
+body.mz .mz-side .mz-grp:hover .lab{ color:#172033; }
+body.mz .mz-inv .mz-inv-tbl thead th{ position:relative; }
+body.mz .mz-inv .column-resizer{ position:absolute; top:0; left:-3px; width:7px; height:100%; cursor:col-resize;
+  background:transparent; z-index:2; }
+body.mz .mz-inv .column-resizer:hover{ background:rgba(124,58,237,.18); }
+body.mz.mz-col-resizing, body.mz.mz-col-resizing *{ cursor:col-resize !important; user-select:none; }
