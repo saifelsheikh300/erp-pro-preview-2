@@ -236,6 +236,10 @@
         rpc: 'rpc_hr_transfer_save', idArg: 'p_id',
         rowMap: { p_employee_id: 'employeeId', p_to_department_id: 'toDepartmentId', p_to_grade_id: 'toGradeId',
           p_effective_date: 'effectiveDate', p_reason: 'reason', p_status: 'status', p_notes: 'notes' },
+        validate: function (p) {
+          if (!p.p_to_department_id && !p.p_to_grade_id) return 'لازم تختار قسم أو درجة واحدة على الأقل — الداتابيز بترفض تنقل من غيرهم.';
+          return null;
+        },
         fields: [['p_employee_id', 'الموظف', 'select:employees', 'req'], ['p_to_department_id', 'إلى قسم', 'select:departments'],
         ['p_to_grade_id', 'إلى درجة', 'select:grades'], ['p_effective_date', 'تاريخ التنفيذ', 'date', 'req'],
         ['p_status', 'الحالة', 'select:hrStatus'], ['p_reason', 'السبب', 'area'], ['p_notes', 'ملاحظات', 'area']]
@@ -375,6 +379,17 @@
         { name: 'post', icon: 'save', label: 'صرف', title: 'صرف التسوية (بيعمل القيد)', rpc: 'rpc_hr_eos_post', idArg: 'p_settlement_id',
           fields: [['p_entry_date', 'تاريخ القيد', 'date'], ['p_payment_account', 'حساب الدفع', 'text']] }
       ]
+    },
+    'items': {
+      rpc: 'rpc_items_list', t: 'الأصناف', icon: 'boxes',
+      emptyT: 'لا توجد أصناف', emptyD: 'مفيش أصناف مطابقة. جرّب بحث تاني أو شيل فلتر النواقص.',
+      cols: [['product_code', 'كود الصنف'], ['product_name', 'الاسم'], ['warehouse_name', 'المخزن'],
+      ['quantity', 'الكمية', 'num2'], ['price', 'سعر البيع', 'money'], ['stock_value', 'القيمة', 'money'],
+      ['status', 'الحالة', 'arstatus'], ['is_low_stock', 'ناقص', 'flag']],
+      switchParam: 'p_low_stock', switchLabel: 'النواقص بس',
+      totals: [['quantity', 'إجمالي الكمية'], ['stock_value', 'قيمة المخزون', 'money'], ['low_stock_count', 'أصناف ناقصة']],
+      links: [['مراكز التكلفة', 'cost-centers']],
+      detail: { row: true }
     },
     'cost-centers': {
       rpc: 'rpc_cost_centers_list', t: 'مراكز التكلفة', icon: 'calculator',
@@ -646,6 +661,14 @@
     if (v === null || v === undefined || v === '') return '—';
     if (type === 'money') return money(v);
     if (type === 'time') return esc(String(v).slice(0, 5));
+    if (type === 'num2') return Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    if (type === 'arstatus') {
+      var st = { active: 'مفعّل', inactive: 'موقوف', draft: 'مسودة', archived: 'مؤرشف' };
+      var lbl = st[String(v || '').toLowerCase()] || (v ? String(v) : '—');
+      var cls = String(v || '').toLowerCase() === 'active' ? 'green' : (String(v || '').toLowerCase() === 'inactive' ? 'red' : 'blue');
+      return '<span class="tag2 ' + cls + '">' + esc(lbl) + '</span>';
+    }
+    if (type === 'flag') return v ? '<span class="tag2 red">ناقص</span>' : '—';
     if (type === 'pct') return Number(v || 0) + '%';
     if (type === 'int') return Number(v || 0).toLocaleString('en-US');
     if (typeof v === 'object') return '—';
@@ -729,6 +752,8 @@
         '<span class="mut">من</span><input class="ctl" type="date" id="m219from" value="' + esc(s.from || '') + '" style="height:30px">' +
         '<span class="mut">إلى</span><input class="ctl" type="date" id="m219to" value="' + esc(s.to || '') + '" style="height:30px">' +
         '</div></div>' : '') +
+      (m.switchParam ? '<div class="bar2" style="margin-top:-4px"><label style="display:flex;gap:6px;align-items:center;font-size:11.5px;cursor:pointer">' +
+        '<input type="checkbox" id="m219sw"' + (s.sw ? ' checked' : '') + '><span>' + esc(m.switchLabel || 'فلتر') + '</span></label></div>' : '') +
       (m.openFilter ? '<div class="bar2" style="margin-top:-4px"><label style="display:flex;gap:6px;align-items:center;font-size:11.5px;cursor:pointer">' +
         '<input type="checkbox" id="m219open"' + (s.openOnly ? ' checked' : '') + '><span>السلف المفتوحة بس</span></label></div>' : '') +
       (m.yearFilter ? '<div class="bar2" style="margin-top:-4px"><div style="display:flex;gap:8px;align-items:center;font-size:11.5px">' +
@@ -763,6 +788,7 @@
         if (e.target.closest('.ck') || e.target.closest('[data-m219edit]') || e.target.closest('[data-m219op]')) return;
         var m = MODULES[key];
         if (!m.detail) return;
+        if (m.detail.row) { showItemDetail(key, tr.getAttribute('data-mid')); return; }
         openDetail(key, tr.getAttribute('data-mid'));
       });
     });
@@ -780,6 +806,7 @@
       if (s.search) args.p_search = s.search;
       if (s.status && s.status !== 'الكل') args[m.filterParam || 'p_status'] = s.status;
       if (m.openFilter && s.openOnly) args.p_open_only = true;
+      if (m.switchParam && s.sw) args[m.switchParam] = true;
       if (m.yearFilter) {
         var yv = s.year || String(new Date().getFullYear());
         if (yv !== 'all') args.p_year = Number(yv);
@@ -833,6 +860,8 @@
         s.status = b.getAttribute('data-m219st'); s.page = 1; load(key);
       });
     });
+    var swEl = document.getElementById('m219sw');
+    if (swEl) swEl.addEventListener('change', function () { s.sw = swEl.checked; s.page = 1; load(key); });
     var opEl = document.getElementById('m219open');
     if (opEl) opEl.addEventListener('change', function () { s.openOnly = opEl.checked; s.page = 1; load(key); });
     var yEl = document.getElementById('m219year');
@@ -943,6 +972,10 @@
         errBox.style.display = 'block';
         errBox.textContent = 'مطلوب: ' + missing.join('، ');
         return;
+      }
+      if (typeof m.save.validate === 'function') {
+        var vmsg = m.save.validate(payload);
+        if (vmsg) { errBox.style.display = 'block'; errBox.textContent = vmsg; return; }
       }
       okBtn.disabled = true;
       window.__sb.rpc(m.save.rpc, payload).then(function (r) {
@@ -1825,6 +1858,7 @@
   LABEL2KEY['التعيين'] = 'hr-offers';
   LABEL2KEY['إنهاء الخدمة'] = 'hr-eos';
   LABEL2KEY['مراكز التكلفة'] = 'cost-centers';
+  LABEL2KEY['الأصناف'] = 'items';
 
   /* ===== أرصدة الإجازات: عرض + تسوية + إقفال سنة ===== */
   var LB_COLS = [['employeeName', 'الموظف'], ['departmentName', 'القسم'], ['leaveTypeName', 'نوع الإجازة'],
@@ -2004,6 +2038,52 @@
       printHtml('fn_bank_sheet_html', { p_month_label: m }, 'كشف البنك — ' + m);
     });
     run();
+  }
+
+  /* ===== تفاصيل الصنف من صف القايمة (مفيش دالة get للصنف) ===== */
+  function showItemDetail(key, id) {
+    var m = MODULES[key], s = st(key);
+    var r = (s.rows || []).filter(function (x) { return String(x.id || x.variant_code || x.product_code) === String(id); })[0];
+    if (!r) return;
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    window.__m219cur = key;
+    function kv(l, v, type) {
+      var inner = (type === 'money') ? money(v) : fmtCell(v, type);
+      return '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #f0f0f3;font-size:12px">' +
+        '<span class="mut">' + esc(l) + '</span><span style="font-weight:600">' + inner + '</span></div>';
+    }
+    function card(t, ic, body) {
+      return '<div class="card" style="padding:12px 14px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">' +
+        '<span class="chip violet">' + icon(ic, 13) + '</span><b style="font-size:12.5px">' + esc(t) + '</b></div>' + body + '</div>';
+    }
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>' + esc(r.product_name || 'صنف') + '</h2>' +
+      '<span class="count">' + esc(r.product_code || '') + '</span></div>' +
+      '<div class="acts">' + btn('رجوع', 'arrow-right', 'g', 'data-itemback') + '</div></div>' +
+      '<div class="stats">' +
+      '<div class="card stat"><span class="chip violet">' + icon('boxes', 13) + '</span><b>' + fmtCell(r.quantity, 'num2') + '</b><span class="l">الكمية</span></div>' +
+      '<div class="card stat"><span class="chip violet">' + icon('calculator', 13) + '</span><b>' + money(r.stock_value) + '</b><span class="l">قيمة المخزون</span></div>' +
+      '<div class="card stat"><span class="chip violet">' + icon('banknote', 13) + '</span><b>' + money(r.price) + '</b><span class="l">سعر البيع</span></div>' +
+      '<div class="card stat"><span class="chip violet">' + icon('file-text', 13) + '</span><b>' + money(r.cost) + '</b><span class="l">التكلفة</span></div>' +
+      '</div>' +
+      '<div class="cols" style="--n:2;margin-top:10px">' +
+      card('الكود والتصنيف', 'boxes',
+        kv('كود الصنف', r.product_code) + kv('كود المتغير', r.variant_code) + kv('وصف المتغير', r.variant_label) +
+        kv('الفئة', r.category_name) + kv('الفئة الفرعية', r.sub_category_name) + kv('الباركود', r.barcode) +
+        kv('له متغيرات', r.has_variants, 'bool')) +
+      card('المخزون', 'boxes',
+        kv('المخزن', r.warehouse_name) + kv('الكمية', r.quantity, 'num2') + kv('قيمة المخزون', r.stock_value, 'money') +
+        kv('حد النواقص', r.reorder_point, 'num2') + kv('حد التنبيه', r.low_stock_threshold, 'num2') +
+        kv('ناقص', r.is_low_stock, 'bool')) +
+      card('الأسعار والوحدة', 'banknote',
+        kv('سعر البيع', r.price, 'money') + kv('سعر القايمة', r.item_price, 'money') + kv('التكلفة', r.cost, 'money') +
+        kv('الوحدة', r.uom) + kv('وحدة بديلة', r.alt_uom) + kv('معامل التحويل', r.alt_factor, 'num2')) +
+      card('المورد والحالة', 'user-cog',
+        kv('المورد', r.supplier_name) + kv('الحالة', r.status, 'arstatus') + kv('آخر تحديث', String(r.updated_at || '').slice(0, 10)) +
+        kv('رابط الصورة', r.image_url)) +
+      '</div>';
+    var back = scr.querySelector('[data-itemback]');
+    if (back) back.addEventListener('click', function () { show(key); });
   }
 
   async function eosSettleModal(refresh) {
