@@ -51,6 +51,20 @@
     return out.map(function (v) { return Math.round(v); });
   }
 
+
+  async function loadUser() {
+    try {
+      var u = await sb.auth.getUser();
+      var id = u.data && u.data.user && u.data.user.id;
+      var p = await sb.from('profiles').select('full_name,username,role').eq('id', id).single();
+      var st = await sb.from('settings').select('key,value');
+      var company = '';
+      (st.data || []).forEach(function (r) { if (/^(companyName|company_name|brandName|company)$/.test(r.key)) company = r.value; });
+      window.LIVE.user = { name: (p.data && p.data.full_name) || '', company: company || '' };
+      window.__profile = p.data || null;
+    } catch (e) { console.warn('user', e); }
+  }
+
   async function loadAll() {
     live.months = months12();
     var res = await Promise.all([
@@ -257,6 +271,7 @@
     var s = await sb.auth.getSession();
     if (!s.data || !s.data.session) { gate(); return; }
     try {
+      await loadUser();
       await loadAll();
       buildData();
       applyLists();
