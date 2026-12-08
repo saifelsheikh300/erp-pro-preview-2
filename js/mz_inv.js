@@ -29,10 +29,11 @@
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function num(v) { var n = Number(v) || 0; return n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
   function amt(r) {
+    if (r && r.total != null && r.total !== '') return Number(r.total) || 0;
     if (typeof E.amt === 'function') { try { return Number(E.amt(r)) || 0; } catch (e) {} }
     return (r.items || []).reduce(function (s, it) { return s + (Number(it.q) || 0) * (Number(it.r) || 0); }, 0);
   }
-  function docNo(r) { var n = String(r.no || r.id || ''); return /^ACC-/.test(n) ? n : 'ACC-' + n; }
+  function docNo(r) { var n = String(r.no || r.id || ''); return /^(ACC-|INV-)/.test(n) ? n : 'ACC-' + n; }
   function dateAr(d) {
     if (!d) return '—';
     var dt = new Date(d); if (isNaN(dt)) return esc(d);
@@ -51,10 +52,38 @@
   }
   var state = { tab: '', q: '', range: 'all', sort: null, pop: '' };
 
+  var LIVE = null;
+  async function loadLiveInvoices() {
+    var c = (typeof supabaseClient !== 'undefined') ? supabaseClient : null;
+    if (!c) throw new Error('لا توجد طبقة اتصال بقاعدة البيانات.');
+    var s = await c.auth.getSession();
+    if (!s || !s.data || !s.data.session) return { noAuth: true };
+    var r = await c.from('invoices').select('*').order('invoice_date', { ascending: false });
+    if (r.error) throw r.error;
+    var today = new Date();
+    return { rows: (r.data || []).map(function (x) {
+      var rem = Number(x.remaining) || 0, tot = Number(x.total) || 0, pd = Number(x.paid) || 0;
+      var st = String(x.doc_status || '') === 'draft' ? 'draft'
+        : (rem <= 0 && tot > 0 ? 'paid'
+          : (pd > 0 ? 'partial' : (x.due_date && new Date(x.due_date) < today ? 'overdue' : 'unpaid')));
+      return { id: x.id, no: x.invoice_number, customer: x.customer_name || '—', status: st,
+        channel: 'يدوي', date: x.invoice_date, due: x.due_date, total: tot, paid: pd, remain: rem, raw: x };
+    }) };
+  }
+
   E.mzInvoices = function () {
     var app = document.getElementById('app'); if (!app) return;
-    var S = E.store || {};
-    var all = (S.invoices || []).slice();
+    if (!LIVE) {
+      app.innerHTML = '<div style="padding:44px;text-align:center;color:#667085;font-size:13px">جارٍ تحميل الفواتير من قاعدة البيانات…</div>';
+      loadLiveInvoices().then(function (res) {
+        if (res && res.noAuth) { app.innerHTML = '<div style="padding:44px;text-align:center;font-size:13px;color:#b45309">سجّل الدخول لعرض فواتيرك من قاعدة البيانات — لا تُعرض أرقام تجريبية.</div>'; return; }
+        LIVE = res.rows; E.mzInvoices();
+      }).catch(function (e) {
+        app.innerHTML = '<div style="padding:44px;text-align:center;font-size:13px;color:#b91c1c">تعذّر تحميل الفواتير: ' + esc(e && e.message || e) + '</div>';
+      });
+      return;
+    }
+    var all = LIVE.slice();
     var total = all.reduce(function (s, r) { return s + amt(r); }, 0);
     var draft = all.filter(function (r) { return r.status === 'draft'; }).reduce(function (s, r) { return s + amt(r); }, 0);
     var over = all.filter(function (r) { return r.status === 'overdue'; }).reduce(function (s, r) { return s + amt(r); }, 0);
