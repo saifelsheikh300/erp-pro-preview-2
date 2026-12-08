@@ -47,11 +47,50 @@
       empty: 'لا يوجد مستفيدون مسجّلون في قاعدة البيانات بعد.'
     },
     currencies: {
-      title: 'العملات وأسعار الصرف', table: 'currencies', order: 'code',
-      cols: [['code', 'الكود', 'text'], ['name', 'العملة', 'text'], ['is_base', 'عملة أساسية', 'flag']],
-      search: ['code', 'name'], sum: null, dateCol: null,
-      extra: [['is_base', 'عملات أساسية']],
-      empty: 'لا توجد عملات مسجّلة في قاعدة البيانات بعد.'
+      title: 'العملات وأسعار الصرف',
+      tables: [
+        { label: 'العملات', table: 'currencies', order: 'code',
+          cols: [['code', 'الكود', 'text'], ['name', 'العملة', 'text'], ['is_base', 'عملة أساسية', 'flag']],
+          search: ['code', 'name'], empty: 'لا توجد عملات مسجّلة في قاعدة البيانات بعد.' },
+        { label: 'أسعار الصرف', table: 'exchange_rates', order: 'rate_date',
+          cols: [['currency_code', 'العملة', 'text'], ['rate_date', 'التاريخ', 'date'], ['rate_to_base', 'السعر مقابل العملة الأساسية', 'num']],
+          search: ['currency_code'], empty: 'لا توجد أسعار صرف مسجّلة في قاعدة البيانات بعد.' }
+      ]
+    },
+    checks: {
+      title: 'الشيكات', table: 'checks', order: 'due_date',
+      cols: [['check_number', 'رقم الشيك', 'text'], ['party_name', 'الجهة', 'text'], ['bank_name', 'البنك', 'text'], ['due_date', 'الاستحقاق', 'date'], ['amount', 'المبلغ', 'money'], ['status', 'الحالة', 'text']],
+      search: ['check_number', 'party_name', 'bank_name', 'status', 'notes'], sum: 'amount', dateCol: 'due_date',
+      empty: 'لا توجد شيكات مسجّلة في قاعدة البيانات بعد.'
+    },
+    otherrevenue: {
+      title: 'الإيرادات الأخرى', table: 'other_revenue', order: 'source',
+      cols: [['description', 'البيان', 'text'], ['source', 'المصدر', 'text'], ['amount', 'المبلغ', 'money']],
+      search: ['description', 'source'], sum: 'amount', dateCol: null,
+      empty: 'لا توجد إيرادات أخرى مسجّلة في قاعدة البيانات بعد.'
+    },
+    advancesloans: {
+      title: 'القروض والسلف',
+      tables: [
+        { label: 'السلف', table: 'advances', order: 'amount',
+          cols: [['notes', 'البيان', 'text'], ['amount', 'المبلغ', 'money']],
+          search: ['notes'], empty: 'لا توجد سلف مسجّلة في قاعدة البيانات بعد.' },
+        { label: 'القروض', table: 'loans', order: 'name',
+          cols: [['name', 'اسم القرض', 'text'], ['created_at', 'تاريخ التسجيل', 'date']],
+          search: ['name'], empty: 'لا توجد قروض مسجّلة في قاعدة البيانات بعد.' }
+      ]
+    },
+    openingbalances: {
+      title: 'أرصدة أول مدة', table: 'opening_balances', order: 'created_at',
+      cols: [['description', 'البيان', 'text'], ['amount', 'المبلغ', 'money'], ['created_at', 'تاريخ التسجيل', 'date']],
+      search: ['description'], sum: 'amount', dateCol: 'created_at',
+      empty: 'لا توجد أرصدة أول مدة مسجّلة في قاعدة البيانات بعد.'
+    },
+    promotions: {
+      title: 'الترقيات', table: 'promotions', order: 'name',
+      cols: [['name', 'الاسم', 'text'], ['notes', 'ملاحظات', 'text'], ['created_at', 'تاريخ التسجيل', 'date']],
+      search: ['name', 'notes'], sum: null, dateCol: 'created_at',
+      empty: 'لا توجد ترقيات مسجّلة في قاعدة البيانات بعد.'
     },
     pettycash: {
       title: 'عهد الموظفين', table: 'petty_cash', order: 'type',
@@ -81,9 +120,41 @@
     if (!c) throw new Error('لا توجد طبقة اتصال بقاعدة البيانات.');
     var s = await c.auth.getSession();
     if (!s || !s.data || !s.data.session) return { noAuth: true };
+    if (cfg.tables) {
+      var out = [];
+      for (var i = 0; i < cfg.tables.length; i++) {
+        var t = cfg.tables[i];
+        var rr = await c.from(t.table).select('*');
+        if (rr.error) throw rr.error;
+        out.push({ label: t.label, table: t.table, rows: (rr.data || []).filter(function (x) { return !x.deleted_at; }) });
+      }
+      return { sections: out };
+    }
     var r = await c.from(cfg.table).select('*');
     if (r.error) throw r.error;
     return { rows: (r.data || []).filter(function (x) { return !x.deleted_at; }) };
+  }
+
+  function cellHtml(v, kind) {
+    if (kind === 'money') return num(v) + ' ج.م.';
+    if (kind === 'date') return dateAr(v);
+    if (kind === 'num') return num(v);
+    if (kind === 'flag') return (v === true || v === 'true')
+      ? '<span class="mz-chip" style="color:#15803d;border-color:#15803d">نعم</span>'
+      : '<span class="mz-chip" style="color:#98a2b3;border-color:#e4e7ec">لا</span>';
+    return (v == null || v === '') ? '—' : esc(v);
+  }
+
+  function tableHtml(cols, rows, emptyText, colspanEmpty) {
+    var body = rows.map(function (r) {
+      return '<tr>' + cols.map(function (cc, i) {
+        return '<td' + (i === 0 ? ' style="font-weight:600"' : '') + '>' + cellHtml(r[cc[0]], cc[2]) + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    var emptyRow = '<tr><td colspan="' + cols.length + '" style="text-align:center;color:#98a2b3;padding:26px;font-size:13px">' + emptyText + '</td></tr>';
+    return '<div class="mz-inv-wrap"><table class="mz-inv-tbl mz-gen-tbl" style="min-width:0;width:100%"><thead><tr>'
+      + cols.map(function (cc) { return '<th>' + esc(cc[1]) + '</th>'; }).join('')
+      + '</tr></thead><tbody>' + (body || emptyRow) + '</tbody></table></div>';
   }
 
   var ICONS = {
@@ -110,6 +181,40 @@
         return;
       }
       var st = state[key];
+
+      if (cfg.tables) {
+        var secs = LIVE[key].sections;
+        var ic2 = ICONS.doc;
+        var headM = '<div class="mz-inv-head"><div class="rh"><h1>' + esc(cfg.title) + '</h1><span class="cnt">' + secs.reduce(function (n, x) { return n + x.rows.length; }, 0) + '</span><span class="ic">' + ic2 + '</span></div><div class="lh"></div></div>';
+        var toolsM = '<div class="mz-inv-tools"><div class="mz-isearch">' + ICONS.mag + '<input type="text" placeholder="بحث…" value="' + esc(st.q) + '"></div></div>';
+        var bodyM = secs.map(function (sec, si) {
+          var t = cfg.tables[si];
+          var rows = sec.rows.filter(function (r) {
+            if (!st.q) return true;
+            var q = st.q.toLowerCase();
+            return t.search.some(function (f) { return String(r[f] == null ? '' : r[f]).toLowerCase().indexOf(q) >= 0; });
+          });
+          if (t.order) rows = rows.slice().sort(function (a, b) { return String(a[t.order] || '').localeCompare(String(b[t.order] || '')); });
+          var total = rows.reduce(function (s2, r) { return s2 + (Number(r.amount != null ? r.amount : (r.rate_to_base || 0)) || 0); }, 0);
+          return '<div style="margin:0 0 18px"><div style="display:flex;align-items:center;gap:10px;margin:0 0 8px"><h3 style="margin:0;font-size:15px;font-weight:700">' + esc(sec.label) + '</h3>'
+            + '<span class="mz-chip" style="color:#667085;border-color:#e4e7ec">' + sec.rows.length + ' سجل</span>'
+            + (sec.table === 'advances' || sec.table === 'loans' ? '' : '')
+            + '</div>' + tableHtml(t.cols, rows, esc(t.empty), t.cols.length) + '</div>';
+        }).join('');
+        var fixM = '<style>'
+          + 'body.mz .mz-inv .mz-gen-tbl{ width:100% !important; min-width:0 !important; table-layout:auto !important }'
+          + 'body.mz .mz-inv .mz-gen-tbl th:nth-child(n), body.mz .mz-inv .mz-gen-tbl td:nth-child(n){ width:auto !important; white-space:nowrap }'
+          + 'body.mz .mz-inv .mz-gen-tbl th:nth-child(1){ width:26% !important }'
+          + '</style>';
+        app.innerHTML = fixM + '<div class="e15-page mz-page mz-inv" data-mzpage="' + key + '">' + headM + toolsM + bodyM + '</div>';
+        var inpM = app.querySelector('.mz-isearch input');
+        if (inpM) inpM.addEventListener('input', function () {
+          st.q = inpM.value; var pos = inpM.selectionStart; render();
+          var n3 = app.querySelector('.mz-isearch input'); if (n3) { n3.focus(); try { n3.setSelectionRange(pos, pos); } catch (e) {} }
+        });
+        return;
+      }
+
       var all = LIVE[key];
       var rows = all.filter(function (r) {
         if (!st.q) return true;
@@ -137,23 +242,7 @@
       kpis += '</div>';
 
       var tools = '<div class="mz-inv-tools"><div class="mz-isearch">' + ICONS.mag + '<input type="text" placeholder="بحث…" value="' + esc(st.q) + '"></div></div>';
-      var body = rows.map(function (r) {
-        return '<tr data-gid="' + esc(r.id) + '">' + cfg.cols.map(function (cc) {
-          var v = r[cc[0]], kind = cc[2];
-          var out;
-          if (kind === 'money') out = num(v) + ' ج.م.';
-          else if (kind === 'date') out = dateAr(v);
-          else if (kind === 'flag') out = (v === true || v === 'true') ? '<span class="mz-chip" style="color:#15803d;border-color:#15803d">نعم</span>' : '<span class="mz-chip" style="color:#98a2b3;border-color:#e4e7ec">لا</span>';
-          else out = (v == null || v === '') ? '—' : esc(v);
-          var style = cc === cfg.cols[0] ? ' style="font-weight:600"' : '';
-          return '<td' + style + '>' + out + '</td>';
-        }).join('') + '</tr>';
-      }).join('');
-      var emptyRow = '<tr><td colspan="' + cfg.cols.length + '" style="text-align:center;color:#98a2b3;padding:26px;font-size:13px">'
-        + (all.length ? 'لا يوجد سجل مطابق للبحث.' : esc(cfg.empty)) + '</td></tr>';
-      var table = '<div class="mz-inv-wrap"><table class="mz-inv-tbl mz-gen-tbl" style="min-width:0;width:100%"><thead><tr>'
-        + cfg.cols.map(function (cc) { return '<th>' + esc(cc[1]) + '</th>'; }).join('')
-        + '</tr></thead><tbody>' + (body || emptyRow) + '</tbody></table></div>';
+      var table = tableHtml(cfg.cols, rows, esc(all.length ? 'لا يوجد سجل مطابق للبحث.' : cfg.empty), cfg.cols.length);
       var fix = '<style>'
         + 'body.mz .mz-inv .mz-gen-tbl{ width:100% !important; min-width:0 !important; table-layout:auto !important }'
         + 'body.mz .mz-inv .mz-gen-tbl th:nth-child(n), body.mz .mz-inv .mz-gen-tbl td:nth-child(n){ width:auto !important; white-space:nowrap }'
