@@ -453,6 +453,94 @@
         '</td><td><bdi dir="ltr">' + expMoney(pk(r, ['amount', 'total', 'value'])) + '</bdi></td></tr>';
     }).join('');
   }
+  /* ---------- ربط فورم المصروف النقدي بالدوال الحقيقية ---------- */
+  function ceField(label) {
+    var wrap = [].slice.call(document.querySelectorAll('#screen .field, #screen .field2, #screen label'));
+    for (var i = 0; i < wrap.length; i++) {
+      var t = (wrap[i].textContent || '');
+      if (t.indexOf(label) >= 0) {
+        var c = wrap[i].querySelector('input, select, textarea');
+        if (c) return c;
+      }
+    }
+    return null;
+  }
+  async function ceFillCategories() {
+    var sel = ceField('حساب المصروف');
+    if (!sel || sel.tagName !== 'SELECT' || sel.dataset.live) return;
+    try {
+      var r = await sb.rpc('rpc_expense_categories', {});
+      if (r.error) throw r.error;
+      var rows = (r.data && r.data.rows) || [];
+      if (!rows.length) return;
+      sel.innerHTML = '<option value="">اختر حساباً...</option>' + rows.map(function (c) {
+        var v = pk(c, ['category', 'name', 'code']) || '';
+        return '<option value="' + txt(v) + '">' + txt(v) + '</option>';
+      }).join('');
+      sel.dataset.live = '1';
+    } catch (e) { try { console.error('[ERP] expense categories: ' + (e && e.message ? e.message : e)); } catch (_) {} }
+  }
+  async function ceFillTreasury() {
+    var sel = ceField('تم الدفع من');
+    if (!sel || sel.tagName !== 'SELECT' || sel.dataset.live) return;
+    try {
+      var r = await sb.from('accounts').select('id,code,name,type');
+      var accs = (r.data || []).filter(function (a) {
+        var code = String(a.code || '');
+        var nm = String(a.name || '');
+        return /^1\.1\.0/.test(code) || /نقد|بنك|صندوق|خزينة/.test(nm);
+      });
+      if (!accs.length) return;
+      sel.innerHTML = '<option value="">اختر الحساب...</option>' + accs.map(function (a) {
+        return '<option value="' + a.id + '">' + txt((a.code ? a.code + ' — ' : '') + (a.name || '')) + '</option>';
+      }).join('');
+      sel.dataset.live = '1';
+    } catch (e) { try { console.error('[ERP] treasury: ' + (e && e.message ? e.message : e)); } catch (_) {} }
+  }
+  async function ceSave() {
+    var amountEl = ceField('المبلغ');
+    var catEl = ceField('حساب المصروف');
+    var payEl = ceField('تم الدفع من');
+    var dateEl = ceField('التاريخ');
+    var descEl = ceField('الوصف');
+    var amount = Number((amountEl || {}).value || 0);
+    var cat = (catEl || {}).value || '';
+    var treasury = (payEl || {}).value || '';
+    if (!(amount > 0)) { toast('اكتب مبلغ أكبر من صفر'); return; }
+    if (!cat) { toast('اختر حساب المصروف'); return; }
+    if (!treasury) { toast('اختر الحساب اللي اتدفع منه'); return; }
+    var dt = (dateEl || {}).value || new Date().toISOString().slice(0, 10);
+    var iso = new Date(dt + 'T12:00:00').toISOString();
+    try {
+      var r = await sb.rpc('rpc_add_expense', {
+        p_main_category: cat,
+        p_amount: amount,
+        p_expense_date: iso,
+        p_description: (descEl || {}).value || null,
+        p_payment_method: 'نقدي',
+        p_treasury_account_id: treasury,
+        p_entry_date: dt
+      });
+      if (r.error) throw r.error;
+      toast('تم تسجيل المصروف');
+      if (amountEl) amountEl.value = '';
+      if (descEl) descEl.value = '';
+      await loadExpenses();
+    } catch (e) { toast(arErr(e, 'مقدرتش أسجّل المصروف، جرّب تاني')); }
+  }
+  function ceWire() {
+    var btn = [].slice.call(document.querySelectorAll('#screen button')).filter(function (b) {
+      return (b.getAttribute('data-act') === 'expense') || /تسجيل المصروف/.test(b.textContent || '');
+    })[0];
+    if (!btn || btn.dataset.live) return;
+    btn.dataset.live = '1';
+    btn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ceSave();
+    }, true);
+  }
+
   function wireExpenses() {
     var ce = (typeof PAGES !== 'undefined') ? PAGES['cash-expense'] : null;
     if (!ce || ce.__wired) return;
@@ -469,6 +557,9 @@
           EXP.cat = (document.getElementById('exp-cat') || {}).value || '';
           loadExpenses();
         };
+        ceFillCategories();
+        ceFillTreasury();
+        ceWire();
         loadExpenses();
       }, 30);
       return out + expListHtml();
