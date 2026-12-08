@@ -65,15 +65,36 @@
     } catch (e) { console.warn('user', e); }
   }
 
+  var LOAD_ERRORS = [];
+  function loadFailed() {
+    if (!LOAD_ERRORS.length) return;
+    try { toast('مقدرتش أحمّل البيانات، جرّب تاني'); } catch (e) {}
+    LOAD_ERRORS = [];
+  }
+  async function rl(fn, params) {
+    try {
+      var r = await sb.rpc(fn, params || {});
+      if (r.error) throw r.error;
+      var d = r.data || {};
+      var rows = d.rows || d.orders || d.notes || d.list || [];
+      live.totals = live.totals || {};
+      live.totals[fn] = d.totals || { count: d.total != null ? d.total : rows.length };
+      return rows;
+    } catch (e) {
+      LOAD_ERRORS.push(fn);
+      try { console.error('[ERP] ' + fn + ': ' + (e && e.message ? e.message : e)); } catch (_) {}
+      return [];
+    }
+  }
   async function loadAll() {
     live.months = months12();
     var res = await Promise.all([
-      q('customers', { order: 'name', asc: true }),
-      q('suppliers', { order: 'name', asc: true }),
-      q('invoices', { order: 'invoice_date' }),
-      q('purchase_orders', { order: 'order_date' }),
-      q('purchase_invoices', { order: 'invoice_date' }),
-      q('purchase_receipts', { order: 'id' }),
+      rl('rpc_customers_list'),
+      rl('rpc_suppliers_list'),
+      rl('rpc_invoices_list'),
+      rl('rpc_purchase_orders_list'),
+      rl('rpc_purchase_invoices_list'),
+      rl('rpc_purchase_receipts_list'),
       q('products', { order: 'id', limit: 5000 }),
       q('accounts', { order: 'code', asc: true, limit: 500 }),
       q('journal_lines', { order: 'id', limit: 5000 }),
@@ -89,6 +110,7 @@
       (all.data || []).forEach(function (s) { live.suppliersById[s.id] = s.name; });
     } catch (e) {}
     live.suppliers.forEach(function (s) { live.suppliersById[s.id] = s.name; });
+    loadFailed();
   }
 
   function ledgerBy(type) {
@@ -627,7 +649,7 @@
   function invLineRow() {
     return '<tr><td style="min-width:300px"><select class="ctl" data-item style="min-width:290px;max-width:100%">' + itemOptions() + '</select></td>' +
       '<td><input class="ctl" type="number" min="0" step="0.01" value="1" data-qty></td>' +
-      '<td><input class="ctl" type="number" min="0" step="0.01" value="0" data-price></td>' +
+      '<td><input class="ctl" type="number" min="0" step="0.01" value="" placeholder="0.00" data-price></td>' +
       '<td data-lt><bdi dir="ltr">0.00</bdi></td>' +
       '<td><button class="b sq" data-act="rm" aria-label="حذف البند">✕</button></td></tr>';
   }
@@ -844,7 +866,11 @@
       var tr = sel.closest('tr');
       var p = sel.options[sel.selectedIndex] ? Number(sel.options[sel.selectedIndex].dataset.price || 0) : 0;
       var pi = tr.querySelector('[data-price]');
-      if (pi && (!Number(pi.value) || p)) pi.value = p;
+      if (pi) {
+        pi.value = (p ? p : '');
+        pi.placeholder = p ? '' : '0.00';
+        pi.dispatchEvent(new Event('input', { bubbles: true }));
+      }
       recalcInv();
     }, true);
     window.showExpenses = function () {
@@ -855,9 +881,10 @@
 
   /* ================= ربط عروض الأسعار وأوامر البيع وإذونات التسليم ================= */
   async function loadDocs() {
-    try { var r1 = await sb.rpc('rpc_quotations_list', {}); live.quotations = (r1.data && r1.data.rows) || []; } catch (e) { live.quotations = live.quotations || []; }
-    try { var r2 = await sb.rpc('rpc_sales_orders_list', {}); live.salesOrders = (r2.data && (r2.data.orders || r2.data.rows)) || []; } catch (e) { live.salesOrders = live.salesOrders || []; }
-    try { var r3 = await sb.rpc('rpc_delivery_notes_list', {}); live.deliveryNotes = (r3.data && (r3.data.notes || r3.data.rows)) || []; } catch (e) { live.deliveryNotes = live.deliveryNotes || []; }
+    live.quotations = await rl('rpc_quotations_list');
+    live.salesOrders = await rl('rpc_sales_orders_list');
+    live.deliveryNotes = await rl('rpc_delivery_notes_list');
+    loadFailed();
   }
   function wireExtras() {
     wireDetail(); wirePages();
