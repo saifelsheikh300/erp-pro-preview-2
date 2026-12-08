@@ -91,19 +91,35 @@
       rpc: 'rpc_employees_list', t: 'الموظفون', icon: 'user-cog',
       emptyT: 'لا يوجد موظفون', emptyD: 'مفيش موظفين متسجلين لسه. اضغط «موظف جديد» وابدأ.',
       cols: [['name', 'الاسم'], ['jobTitle', 'المسمى الوظيفي'], ['departmentName', 'القسم'], ['gradeName', 'الدرجة'],
-      ['baseSalary', 'الراتب الأساسي', 'money'], ['phone', 'الهاتف'], ['hiredAt', 'تاريخ التعيين'], ['status', 'الحالة', 'tag']],
-      totals: [['employees', 'إجمالي الموظفين'], ['active', 'الموظفون النشطون'], ['base_salary_total', 'إجمالي الرواتب', 'money']],
+      ['baseSalary', 'الراتب الأساسي', 'money'], ['phone', 'الهاتف'], ['hiredAt', 'تاريخ التعيين'],
+      ['profileComplete', 'اكتمال الملف', 'pct'], ['status', 'الحالة', 'tag']],
+      totals: [['employees', 'إجمالي الموظفين'], ['active', 'الموظفون النشطون'],
+      ['base_salary_total', 'إجمالي الرواتب', 'money'], ['missing_bank', 'بدون بيانات بنك']],
+      detail: { rpc: 'rpc_employee_get', idArg: 'p_id', kind: 'employee' },
       status: ['نشط', 'موقوف'],
       links: [['الأقسام', 'hr-departments'], ['الدرجات', 'hr-grades'], ['الطلبات', 'hr-requests']],
       addLabel: 'موظف جديد',
       save: {
         rpc: 'rpc_employee_save', idArg: 'p_id',
         rowMap: { p_name: 'name', p_job_title: 'jobTitle', p_base_salary: 'baseSalary', p_phone: 'phone',
-          p_department_id: 'departmentId', p_grade_id: 'gradeId', p_hired_at: 'hiredAt', p_status: 'status' },
+          p_department_id: 'departmentId', p_grade_id: 'gradeId', p_hired_at: 'hiredAt', p_status: 'status',
+          p_leave_type_id: 'leaveTypeId', p_national_id: 'nationalId', p_birth_date: 'birthDate', p_address: 'address',
+          p_email: 'email', p_marital_status: 'maritalStatus', p_qualification: 'qualification',
+          p_insurance_no: 'insuranceNo', p_insurance_start: 'insuranceStart', p_bank_name: 'bankName',
+          p_bank_branch: 'bankBranch', p_bank_account: 'bankAccount', p_emergency_name: 'emergencyName',
+          p_emergency_phone: 'emergencyPhone', p_emergency_relation: 'emergencyRelation' },
         fields: [['p_name', 'الاسم', 'text', 'req'], ['p_job_title', 'المسمى الوظيفي', 'text'],
         ['p_base_salary', 'الراتب الأساسي', 'num'], ['p_phone', 'الهاتف', 'text'],
         ['p_department_id', 'القسم', 'select:departments'], ['p_grade_id', 'الدرجة', 'select:grades'],
-        ['p_hired_at', 'تاريخ التعيين', 'date'], ['p_status', 'الحالة', 'select:empStatus']]
+        ['p_hired_at', 'تاريخ التعيين', 'date'], ['p_status', 'الحالة', 'select:empStatus'],
+        ['p_leave_type_id', 'نوع الإجازة', 'select:leaveTypes'], ['p_national_id', 'الرقم القومي', 'text'],
+        ['p_birth_date', 'تاريخ الميلاد', 'date'], ['p_email', 'البريد الإلكتروني', 'text'],
+        ['p_marital_status', 'الحالة الاجتماعية', 'select:marital'], ['p_qualification', 'المؤهل', 'text'],
+        ['p_address', 'العنوان', 'area'], ['p_insurance_no', 'رقم التأمينات', 'text'],
+        ['p_insurance_start', 'بداية التأمين', 'date'], ['p_bank_name', 'البنك', 'text'],
+        ['p_bank_branch', 'الفرع', 'text'], ['p_bank_account', 'رقم الحساب', 'text'],
+        ['p_emergency_name', 'اسم الطوارئ', 'text'], ['p_emergency_phone', 'هاتف الطوارئ', 'text'],
+        ['p_emergency_relation', 'صلة القرابة', 'text']]
       }
     },
     'hr-departments': {
@@ -289,7 +305,7 @@
   };
 
   var OPTS = { projectStatus: PROJECT_STATUS, assetStatus: ASSET_STATUS, leadType: ['عميل', 'شركة', 'فرد'], leadStatus: ['جديد', 'مؤهل', 'مرفوض'],
-    depMethod: ['شهري', 'دفعة نهائية'], compType: ['استحقاق', 'استقطاع'], empStatus: ['نشط', 'موقوف'], hrDecision: ['اعتماد', 'رفض'] };
+    depMethod: ['شهري', 'دفعة نهائية'], compType: ['استحقاق', 'استقطاع'], empStatus: ['نشط', 'موقوف'], hrDecision: ['اعتماد', 'رفض'], marital: ['أعزب', 'متزوج', 'مطلق', 'أرمل'] };
   var CACHE = { customers: null, assetCats: null };
 
   var ST = {};
@@ -502,7 +518,7 @@
   /* ===== نماذج الإضافة/التعديل ===== */
   async function optionsFor(src) {
     if (OPTS[src]) return OPTS[src].map(function (v) { return { v: v, t: v }; });
-    var SRC = { customers: 'rpc_customers_list', assetCats: 'rpc_asset_categories_list', departments: 'rpc_hr_departments_list', grades: 'rpc_hr_grades_list', employees: 'rpc_employees_list', suppliers: 'rpc_suppliers_list' };
+    var SRC = { customers: 'rpc_customers_list', assetCats: 'rpc_asset_categories_list', departments: 'rpc_hr_departments_list', grades: 'rpc_hr_grades_list', employees: 'rpc_employees_list', suppliers: 'rpc_suppliers_list', leaveTypes: 'rpc_hr_leave_types_list' };
     if (SRC[src]) {
       if (CACHE[src]) return CACHE[src];
       var r = await window.__sb.rpc(SRC[src], { p_page: 1, p_size: 200 });
@@ -655,6 +671,7 @@
     }
     var d = r.data || {};
     if (m.detail.kind === 'journal') return renderJournal(key, d, id);
+    if (m.detail.kind === 'employee') return renderEmployee(key, d, id);
     var tasks = d.tasks || [];
     var head = '<th>المهمة</th><th>المسند إليه</th><th>البداية</th><th>النهاية</th><th>الحالة</th><th>الإنجاز</th><th>ساعات مقدّرة</th><th>ساعات مسجلة</th>';
     var rows = tasks.map(function (t) {
@@ -1066,6 +1083,27 @@
     load();
   }
 
+  /* ===== معاينة طباعة (قسيمة الراتب / كشف التحويل / تقرير الحضور) ===== */
+  function printPreview(title, html) {
+    var over = document.createElement('div');
+    over.className = 'over';
+    over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="' + esc(title) + '" style="max-width:900px">' +
+      '<header><h4>' + esc(title) + '</h4><button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+      '<div class="mb" style="padding:0"><iframe id="m219printFrame" style="width:100%;height:62vh;border:0;background:#fff"></iframe></div>' +
+      '<div class="mf">' + btn('طباعة', 'printer', 'p', 'data-pprint') + btn('إغلاق', '', '', 'data-x') + '</div></div>';
+    document.body.append(over);
+    var fr = over.querySelector('#m219printFrame');
+    fr.srcdoc = '<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><style>body{font-family:system-ui,Segoe UI,Tahoma,sans-serif;padding:16px;color:#111;font-size:13px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:6px;text-align:right}h1,h2,h3{font-size:15px;margin:8px 0}</style></head><body>' + html + '</body></html>';
+    over.addEventListener('click', function (e) {
+      if (e.target === over || e.target.closest('[data-x]')) return over.remove();
+      if (e.target.closest('[data-pprint]')) {
+        try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (err) { toast('تعذّر فتح الطباعة: ' + ((err && err.message) || err)); }
+      }
+    });
+    return over;
+  }
+  window.__m219print = printPreview;
+
   /* ===== قيد جديد ===== */
   var ACC = null, PARTY = { customer: null, supplier: null };
 
@@ -1226,6 +1264,50 @@
       });
     });
     addLine(); addLine();
+  }
+
+  /* ===== ملف الموظف ===== */
+  function renderEmployee(key, d, id) {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    var pct = Number(d.profileComplete || 0);
+    var chip = pct >= 90 ? 'green' : (pct >= 60 ? 'orange' : 'red');
+    var kv = function (label, v) {
+      return '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed #eee;font-size:12.5px">' +
+        '<span class="mut">' + esc(label) + '</span><b style="font-weight:600">' + (v === null || v === undefined || v === '' ? '—' : esc(v)) + '</b></div>';
+    };
+    var card = function (title, iconName, rows) {
+      return '<div class="card sec" style="flex:1;min-width:280px"><h4>' + icon(iconName, 14) + ' ' + esc(title) + '</h4>' + rows + '</div>';
+    };
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><button class="b sq g" data-m219back aria-label="رجوع">' + icon('arrow-right', 14) + '</button>' +
+      '<div><h2>' + esc(d.name || 'ملف الموظف') + '</h2><small class="mut">' + esc(d.jobTitle || '') + (d.departmentName ? ' — ' + esc(d.departmentName) : '') + '</small></div></div>' +
+      '<div class="acts">' + btn('تعديل الملف', 'pencil', 'p', 'data-m219empedit') + btn('رجوع', 'arrow-right', 'g', 'data-m219back') + '</div></div>' +
+      '<div class="stats">' +
+      '<div class="card stat"><span class="chip ' + chip + '">' + icon('check', 13) + '</span><b>' + pct + '%</b><span class="l">نسبة اكتمال الملف</span></div>' +
+      '<div class="card stat"><span class="chip violet">' + icon('banknote', 13) + '</span><b>' + money(d.baseSalary) + '</b><span class="l">الراتب الأساسي</span></div>' +
+      '<div class="card stat"><span class="chip blue">' + icon('briefcase', 13) + '</span><b style="font-size:13px">' + esc(d.gradeName || '—') + '</b><span class="l">الدرجة</span></div>' +
+      '<div class="card stat"><span class="chip ' + (String(d.status) === 'نشط' ? 'green' : 'orange') + '">' + icon('user', 13) + '</span><b style="font-size:13px">' + esc(d.status || '—') + '</b><span class="l">الحالة</span></div>' +
+      '</div>' +
+      (pct < 100 ? '<div class="card" style="border-color:#e7d7b7;background:#fffdf5;color:#8a6a1b;padding:12px;font-size:12.5px;margin-bottom:12px">الملف ناقص ' + (100 - pct) + '%. كمّل البيانات الشخصية والتأمينات والبنك والطوارئ من «تعديل الملف».</div>' : '') +
+      '<div style="display:flex;gap:12px;flex-wrap:wrap">' +
+      card('بيانات وظيفية', 'briefcase',
+        kv('المسمى', d.jobTitle) + kv('القسم', d.departmentName) + kv('الدرجة', d.gradeName) +
+        kv('تاريخ التعيين', d.hiredAt) + kv('الهاتف', d.phone) + kv('نوع الإجازة', d.leaveTypeName)) +
+      card('بيانات شخصية', 'user',
+        kv('الرقم القومي', d.nationalId) + kv('تاريخ الميلاد', d.birthDate) + kv('البريد', d.email) +
+        kv('الحالة الاجتماعية', d.maritalStatus) + kv('المؤهل', d.qualification) + kv('العنوان', d.address)) +
+      card('تأمينات', 'shield-check',
+        kv('رقم التأمينات', d.insuranceNo) + kv('بداية التأمين', d.insuranceStart)) +
+      card('بيانات بنكية', 'landmark',
+        kv('البنك', d.bankName) + kv('الفرع', d.bankBranch) + kv('رقم الحساب', d.bankAccount)) +
+      card('طوارئ', 'circle-alert',
+        kv('الاسم', d.emergencyName) + kv('الهاتف', d.emergencyPhone) + kv('صلة القرابة', d.emergencyRelation)) +
+      '</div>';
+    scr.querySelectorAll('[data-m219back]').forEach(function (b) {
+      b.addEventListener('click', function () { show(key); });
+    });
+    var ed = scr.querySelector('[data-m219empedit]');
+    if (ed) ed.addEventListener('click', function () { openForm(key, d); });
   }
 
   function install() {
