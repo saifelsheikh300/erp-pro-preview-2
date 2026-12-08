@@ -109,7 +109,7 @@
   function pageHtml(key) {
     var d = SCREENS[key];
     setTimeout(function () { load(key); }, 30);
-    var nav = key === 'invoices' ? bt('مرتجعات المبيعات', 'rotate-ccw', 'g', 'data-l219mods="sales-returns"') : '';
+    var nav = key === 'invoices' ? bt('مرتجعات المبيعات', 'rotate-ccw', 'g', 'data-l219="mods" data-l219mods="sales-returns"') : '';
     return head(d.t, 'بيانات مباشرة من قاعدة البيانات', nav + bt('تحديث', 'rotate-ccw', 'g', 'data-l219="refresh" data-k="' + key + '"')) +
       '<div class="stats" id="l219-st-' + key + '">' + stat(d.icon, 'violet', '—', 'جارٍ التحميل') + '</div>' +
       '<div class="card"><div class="cardhead">' + ic(d.icon, 14) + d.t +
