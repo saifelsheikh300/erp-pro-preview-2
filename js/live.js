@@ -1978,7 +1978,7 @@
       '<label class="field2" style="min-width:150px"><span>الحالة</span><select class="ctl" id="it-st"><option value="">الكل</option><option value="active">نشط</option><option value="inactive">موقوف</option></select></label>' +
       '<button class="b p" id="it-go">' + icon('search', 13) + 'بحث</button></div>' +
       '<div style="padding:0 16px 10px" id="it-sum"></div>' +
-      '<div class="tw" style="margin:0"><table style="min-width:920px"><thead><tr><th>الكود</th><th>الصنف</th><th>المجموعة</th><th>المورد</th><th>الكمية</th><th>السعر</th><th>قيمة المخزون</th><th>الحالة</th></tr></thead><tbody id="it-rows"></tbody></table></div>' +
+      '<div class="tw" style="margin:0"><table style="width:100%;table-layout:fixed"><colgroup><col style="width:96px"><col><col style="width:132px"><col style="width:210px"><col style="width:84px"><col style="width:88px"><col style="width:112px"><col style="width:84px"></colgroup><thead><tr><th>الكود</th><th>الصنف</th><th>المجموعة</th><th>المورد</th><th>الكمية</th><th>السعر</th><th>قيمة المخزون</th><th>الحالة</th></tr></thead><tbody id="it-rows"></tbody></table></div>' +
       '<div class="pager" style="margin:10px 16px 14px;display:flex;justify-content:space-between;align-items:center"><span id="it-info"></span><span class="acts" style="display:flex;gap:8px">' + btn('السابق', 'chevron-right', '', 'id="it-prev"') + btn('التالي', 'chevron-left', '', 'id="it-next"') + '</span></div></div>';
   }
   async function itpLoad() {
@@ -2000,8 +2000,8 @@
       var code = it.variant_code || it.product_code || '';
       var nm = txt(it.product_name || '—') + (it.variant_label ? ' <small class="mut">' + txt(it.variant_label) + '</small>' : '');
       var low = it.is_low_stock ? tg('منخفض', 'red') : tg('متاح', 'green');
-      return '<tr><td><bdi dir="ltr">' + txt(code) + '</bdi></td><td>' + nm + '</td><td>' + txt(it.category_name || '—') +
-        '</td><td>' + txt(it.supplier_name || '—') + '</td><td>' + itpNum(it.quantity) + '</td><td>' + itpNum(it.price) +
+      return '<tr><td style="overflow-wrap:anywhere"><bdi dir="ltr">' + txt(code) + '</bdi></td><td style="overflow-wrap:anywhere">' + nm + '</td><td style="overflow-wrap:anywhere">' + txt(it.category_name || '—') +
+        '</td><td style="overflow-wrap:anywhere">' + txt(it.supplier_name || '—') + '</td><td>' + itpNum(it.quantity) + '</td><td>' + itpNum(it.price) +
         '</td><td>' + itpNum(it.stock_value) + '</td><td>' + low + '</td></tr>';
     }).join('') : '<tr><td colspan="8"><div style="padding:16px;text-align:center;color:var(--mut)">لا توجد أصناف مطابقة</div></td></tr>';
     var t = ITP.totals || {};
