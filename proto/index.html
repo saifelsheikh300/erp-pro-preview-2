@@ -541,12 +541,13 @@ html[data-mztheme="dark"] .item.on span,html[data-mztheme="dark"] .item.on svg{c
   const one = async (t, sel) => { try { const r = await c.from(t).select(sel||'*'); return r.error ? [] : (r.data||[]); } catch(e){ return []; } };
   const cnt = async (t) => { try { const r = await c.from(t).select('*',{count:'exact',head:true}); return r.error ? 0 : (r.count||0); } catch(e){ return 0; } };
   try {
-    const [co, custN, supN, prodN, whs, inv, exp, soN, sitems, sled] = await Promise.all([
+    const [co, custN, supN, prodN, whs, inv, exp, soN, sitems, sled, salesRows] = await Promise.all([
       one('companies','name'), cnt('customers'), cnt('suppliers'), cnt('products'),
       one('warehouses','name'), one('invoices','id,total,status,doc_status,invoice_date,deleted_at'),
       one('expenses','amount,expense_date'), cnt('sales_orders'),
       one('sale_items','sale_id,variant_id,qty,unit_cost,deleted_at'),
-      one('stock_ledger_entries','variant_id,created_at,rate')
+      one('stock_ledger_entries','variant_id,created_at,rate'),
+      one('sales','id,invoice_id,deleted_at')
     ]);
     const DEAD = { draft: 1, void: 1, cancelled: 1, canceled: 1, deleted: 1 };
     const isDraft = x => DEAD[String(x.doc_status || x.status || '').toLowerCase()] === 1;
@@ -556,9 +557,13 @@ html[data-mztheme="dark"] .item.on span,html[data-mztheme="dark"] .item.on svg{c
     sled.slice().sort((a,b)=> String(a.created_at||'').localeCompare(String(b.created_at||''))).forEach(x => { if (x.variant_id && x.rate != null) val[x.variant_id] = Number(x.rate); });
     const postedIds = {};
     posted.forEach(x => { postedIds[x.id] = 1; });
+    const saleToInvoice = {};
+    (salesRows || []).forEach(x => { if (!x.deleted_at && x.invoice_id) saleToInvoice[x.id] = x.invoice_id; });
     let cogs = 0, noCost = 0;
     sitems.forEach(x => {
-      if (x.deleted_at || !postedIds[x.sale_id]) return;
+      if (x.deleted_at) return;
+      const invId = postedIds[x.sale_id] ? x.sale_id : saleToInvoice[x.sale_id];
+      if (!invId || !postedIds[invId]) return;
       const q = Number(x.qty) || 0;
       let c = Number(x.unit_cost);
       if (!(c > 0)) c = (val[x.variant_id] != null ? val[x.variant_id] : null);
