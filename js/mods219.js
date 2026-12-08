@@ -178,7 +178,7 @@
         { name: 'attSummary', label: 'ملخص الحضور', icon: 'table', kind: 'attSummary' },
         { name: 'attReport', label: 'تقرير الحضور', icon: 'printer', kind: 'attReport' }
       ],
-      links: [['الموظفون', 'employees']],
+      links: [['طلبات الإجازة', 'hr-leaves'], ['أرصدة الإجازات', 'leave-balance'], ['أنواع الإجازات', 'leave-types'], ['الموظفون', 'employees']],
       rowOps: [{ name: 'del', icon: 'trash', label: 'حذف', rpc: 'rpc_attendance_delete', idArg: 'p_id', confirm: 'تحذف سجل الحضور ده؟' }],
       save: {
         rpc: 'rpc_attendance_save', idArg: 'p_id',
@@ -187,6 +187,43 @@
         ['p_status', 'الحالة', 'select:attStatus', 'req'], ['p_check_in', 'وقت الحضور', 'time'],
         ['p_check_out', 'وقت الانصراف', 'time'], ['p_notes', 'ملاحظات', 'area']]
       }
+    },
+    'hr-leaves': {
+      rpc: 'rpc_hr_leaves_list', t: 'طلبات الإجازة', icon: 'calendar-days', dates: true,
+      emptyT: 'لا توجد طلبات إجازة', emptyD: 'مفيش طلبات إجازة في الفترة دي. اضغط «طلب إجازة» وابدأ.',
+      cols: [['requestNo', 'رقم الطلب'], ['employeeName', 'الموظف'], ['departmentName', 'القسم'],
+      ['leaveTypeName', 'نوع الإجازة'], ['fromDate', 'من'], ['toDate', 'إلى'], ['days', 'الأيام', 'int'],
+      ['status', 'الحالة', 'tag'], ['decidedAt', 'تاريخ القرار']],
+      addLabel: 'طلب إجازة',
+      links: [['أرصدة الإجازات', 'leave-balance'], ['أنواع الإجازات', 'leave-types'], ['الحضور', 'attendance']],
+      rowOps: [{ name: 'del', icon: 'trash', label: 'حذف', rpc: 'rpc_hr_leave_delete', idArg: 'p_id', confirm: 'تحذف طلب الإجازة ده؟' }],
+      save: {
+        rpc: 'rpc_hr_leave_save', idArg: 'p_id',
+        rowMap: { p_employee_id: 'employeeId', p_leave_type_id: 'leaveTypeId', p_from_date: 'fromDate', p_to_date: 'toDate', p_reason: 'reason', p_notes: 'notes' },
+        fields: [['p_employee_id', 'الموظف', 'select:employees', 'req'], ['p_leave_type_id', 'نوع الإجازة', 'select:leaveTypes', 'req'],
+        ['p_from_date', 'من تاريخ', 'date', 'req'], ['p_to_date', 'إلى تاريخ', 'date', 'req'],
+        ['p_reason', 'السبب', 'area'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'leave-types': {
+      rpc: 'rpc_hr_leave_types_list', t: 'أنواع الإجازات', icon: 'calendar-cog',
+      emptyT: 'لا توجد أنواع إجازات', emptyD: 'مفيش أنواع إجازات متسجلة لسه. اضغط «نوع جديد» وابدأ.',
+      cols: [['code', 'الكود'], ['name', 'الاسم'], ['annualDays', 'الأيام السنوية', 'int'],
+      ['isPaid', 'مدفوعة', 'bool'], ['isActive', 'مفعّل', 'bool'], ['employeesCount', 'عدد الموظفين', 'int']],
+      addLabel: 'نوع جديد',
+      links: [['أرصدة الإجازات', 'leave-balance'], ['طلبات الإجازة', 'hr-leaves']],
+      rowOps: [{ name: 'del', icon: 'trash', label: 'حذف', rpc: 'rpc_hr_leave_type_delete', idArg: 'p_id', confirm: 'تحذف نوع الإجازة ده؟' }],
+      save: {
+        rpc: 'rpc_hr_leave_type_save', idArg: 'p_id',
+        rowMap: { p_code: 'code', p_name: 'name', p_annual_days: 'annualDays', p_is_paid: 'isPaid', p_is_active: 'isActive', p_notes: 'notes' },
+        fields: [['p_code', 'الكود', 'text'], ['p_name', 'اسم النوع', 'text', 'req'],
+        ['p_annual_days', 'الأيام السنوية', 'num'], ['p_is_paid', 'مدفوعة', 'bool'],
+        ['p_is_active', 'مفعّل', 'bool'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'leave-balance': {
+      custom: 'leaveBalance', t: 'أرصدة الإجازات', icon: 'scale',
+      links: [['طلبات الإجازة', 'hr-leaves'], ['أنواع الإجازات', 'leave-types'], ['الحضور', 'attendance']]
     },
     'hr-requests': {
       rpc: 'rpc_hr_requests_list', t: 'طلبات الموظفين', icon: 'inbox', noSearch: true, dates: true,
@@ -503,6 +540,7 @@
     if (!m) return;
     if (m.custom === 'payrollRun') { window.__m219cur = key; return showPayrollRun(key); }
     if (m.custom === 'backup') { window.__m219cur = key; return showBackup(); }
+    if (m.custom === 'leaveBalance') { window.__m219cur = key; return showLeaveBalance(); }
     var s = st(key);
     var scr = document.getElementById('screen');
     if (!scr) return;
@@ -1354,8 +1392,8 @@
   ['lateMinutes', 'تأخير (دقيقة)', 'int'], ['overtimeMinutes', 'إضافي (دقيقة)', 'int'],
   ['workedHours', 'ساعات العمل'], ['recordedDays', 'أيام مسجلة', 'int']];
 
-  var ATT_DAY_COLS = [['date', 'التاريخ'], ['employeeName', 'الموظف'], ['status', 'الحالة', 'tag'],
-  ['checkIn', 'الحضور'], ['checkOut', 'الانصراف'], ['workedHours', 'ساعات العمل'], ['workedMinutes', 'دقائق العمل', 'int'],
+  var ATT_DAY_COLS = [['date', 'التاريخ'], ['status', 'الحالة', 'tag'],
+  ['checkIn', 'الحضور'], ['checkOut', 'الانصراف'], ['workedMinutes', 'دقائق العمل', 'int'],
   ['lateMinutes', 'تأخير (دقيقة)', 'int'], ['overtimeMinutes', 'إضافي (دقيقة)', 'int'], ['isHoliday', 'عطلة', 'bool']];
 
   function attTable(rows, cols) {
@@ -1481,6 +1519,112 @@
   LABEL2KEY['الحضور والانصراف'] = 'attendance';
   LABEL2KEY['سجلات الحضور'] = 'attendance';
   LABEL2KEY['الإجازات والحضور'] = 'attendance';
+  LABEL2KEY['طلبات الإجازة'] = 'hr-leaves';
+  LABEL2KEY['أرصدة الإجازات'] = 'leave-balance';
+  LABEL2KEY['أنواع الإجازات'] = 'leave-types';
+
+  /* ===== أرصدة الإجازات: عرض + تسوية + إقفال سنة ===== */
+  var LB_COLS = [['employeeName', 'الموظف'], ['departmentName', 'القسم'], ['leaveTypeName', 'نوع الإجازة'],
+  ['entitlement', 'الاستحقاق'], ['carriedIn', 'مرحّل'], ['adjusted', 'تسويات'], ['approvedDays', 'معتمد', 'int'],
+  ['pendingDays', 'معلّق', 'int'], ['used', 'مستخدم'], ['remaining', 'المتبقي'], ['maxCarryDays', 'أقصى ترحيل'], ['yearClosed', 'السنة مقفولة', 'bool']];
+
+  function lbModal(title, inner, onSave, okLabel) {
+    var over = document.createElement('div');
+    over.className = 'over';
+    over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+      '<header><h4>' + esc(title) + '</h4><button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+      '<div class="mb"><div class="cols" style="--n:2">' + inner + '</div>' +
+      '<div id="m219err" style="display:none;margin-top:10px;padding:10px;border-radius:8px;background:#fff6f6;border:1px solid #e7b7b7;color:#a01b1b;font-size:12px"></div></div>' +
+      '<div class="mf">' + btn(okLabel || 'حفظ', 'save', 'p', 'data-ok') + btn('إلغاء', '', '', 'data-x') + '</div></div>';
+    document.body.append(over);
+    over.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (e.target === over || e.target.closest('[data-x]')) return over.remove();
+      var ok = e.target.closest('[data-ok]');
+      if (!ok) return;
+      var box = over.querySelector('#m219err');
+      var g = function (f) { var el = over.querySelector('[data-f="' + f + '"]'); return el ? el.value.trim() : ''; };
+      var r = onSave(g, box, ok);
+      if (r && r.then) r.then(function (msg) { if (msg) { box.style.display = 'block'; box.textContent = msg; } else { over.remove(); } });
+    });
+    return over;
+  }
+
+  async function leaveAdjustModal(refresh) {
+    var emps = await optionsFor('employees');
+    lbModal('تسوية رصيد إجازة',
+      field('الموظف', '<select class="ctl" data-f="emp"><option value="">اختر...</option>' +
+        emps.map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>'; }).join('') + '</select>', true) +
+      field('السنة', '<input class="ctl" type="number" data-f="year" value="' + new Date().getFullYear() + '">', true) +
+      field('الأيام (بالسالب للخصم)', '<input class="ctl" type="number" step="0.5" data-f="adj">', true) +
+      field('السبب', '<input class="ctl" data-f="reason">'),
+      function (g, box, ok) {
+        if (!g('emp') || !g('year') || !g('adj')) return 'الموظف والسنة والأيام مطلوبة';
+        ok.disabled = true;
+        return window.__sb.rpc('rpc_hr_leave_balance_adjust', { p_employee_id: g('emp'), p_year: Number(g('year')), p_adjusted: Number(g('adj')), p_reason: g('reason') || null }).then(function (r) {
+          ok.disabled = false;
+          if (r.error) return r.error.message;
+          toast('تم تسجيل التسوية');
+          if (refresh) refresh();
+          return '';
+        });
+      });
+  }
+
+  function leaveYearCloseModal(refresh) {
+    lbModal('إقفال سنة الإجازات',
+      field('السنة', '<input class="ctl" type="number" data-f="year" value="' + (new Date().getFullYear() - 1) + '">', true) +
+      field('الترحيل الافتراضي (أيام)', '<input class="ctl" type="number" step="0.5" data-f="carry" value="0">'),
+      function (g, box, ok) {
+        if (!g('year')) return 'السنة مطلوبة';
+        ok.disabled = true;
+        return window.__sb.rpc('rpc_hr_leave_year_close', { p_year: Number(g('year')), p_carry_default: Number(g('carry') || 0) }).then(function (r) {
+          ok.disabled = false;
+          if (r.error) return r.error.message;
+          toast('تم إقفال السنة');
+          if (refresh) refresh();
+          return '';
+        });
+      }, 'إقفال');
+  }
+
+  async function showLeaveBalance() {
+    var scr = document.getElementById('screen');
+    window.__m219cur = 'leave-balance';
+    var yr = new Date().getFullYear();
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>أرصدة الإجازات</h2></div>' +
+      '<div class="acts">' + btn('تسوية رصيد', 'plus', 'g', 'data-lbadjust') + btn('إقفال السنة', 'lock', 'g', 'data-lbclose') +
+      btn('طلبات الإجازة', 'calendar-days', 'g', 'data-lbleaves') + btn('رجوع', 'arrow-right', 'g', 'data-lbback') + '</div></div>' +
+      '<div class="bar2"><div style="display:flex;gap:8px;align-items:center;font-size:11.5px;flex-wrap:wrap">' +
+      '<span class="mut">السنة</span><input class="ctl" type="number" id="lbYear" value="' + yr + '" style="height:30px;width:100px">' +
+      '<span class="mut">القسم</span><select class="ctl" id="lbDep" style="height:30px;min-width:170px"><option value="">كل الأقسام</option></select>' +
+      btn('عرض', 'search', 'p', 'data-lbgo') + '</div></div><div id="lbBody"></div>';
+    var body = scr.querySelector('#lbBody');
+    function args() {
+      var y = scr.querySelector('#lbYear').value, d = scr.querySelector('#lbDep').value;
+      var a = {};
+      if (y) a.p_year = Number(y);
+      if (d) a.p_department_id = d;
+      return a;
+    }
+    async function run() {
+      body.innerHTML = '<div class="card mut" style="padding:14px;font-size:12px">جاري التحميل…</div>';
+      var r = await window.__sb.rpc('rpc_hr_leave_balances_list', args());
+      if (r.error) { body.innerHTML = attErrBox('تعذّر تحميل الأرصدة: ' + r.error.message); return; }
+      var rows = (r.data && r.data.rows) || [];
+      body.innerHTML = attTable(rows, LB_COLS) +
+        '<div class="mut" style="font-size:11.5px;margin-top:8px">عدد الأسطر: ' + rows.length + (r.data && r.data.year ? ' — سنة ' + r.data.year : '') + '</div>';
+    }
+    scr.querySelector('[data-lbback]').addEventListener('click', function () { show('attendance'); });
+    scr.querySelector('[data-lbleaves]').addEventListener('click', function () { show('hr-leaves'); });
+    scr.querySelector('[data-lbgo]').addEventListener('click', run);
+    scr.querySelector('[data-lbadjust]').addEventListener('click', function () { leaveAdjustModal(run); });
+    scr.querySelector('[data-lbclose]').addEventListener('click', function () { leaveYearCloseModal(run); });
+    var deps = await optionsFor('departments');
+    var sel = scr.querySelector('#lbDep');
+    deps.forEach(function (o) { var op = document.createElement('option'); op.value = o.v; op.textContent = o.t; sel.append(op); });
+    run();
+  }
 
   function install() {
     if (window.__mods219) return;
