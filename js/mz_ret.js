@@ -14,7 +14,7 @@
   }
   function c() { return (typeof supabaseClient !== 'undefined') ? supabaseClient : window.supabaseClient; }
 
-  var state = { q: '', rows: null, open: false, found: null, search: '', busy: false, result: null, err: null };
+  var state = { q: '', rows: null, treasuries: [], treasuryId: '', open: false, found: null, search: '', busy: false, result: null, err: null };
 
   async function load() {
     var db = c(); if (!db) throw new Error('لا توجد طبقة اتصال بقاعدة البيانات.');
@@ -22,10 +22,14 @@
     if (!s || !s.data || !s.data.session) return { noAuth: true };
     var r = await db.from('sales')
       .select('id,sale_number,sale_date,total,status,doc_status,customer_name,payment_method,source,deleted_at')
-      .eq('status', 'مرتجع')
+      .in('status', ['مرتجع كلي', 'مرتجع جزئي'])
       .order('sale_date', { ascending: false });
     if (r.error) throw r.error;
-    return { rows: (r.data || []).filter(function (x) { return !x.deleted_at; }) };
+    var tr = await db.from('treasury_accounts').select('id,name,type,current_balance,active,deleted_at');
+    return {
+      rows: (r.data || []).filter(function (x) { return !x.deleted_at; }),
+      treasuries: (tr.data || []).filter(function (x) { return !x.deleted_at && x.active !== false; })
+    };
   }
 
   async function findSale(q) {
@@ -51,13 +55,14 @@
       if (q > 0) picks.push({ variantCode: inp.getAttribute('data-code'), qty: q, price: Number(inp.getAttribute('data-price')) || 0 });
     });
     if (!picks.length) { state.err = 'اختار كمية لسطر واحد على الأقل.'; render(); return; }
+    if (!state.treasuryId) { state.err = 'اختار الخزنة أو البنك اللي العملية هتتحرك منه.'; render(); return; }
     state.busy = true; state.err = null; render();
     try {
       var isFull = picks.length === f.items.length && picks.every(function (p) {
         var src = f.items.find(function (i) { return i.variantCode === p.variantCode; });
         return src && p.qty === src.qty;
       });
-      var res = await api.recordReturn(null, f.uuid, picks, isFull, null);
+      var res = await api.recordReturn(null, f.uuid, picks, isFull, state.treasuryId);
       state.result = { ref: res.ref || '', refund: res.refund || 0, cogs: res.cogsReversed || 0, lines: picks.length };
       state.open = false; state.found = null; state.search = '';
       state.rows = null;
@@ -73,7 +78,7 @@
       app.innerHTML = '<div class="e15-page mz-page mz-inv" data-mzpage="salesreturns" style="padding:44px;text-align:center;color:#667085;font-size:13px">جارٍ تحميل مرتجعات البيع…</div>';
       load().then(function (res) {
         if (res && res.noAuth) { if (window.MZGateLost) window.MZGateLost(); app.innerHTML = '<div class="e15-page mz-page mz-inv" data-mzpage="salesreturns" style="padding:44px;text-align:center;font-size:13px;color:#b45309">سجّل الدخول لعرض المرتجعات.</div>'; return; }
-        state.rows = res.rows; render();
+        state.rows = res.rows; state.treasuries = res.treasuries || []; if (!state.treasuryId && state.treasuries[0]) state.treasuryId = state.treasuries[0].id; render();
       }).catch(function (e) {
         app.innerHTML = '<div class="e15-page mz-page mz-inv" data-mzpage="salesreturns" style="padding:44px;text-align:center;font-size:13px;color:#b91c1c">تعذّر تحميل المرتجعات: ' + esc(e && e.message || e) + '</div>';
       });
@@ -102,6 +107,9 @@
         + '<div class="h"><b>مرتجع جديد</b><button type="button" class="mz-ret-x" title="إغلاق">×</button></div>'
         + '<div class="row"><input class="mz-ret-q" type="text" placeholder="رقم فاتورة البيع أو اسم العميل…" value="' + esc(state.search) + '">'
         + '<button type="button" class="mz-ret-find">هات الفاتورة</button></div>'
+        + '<div class="row"><select class="mz-ret-tre">' + (state.treasuries || []).map(function (t) {
+            return '<option value="' + esc(t.id) + '"' + (state.treasuryId === t.id ? ' selected' : '') + '>' + esc(t.name) + ' — ' + esc(t.type || '') + ' — ' + money(t.current_balance) + '</option>';
+          }).join('') + '</select></div>'
         + (state.found
           ? '<div class="meta">' + esc(state.found.number) + ' — ' + esc(state.found.customer) + ' — ' + dateAr(state.found.date) + ' — ' + money(state.found.total) + '</div>'
             + '<table class="mz-ret-tbl"><thead><tr><th>الصنف</th><th>الكود</th><th>المباع</th><th>السعر</th><th>كمية الإرجاع</th></tr></thead><tbody>' + lines + '</tbody></table>'
@@ -131,7 +139,7 @@
       + 'body.mz .mz-ret-panel{background:#fff;border:1px solid #e4e7ec;border-radius:14px;padding:14px 16px;margin:0 0 14px;max-width:900px}'
       + 'body.mz .mz-ret-panel .h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}'
       + 'body.mz .mz-ret-panel .row{display:flex;gap:8px;margin-bottom:10px}'
-      + 'body.mz .mz-ret-panel .row input{flex:1;padding:9px 12px;border:1px solid #e4e7ec;border-radius:10px;font-family:inherit}'
+      + 'body.mz .mz-ret-panel .row input,body.mz .mz-ret-panel .row select{flex:1;padding:9px 12px;border:1px solid #e4e7ec;border-radius:10px;font-family:inherit;background:#fff}'
       + 'body.mz .mz-ret-panel .mz-ret-find,body.mz .mz-ret-panel .mz-ret-post{background:#7c3aed;color:#fff;border:0;border-radius:10px;padding:9px 16px;font-family:inherit;cursor:pointer}'
       + 'body.mz .mz-ret-panel .mz-ret-x{background:none;border:0;font-size:20px;color:#98a2b3;cursor:pointer}'
       + 'body.mz .mz-ret-panel .meta{font-size:12.5px;color:#475467;margin-bottom:8px}'
@@ -173,6 +181,8 @@
         render();
       }).catch(function (e) { state.busy = false; state.err = 'تعذّر البحث: ' + ((e && e.message) || e); render(); });
     });
+    var ts = app.querySelector('.mz-ret-tre');
+    if (ts) ts.addEventListener('change', function () { state.treasuryId = ts.value; });
     var pb = app.querySelector('.mz-ret-post');
     if (pb) pb.addEventListener('click', postReturn);
     var si = app.querySelector('.mz-isearch input');
