@@ -1198,12 +1198,53 @@ api.getAgingReport = async function (kind) {
       return { ref: i.invoice_number, name: i.customer_name, date: i.invoice_date, remaining: i.remaining, days: days, bucket: agingBucket_(days) };
     });
   } else {
-    const { data, error } = await supabaseClient.from('purchase_orders').select('order_number, order_date, remaining, suppliers(name)').gt('remaining', 0);
-    if (error) throw error;
-    return (data || []).map(function (o) {
-      const days = Math.floor((todayMs - new Date(o.order_date).getTime()) / 86400000);
-      return { ref: o.order_number, name: o.suppliers ? o.suppliers.name : '', date: o.order_date, remaining: o.remaining, days: days, bucket: agingBucket_(days) };
+    // أعمار الموردين من القيود على حساب المراقبة 2.1.001، مش من بقايا أوامر الشراء.
+    // الأمر طلب مش التزام؛ الالتزام بيتسجل بالفاتورة، والسداد بيتسجل بقيد مدين على نفس الحساب.
+    const accRes = await supabaseClient.from('accounts').select('id').eq('code', '2.1.001');
+    if (accRes.error) throw accRes.error;
+    const accIds = (accRes.data || []).map(function (a) { return a.id; });
+    if (!accIds.length) return [];
+    const lineRes = await supabaseClient.from('journal_lines').select('header_id,debit,credit,created_at,deleted_at').in('account_id', accIds);
+    if (lineRes.error) throw lineRes.error;
+    const lines = (lineRes.data || []).filter(function (x) { return !x.deleted_at; });
+    const headRes = await supabaseClient.from('journal_entries').select('id,reference,entry_date');
+    const heads = {};
+    (headRes.data || []).forEach(function (h) { heads[h.id] = h; });
+    const supRes = await supabaseClient.from('suppliers').select('id,name');
+    const supName = {};
+    (supRes.data || []).forEach(function (x) { supName[x.id] = x.name || ''; });
+    const [pos, pis, pays] = await Promise.all([
+      supabaseClient.from('purchase_orders').select('order_number,supplier_id'),
+      supabaseClient.from('purchase_invoices').select('invoice_number,supplier_id'),
+      supabaseClient.from('supplier_payments').select('amount,supplier_id,paid_at,deleted_at')
+    ]);
+    const supByRef = {};
+    (pos.data || []).forEach(function (o) { if (o.order_number) supByRef[o.order_number] = supName[o.supplier_id] || ''; });
+    (pis.data || []).forEach(function (o) { if (o.invoice_number) supByRef[o.invoice_number] = supName[o.supplier_id] || ''; });
+    const agg = {};
+    lines.forEach(function (l) {
+      const h = heads[l.header_id] || {};
+      let name = supByRef[h.reference] || '';
+      if (!name) {
+        const pay = (pays.data || []).find(function (pp) {
+          return !pp.deleted_at && Math.abs((Number(pp.amount) || 0) - (Number(l.debit) || 0)) < 0.005
+            && pp.paid_at && l.created_at && Math.abs(new Date(pp.paid_at) - new Date(l.created_at)) < 120000;
+        });
+        if (pay) name = supName[pay.supplier_id] || '';
+      }
+      if (!name) name = 'غير موزّع على مورد';
+      const a = agg[name] || (agg[name] = { name: name, net: 0, oldest: null, refs: [] });
+      a.net += (Number(l.credit) || 0) - (Number(l.debit) || 0);
+      const d = h.entry_date || l.created_at;
+      if ((Number(l.credit) || 0) > 0 && d && (!a.oldest || new Date(d) < new Date(a.oldest))) a.oldest = d;
+      if (h.reference && a.refs.indexOf(h.reference) < 0) a.refs.push(h.reference);
     });
+    return Object.keys(agg).map(function (k) { return agg[k]; })
+      .filter(function (a) { return Math.abs(a.net) > 0.005; })
+      .map(function (a) {
+        const days = a.oldest ? Math.max(0, Math.floor((todayMs - new Date(a.oldest).getTime()) / 86400000)) : 0;
+        return { ref: a.refs.join(' + ') || '—', name: a.name, date: a.oldest, remaining: a.net, days: days, bucket: agingBucket_(days) };
+      });
   }
 };
 function agingBucket_(days) {
