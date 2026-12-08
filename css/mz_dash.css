@@ -1,0 +1,67 @@
+/* mz_dash.css — dashboard rebuilt on Saif's prototype. Values from its own CSS, scoped to .mz-dash */
+body.mz .mz-dash{ --pri:#7c3aed; --brand:#3b1d78; --chart:#5b50ee; --chart2:#06b6d4; --on:#f4f1fc;
+  --ink:#1a1b2e; --mut:#74788b; --line:#eeedf3; --red:#dc2626; --amber:#d97706; --blue:#2563eb; --green:#16a34a; --r:12px;
+  padding:20px 22px 40px 30px; display:flex; flex-direction:column; gap:14px; color:var(--ink); }
+body.mz .mz-dash *{ box-sizing:border-box; }
+body.mz .mz-dash .hello{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+body.mz .mz-dash .hello h2{ font-size:21px; line-height:34px; font-weight:700; margin:0; }
+body.mz .mz-dash .kicker{ color:var(--pri); font-weight:600; font-size:10px; margin:0; }
+body.mz .mz-dash .mut{ color:var(--mut); }
+body.mz .mz-dash .tools{ display:flex; gap:9px; flex-wrap:wrap; align-items:center; }
+body.mz .mz-dash .card{ background:#fff; border:1px solid var(--line); border-radius:var(--r); box-shadow:0 1px 3px #1a1b2e08; min-width:0; }
+body.mz .mz-dash .seg{ display:flex; background:#f7f7fa; border-radius:9px; padding:3px; height:34px; }
+body.mz .mz-dash .seg button{ min-width:69px; border:0; background:transparent; border-radius:7px; color:var(--mut); font:inherit; font-size:11px; cursor:pointer; }
+body.mz .mz-dash .seg button.on{ background:#fff; color:var(--pri); box-shadow:0 1px 3px #0001; }
+body.mz .mz-dash .chip{ width:28px; height:28px; flex:none; display:flex; align-items:center; justify-content:center; background:#f6f5fa; border-radius:7px; color:#555a6e; }
+body.mz .mz-dash .head{ display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-top:4px; }
+body.mz .mz-dash .head h3{ font-size:14px; line-height:24px; font-weight:700; margin:0; }
+body.mz .mz-dash .head p{ font-size:10px; color:var(--mut); margin:0; }
+body.mz .mz-dash .grid{ display:grid; gap:14px; }
+body.mz .mz-dash .g2{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+body.mz .mz-dash .g4{ grid-template-columns:repeat(4,minmax(0,1fr)); }
+body.mz .mz-dash .g6{ grid-template-columns:repeat(6,minmax(0,1fr)); }
+body.mz .mz-dash .hero{ display:flex; align-items:center; gap:12px; padding:20px; border-inline-start:3px solid var(--brand); flex-wrap:wrap; }
+body.mz .mz-dash .hero h3{ font-size:14px; line-height:24px; font-weight:700; margin:0; }
+body.mz .mz-dash .hero p{ margin:0; font-size:10px; }
+body.mz .mz-dash .quick{ display:flex; align-items:center; gap:9px; text-align:start; white-space:nowrap; background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 12px; cursor:pointer; font:inherit; }
+body.mz .mz-dash .quick b{ display:block; font-size:11px; font-weight:700; }
+body.mz .mz-dash .quick small{ display:block; font-size:9px; color:var(--mut); }
+body.mz .mz-dash .op{ padding:11px; }
+body.mz .mz-dash .op>div{ display:flex; align-items:center; gap:8px; }
+body.mz .mz-dash .op b{ display:block; font-size:14px; color:var(--ink); }
+body.mz .mz-dash .op p{ font-size:9px; color:var(--mut); margin-top:12px; }
+body.mz .mz-dash .cardhead{ display:flex; align-items:center; gap:10px; padding:0 18px; height:60px; border-bottom:1px solid var(--line); font-size:12px; font-weight:700; }
+body.mz .mz-dash .pill{ margin-inline-start:auto; background:#f7f4ff; color:var(--pri); border:1px solid #ece5fd; border-radius:13px; font-size:10px; padding:4px 15px; }
+body.mz .mz-dash .flow{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:22px; padding:22px; }
+body.mz .mz-dash .fin{ padding:18px 20px; min-height:135px; position:relative; }
+body.mz .mz-dash .fin .top{ display:flex; justify-content:space-between; align-items:flex-start; gap:8px; color:var(--mut); font-size:10px; }
+body.mz .mz-dash .fin .val{ font-size:18px; font-weight:700; text-align:center; margin-top:16px; }
+body.mz .mz-dash .fin .under{ text-align:center; margin-top:6px; }
+body.mz .mz-dash .fin .under em{ font-style:normal; font-size:9px; color:var(--mut); }
+body.mz .mz-dash .net{ margin:0 22px 22px; padding:16px 20px; display:flex; justify-content:space-between; align-items:center; }
+body.mz .mz-dash .net b{ font-size:18px; }
+body.mz .mz-dash .kpi{ padding:15px 17px; min-height:68px; }
+body.mz .mz-dash .kpi span{ font-size:9.5px; color:var(--mut); }
+body.mz .mz-dash .kpi b{ display:block; font-size:16px; line-height:28px; }
+body.mz .mz-dash .kpi small{ font-size:9px; color:var(--mut); }
+body.mz .mz-dash .chart{ padding:16px 18px; position:relative; }
+body.mz .mz-dash .chart h4{ font-size:12px; font-weight:700; margin:0; }
+body.mz .mz-dash .chart .desc{ font-size:9.5px; color:var(--mut); padding-inline-end:70px; margin:2px 0 0; }
+body.mz .mz-dash .tag{ position:absolute; inset-inline-end:16px; top:16px; font-size:9px; font-weight:600; color:var(--pri); background:#f1ecfe; border-radius:7px; padding:1px 8px; }
+body.mz .mz-dash .plot{ position:relative; margin-top:12px; height:200px; }
+body.mz .mz-dash .plot svg{ display:block; width:100%; height:100%; direction:ltr; overflow:visible; }
+body.mz .mz-dash .plot text{ font-size:9px; fill:var(--mut); }
+body.mz .mz-dash .legend{ display:flex; gap:14px; justify-content:flex-end; font-size:9px; color:var(--mut); margin-top:8px; }
+body.mz .mz-dash .legend i{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-inline-end:5px; }
+body.mz .mz-dash .list{ padding:6px 18px; }
+body.mz .mz-dash .list header{ height:40px; display:flex; align-items:center; justify-content:space-between; }
+body.mz .mz-dash .list header button{ color:var(--pri); background:none; border:0; font:inherit; font-size:10px; cursor:pointer; }
+body.mz .mz-dash .row{ display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-top:1px solid var(--line); font-size:11px; }
+body.mz .mz-dash .row small{ display:block; color:var(--red); font-size:9px; }
+body.mz .mz-dash .card.kpi:hover, body.mz .mz-dash .card.op:hover, body.mz .mz-dash .card.fin:hover{ transform:translateY(-3px); box-shadow:0 8px 20px #3b1d7818; }
+body.mz .mz-dash .card.kpi, body.mz .mz-dash .card.op, body.mz .mz-dash .card.fin{ transition:transform .2s ease, box-shadow .2s; }
+body.mz .mz-dash .quick:hover .chip{ transform:scale(1.12); background:var(--on); color:var(--pri); }
+body.mz .mz-dash .quick .chip{ transition:transform .2s ease, background-color .2s, color .2s; }
+body.mz .mz-dash .nosrc{ font-size:9px; color:var(--mut); }
+@media (max-width:1100px){ body.mz .mz-dash .g6{ grid-template-columns:repeat(3,minmax(0,1fr)); } body.mz .mz-dash .flow{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:760px){ body.mz .mz-dash{ padding:14px; } body.mz .mz-dash .g2, body.mz .mz-dash .g4, body.mz .mz-dash .g6, body.mz .mz-dash .flow{ grid-template-columns:minmax(0,1fr); } }
