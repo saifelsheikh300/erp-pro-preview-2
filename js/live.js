@@ -1063,9 +1063,9 @@
   function editItemRows(items) {
     if (!items || !items.length) return invLineRow();
     return items.map(function (it) {
-      var vid = pk(it, ['variant_id', 'item_id']) || '';
-      var qty = pk(it, ['qty', 'quantity']) || 0;
-      var price = pk(it, ['unit_price', 'price', 'rate']) || 0;
+      var vid = pk(it, ['variant_id', 'variantId', 'item_id']) || '';
+      var qty = pk(it, ['qty', 'quantity', 'qtyEntered']) || 0;
+      var price = pk(it, ['unit_price', 'unitPrice', 'price', 'rate']) || 0;
       return '<tr><td style="min-width:300px"><select class="ctl" data-item style="min-width:290px;max-width:100%">' +
         itemOptions() .replace('<option value="' + vid + '"', '<option value="' + vid + '" selected') + '</select></td>' +
         '<td><input class="ctl" type="number" min="0" step="0.01" value="' + qty + '" data-qty></td>' +
