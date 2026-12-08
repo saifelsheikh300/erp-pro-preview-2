@@ -1524,3 +1524,18 @@ body.mz .mz-invf-tot{ margin-top:12px; display:flex; flex-direction:column; gap:
 body.mz .mz-invf-tot div{ display:flex; gap:12px; font-size:13px; color:#475467; }
 body.mz .mz-invf-tot b{ color:#172033; }
 body.mz .mz-invf-tot .tot b{ font-size:15px; }
+/* v88: table separation — values measured on their .data-table-wrapper / .data-table at 1280 */
+body.mz .mz-inv .mz-tblwrap{ background:#fff; border:1px solid #e4e7ec; border-radius:8px; overflow-x:auto; overflow-y:hidden; }
+body.mz .mz-inv .mz-inv-tbl thead{ background:#f8f9fb; }
+body.mz .mz-inv .mz-inv-tbl thead tr{ border-bottom:1px solid #e4e7ec; }
+body.mz .mz-inv .mz-inv-tbl thead th{ background:#f8f9fb; box-shadow:inset 0 -1px 0 0 #e4e7ec; }
+body.mz .mz-inv .mz-inv-tbl tbody tr{ border-bottom:1px solid #eef0f3; }
+body.mz .mz-inv .mz-inv-tbl tbody tr:last-child{ border-bottom:0; }
+body.mz .mz-inv .mz-inv-tbl tbody tr:hover td{ background:#f8f9fb; }
+body.mz .mz-invf-items{ padding:0; overflow:hidden; border-radius:8px; }
+body.mz .mz-invf-items .ch{ padding:14px 16px 10px; }
+body.mz .mz-invf-items .mz-invf-tblwrap{ background:#fff; border:1px solid #e4e7ec; border-radius:8px; overflow:hidden; margin:0 16px; }
+body.mz .mz-invf-tbl thead th{ background:#f8f9fb; box-shadow:inset 0 -1px 0 0 #e4e7ec; }
+body.mz .mz-invf-tbl tbody tr{ border-bottom:1px solid #eef0f3; }
+body.mz .mz-invf-tbl tbody tr:last-child{ border-bottom:0; }
+body.mz .mz-invf-items .mz-invf-tot{ padding:12px 16px 16px; }
