@@ -107,3 +107,17 @@ body.drawer-open #mzOverlay{display:block !important; opacity:1 !important; poin
   body.mz .mz-inv-wrap, body.mz .mz-inv-scroll{ overflow-x:auto !important; max-width:100% !important }
   body.mz .mz-inv-tbl{ min-width:640px !important }
 }
+
+/* v10 — invoice form on the phone */
+@media (max-width:640px){
+  body.mz .mz-invf{ padding:14px 12px 0 !important }
+  body.mz .mz-invf-head{ height:auto !important; flex-wrap:wrap !important; gap:8px !important }
+  body.mz .mz-invf-head h1{ font-size:17px !important; line-height:1.4 !important; word-break:break-all !important }
+  body.mz .mz-invf-acts{ flex-wrap:wrap !important; gap:6px !important; margin-bottom:12px !important }
+  body.mz .mz-invf-fields .grid4{ grid-template-columns:minmax(0,1fr) !important; gap:12px !important }
+  body.mz .mz-invf-tblwrap{ overflow-x:auto !important; margin:0 8px !important; max-width:100% !important }
+  body.mz .mz-invf-tbl{ min-width:560px !important }
+  body.mz .mz-invf .mz-segbar{ overflow-x:auto !important; flex-wrap:nowrap !important }
+  body.mz .mz-invf .mz-segbar > *{ flex:0 0 auto !important }
+  body.mz .mz-invf-tot{ width:100% !important }
+}
