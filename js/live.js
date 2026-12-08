@@ -645,7 +645,7 @@
       '<label class="field2"><span>الحالة</span><select class="ctl" id="repx-status">' + stOpts + '</select></label>' +
       '</div><div style="display:flex;gap:8px;margin-top:12px">' +
       '<button class="b p" id="repx-save">حفظ</button><button class="b g" id="repx-cancel">إلغاء</button></div></div></div>' +
-      '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('receipt', 14) + 'المصروفات المسجلة</div>' +
+      '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('file-chart-column', 14) + 'المصروفات المسجلة</div>' +
       '<div style="padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">' +
       '<label class="field2" style="min-width:150px"><span>من تاريخ</span><input class="ctl" type="date" id="repx-from"></label>' +
       '<label class="field2" style="min-width:150px"><span>إلى تاريخ</span><input class="ctl" type="date" id="repx-to"></label>' +
@@ -2525,10 +2525,117 @@
     PAGES['pos-terminals'] = { t: 'أجهزة نقاط البيع', sec: 'نقاط البيع', html: posTermHtml };
     PAGES['pos-products'] = { t: 'أصناف نقاط البيع', sec: 'نقاط البيع', html: posProdHtml };
     PAGES['pos-sessions'] = { t: 'ورديات الكاشير', sec: 'نقاط البيع', html: posSessHtml };
+    PAGES['pos-invoices'] = { t: 'فواتير نقاط البيع', sec: 'نقاط البيع', html: posInvHtml };
+    PAGES['pos-merges'] = { t: 'سجل دمج الفواتير', sec: 'نقاط البيع', html: posMergeHtml };
+    PAGES['pos-settings'] = { t: 'إعدادات نقاط البيع', sec: 'نقاط البيع', html: posSetHtml };
+
+  /* ---------- فواتير نقاط البيع ---------- */
+  function pick(o, keys) {
+    for (var i = 0; i < keys.length; i++) { var v = o[keys[i]]; if (v !== undefined && v !== null && v !== '') return v; }
+    return null;
+  }
+  async function posSettingsGet() {
+    if (POS.settings) return POS.settings;
+    try { var r = await posCtx().rpc('rpc_pos_settings', {}); if (!r.error && r.data) POS.settings = r.data; } catch (e) { }
+    return POS.settings || {};
+  }
+
+  function posInvHtml() {
+    setTimeout(posInvLoad, 30);
+    return accHead('فواتير نقاط البيع', 'الفواتير الصادرة من أجهزة نقاط البيع — من الداتابيز مباشرة',
+        btn('تحديث', 'rotate-ccw', 'g', 'data-pos-refresh="inv"')) +
+      '<div class="stats" id="inv-stats">' +
+        accStat('file-chart-column', 'violet', '—', 'عدد الفواتير') +
+        accStat('banknote', 'green', '—', 'الإجمالي') +
+        accStat('circle-check', 'blue', '—', 'المدفوع') +
+        accStat('triangle-alert', 'orange', '—', 'المتبقي') +
+      '</div>' +
+      '<div class="card"><div class="cardhead">' + icon('file-chart-column', 14) + 'الفواتير<span class="mut" id="inv-count" style="margin-inline-start:auto;font-weight:400"></span></div>' +
+      '<div id="inv-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function posInvLoad() {
+    var box = document.getElementById('inv-body'); if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var cfg = await posSettingsGet();
+    var prefix = String(cfg.pos_invoice_prefix || cfg.invoicePrefix || 'POS');
+    var res;
+    try { res = await posCtx().rpc('rpc_invoices_list', { p_page: 1, p_size: 200 }); }
+    catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل فواتير نقاط البيع، جرّب تاني'); return; }
+    if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل فواتير نقاط البيع، جرّب تاني'); return; }
+    var d = res.data || {}, all = d.rows || [];
+    var rows = all.filter(function (x) { return String(pick(x, ['number', 'invoiceNumber', 'invoice_no', 'doc_no', 'code']) || '').toUpperCase().indexOf(prefix.toUpperCase()) === 0; });
+    POS.inv = rows;
+    var sum = function (k) { return rows.reduce(function (a, x) { return a + Number(pick(x, k) || 0); }, 0); };
+    var tot = sum(['total', 'grandTotal', 'grand_total', 'net_total']);
+    var paid = sum(['paid', 'paidAmount', 'paid_amount']);
+    var rem = sum(['remaining', 'balance', 'remaining_amount']);
+    var st = document.getElementById('inv-stats');
+    if (st) st.innerHTML =
+      accStat('file-chart-column', 'violet', String(rows.length), 'عدد الفواتير') +
+      accStat('banknote', 'green', num2(tot), 'الإجمالي') +
+      accStat('circle-check', 'blue', num2(paid), 'المدفوع') +
+      accStat('triangle-alert', 'orange', num2(rem), 'المتبقي');
+    var cnt = document.getElementById('inv-count'); if (cnt) cnt.textContent = rows.length + ' فاتورة · بادئة ' + prefix;
+    if (!rows.length) {
+      box.innerHTML = accEmpty('file-chart-column', 'لا توجد سجلات', 'مفيش فواتير نقاط بيع لسه. أول فاتورة تت باعت من شاشة البيع تظهر هنا.');
+      return;
+    }
+    var body = rows.map(function (x) {
+      return '<tr><td class="k"><bdi dir="ltr">' + txt(pick(x, ['number', 'invoiceNumber', 'invoice_no', 'doc_no', 'code'])) + '</bdi></td>' +
+        '<td>' + txt(pick(x, ['customerName', 'customer_name', 'partyName', 'party_name']) || 'عميل نقدي') + '</td>' +
+        '<td>' + txt(posDT(pick(x, ['date', 'invoiceDate', 'invoice_date', 'createdAt', 'created_at']))) + '</td>' +
+        '<td><b>' + num2(pick(x, ['total', 'grandTotal', 'grand_total', 'net_total'])) + '</b></td>' +
+        '<td>' + num2(pick(x, ['paid', 'paidAmount', 'paid_amount'])) + '</td>' +
+        '<td>' + num2(pick(x, ['remaining', 'balance', 'remaining_amount'])) + '</td>' +
+        '<td>' + txt(pick(x, ['status', 'state'])) + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:900px;width:100%"><thead><tr>' +
+      '<th>الفاتورة</th><th>العميل</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th>' +
+      '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+
+  /* ---------- سجل دمج الفواتير ---------- */
+  function posMergeHtml() {
+    return accHead('سجل دمج الفواتير', 'دمج فواتير نقاط البيع في فاتورة واحدة', '') +
+      '<div class="card">' + accEmpty('boxes', 'لا توجد سجلات',
+        'مفيش سجل دمج فواتير في الداتابيز — مفيش جدول أو دالة للدمج متاحة لحد دلوقتي، والشاشة دي هتفضل فاضية لحد ما تتضاف.') + '</div>';
+  }
+
+  /* ---------- إعدادات نقاط البيع ---------- */
+  function posSetHtml() {
+    setTimeout(posSetLoad, 30);
+    return accHead('إعدادات نقاط البيع', 'الإعدادات المحفوظة في الداتابيز — للعرض فقط', '') +
+      '<div class="card"><div class="cardhead">' + icon('store', 14) + 'الإعدادات<span class="mut" style="margin-inline-start:auto;font-weight:400">من rpc_pos_settings</span></div>' +
+      '<div id="pset-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function posSetLoad() {
+    var box = document.getElementById('pset-body'); if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var cfg = await posSettingsGet();
+    if (!cfg || !Object.keys(cfg).length) {
+      box.innerHTML = accEmpty('store', 'لا توجد سجلات', 'مقدرتش أقرأ إعدادات نقاط البيع من الداتابيز.');
+      return;
+    }
+    var yes = function (v) { return String(v) === 'true' || v === true; };
+    var wh = cfg.defaultWarehouseId || cfg.pos_default_warehouse_id;
+    var rows = [
+      ['العملة', txt(cfg.currency || cfg.pos_currency)],
+      ['بادئة فاتورة نقاط البيع', '<bdi dir="ltr">' + txt(cfg.invoicePrefix || cfg.pos_invoice_prefix) + '</bdi>'],
+      ['تقريب الكاش', num2(cfg.cashRounding || cfg.pos_cash_rounding)],
+      ['طباعة الإيصال', yes(cfg.printReceipt || cfg.pos_print_receipt) ? tg('مفعّلة', 'green') : tg('موقوفة', '')],
+      ['السماح بالبيع الآجل', yes(cfg.allowCreditSales || cfg.pos_allow_credit_sales) ? tg('مسموح', 'green') : tg('ممنوع', 'red')],
+      ['المخزن الافتراضي', wh ? '<bdi dir="ltr">' + txt(wh) + '</bdi>' : 'غير مسند']
+    ].map(function (r) {
+      return '<tr><td style="width:45%">' + r[0] + '</td><td>' + r[1] + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="width:100%"><thead><tr><th>الإعداد</th><th>القيمة</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="note" style="margin:0;border-radius:0">التعديل من الشاشة محتاج دالة حفظ في الداتابيز — الشاشة دي عرض بس.</div>';
+  }
 
   /* ================= شاشات نقاط البيع: الأجهزة / الأصناف / الورديات ================= */
   var POS = { term: null, prod: null, sess: null };
-  var POS_ROUTES = { 'شاشة البيع': 'pos-products', 'فتح نقطة البيع': 'pos-terminals', 'إقفال نقطة البيع': 'pos-sessions' };
+  var POS_ROUTES = { 'شاشة البيع': 'pos-products', 'فتح نقطة البيع': 'pos-terminals', 'إقفال نقطة البيع': 'pos-sessions',
+    'فواتير نقاط البيع': 'pos-invoices', 'سجل دمج الفواتير': 'pos-merges', 'إعدادات نقاط البيع': 'pos-settings' };
 
   function posDT(v) {
     if (!v) return '—';
@@ -2709,6 +2816,7 @@
         else if (k === 'je') jeLoad(); else if (k === 'coa') coaLoad(); else if (k === 'cc') ccLoad();
         else if (k === 'cl') clLoad(); else if (k === 'set') setLoad();
         else if (k === 'term') posTermLoad(); else if (k === 'prod') posProdLoad(); else if (k === 'sess') posSessLoad();
+        else if (k === 'inv') posInvLoad();
       }
     }, true);
   }
