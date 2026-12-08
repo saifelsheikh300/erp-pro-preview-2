@@ -650,9 +650,9 @@
     try { res = await sb.rpc('rpc_sales_rep_expenses_list', prm); }
     catch (e) { tb.innerHTML = '<tr><td colspan="7"><div style="padding:16px;text-align:center">' + arErr(e, 'مقدرتش أحمّل المصروفات، جرّب تاني') + '</div></td></tr>'; return; }
     if (res.error) { tb.innerHTML = '<tr><td colspan="7"><div style="padding:16px;text-align:center">' + arErr(res.error, 'مقدرتش أحمّل المصروفات، جرّب تاني') + '</div></td></tr>'; return; }
-    var d = res.data || {};
-    REPX.rows = d.rows || [];
-    if (cardsEl) cardsEl.innerHTML = repxCards(d.totals || {});
+    var dd = res.data || {};
+    REPX.rows = dd.rows || [];
+    if (cardsEl) cardsEl.innerHTML = repxCards(dd.totals || {});
     if (!REPX.rows.length) {
       tb.innerHTML = '<tr><td colspan="7"><div style="padding:16px;text-align:center;color:var(--mut)">لا توجد سجلات</div></td></tr>';
       return;
