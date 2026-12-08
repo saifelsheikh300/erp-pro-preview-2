@@ -34,7 +34,10 @@
       .is('deleted_at', null)
       .order(params.order || 'id', { ascending: !!params.asc })
       .limit(params.limit || 1000)
-      .then(function (r) { if (r.error) throw r.error; return r.data || []; });
+      .then(function (r) {
+        if (r.error) { LOAD_ERRORS.push({ fn: table, msg: r.error.message }); return []; }
+        return r.data || [];
+      });
   }
 
   function months12() {
@@ -66,9 +69,33 @@
   }
 
   var LOAD_ERRORS = [];
+  var FN_LABEL = {
+    rpc_invoices_list: 'فواتير المبيعات', rpc_purchase_orders_list: 'أوامر الشراء',
+    rpc_customers_list: 'العملاء', rpc_suppliers_list: 'الموردون',
+    rpc_purchase_invoices_list: 'فواتير المشتريات', rpc_purchase_receipts_list: 'إذون الاستلام',
+    rpc_quotations_list: 'عروض الأسعار', rpc_sales_orders_list: 'أوامر البيع',
+    rpc_items_list: 'الأصناف', rpc_expenses_list: 'المصروفات', rpc_dashboard_summary: 'لوحة التحكم'
+  };
   function loadFailed() {
-    if (!LOAD_ERRORS.length) return;
-    try { toast('مقدرتش أحمّل البيانات، جرّب تاني'); } catch (e) {}
+    var host = document.getElementById('screen');
+    var box = document.getElementById('load-err');
+    if (!LOAD_ERRORS.length) { if (box) box.remove(); return; }
+    try { console.error('[ERP] فشل تحميل: ' + LOAD_ERRORS.map(function (e) { return e.fn + ' → ' + e.msg; }).join(' | ')); } catch (_) {}
+    if (!host) { LOAD_ERRORS = []; return; }
+    if (!box) { box = document.createElement('div'); box.id = 'load-err'; host.insertBefore(box, host.firstChild); }
+    box.innerHTML = '<div class="card" style="margin:0 0 12px;border:1px solid #e0b4b4;background:#fdf4f4">' +
+      '<div class="cardhead" style="color:#a12626">' + icon('circle-alert', 14) + 'فيه بيانات مجتش من السيرفر</div>' +
+      '<div style="padding:12px 16px;font-size:12px;line-height:1.9">' +
+      LOAD_ERRORS.map(function (e) {
+        return '<div>• <b>' + txt(FN_LABEL[e.fn] || e.fn) + '</b>: <span class="mut">' + txt(e.msg) + '</span></div>';
+      }).join('') +
+      '<button class="b g" id="load-retry" style="margin-top:8px">' + icon('rotate-ccw', 13) + 'إعادة المحاولة</button></div></div>';
+    var btn = document.getElementById('load-retry');
+    if (btn) btn.onclick = function () {
+      LOAD_ERRORS = [];
+      var b2 = document.getElementById('load-err'); if (b2) b2.remove();
+      loadAll().then(function () { buildData(); applyLists(); loadFailed(); });
+    };
     LOAD_ERRORS = [];
   }
   function pk(o, names) {
@@ -92,8 +119,9 @@
       live.totals[fn] = d.totals || { count: d.total != null ? d.total : rows.length };
       return rows;
     } catch (e) {
-      LOAD_ERRORS.push(fn);
-      try { console.error('[ERP] ' + fn + ': ' + (e && e.message ? e.message : e)); } catch (_) {}
+      var msg = (e && e.message) ? e.message : String(e);
+      LOAD_ERRORS.push({ fn: fn, msg: msg });
+      try { console.error('[ERP] ' + fn + ': ' + msg); } catch (_) {}
       return [];
     }
   }
@@ -221,16 +249,8 @@
 
   function buildData() {
     var D = window.LIVE;
-    var rev = ledgerIn('إيرادات'), cogsL = ledgerIn('مصروفات', '5.001'), expAll = ledgerIn('مصروفات');
-    var revenue = rev.cr - rev.dr;
-    var cogs = cogsL.dr - cogsL.cr;
-    var expenses = (expAll.dr - expAll.cr) - cogs;
-    if (expenses < 0) expenses = 0;
     var today = new Date(); today.setHours(0, 0, 0, 0);
     var openInv = live.invoices.filter(function (i) { return (i.doc_status || '') !== 'voided'; });
-    var receivables = openInv.reduce(function (s, i) { return s + Math.max(0, Number(i.remaining || 0)); }, 0);
-    var payables = live.pos.filter(function (p) { return (p.doc_status || '') !== 'voided'; })
-      .reduce(function (s, p) { return s + Math.max(0, Number(p.remaining || 0)); }, 0);
     var overdueSales = openInv.filter(function (i) { return Number(i.remaining || 0) > 0 && i.due_date && new Date(i.due_date) < today; })
       .map(function (i) { return [i.customer_name || '—', Math.round(Number(i.remaining || 0)), Math.round((today - new Date(i.due_date)) / 86400000)]; })
       .sort(function (a, b) { return b[1] - a[1]; }).slice(0, 5);
@@ -241,15 +261,11 @@
     var draftBuy = live.pos.filter(function (p) { return p.doc_status === 'draft'; }).length;
 
     Object.assign(D, {
-      sales: series(openInv.filter(function (i) { return inRange(i.invoice_date); }), 'invoice_date', 'total'),
-      purchases: series(live.pinv.filter(function (p) { return inRange(p.invoice_date); }), 'invoice_date', 'total_base'),
-      fin: { sales: Math.round(revenue), cogs: Math.round(cogs), opex: Math.round(expenses) },
       counts: {
         customers: live.customers.length, suppliers: live.suppliers.length,
         items: live.products.length, draftSales: draftSales, draftBuy: draftBuy,
         materials: 0
       },
-      receivables: Math.round(receivables), payables: Math.round(payables),
       openOrders: openInv.filter(function (i) { return Number(i.remaining || 0) > 0; }).length,
       overdueSales: overdueSales, overdueBuy: overdueBuy,
       customers: live.customers.slice(0, 5).map(function (c) { return [c.name, Math.round(Number(c.total_purchases || 0))]; }),
