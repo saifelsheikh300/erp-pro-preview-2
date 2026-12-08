@@ -513,7 +513,7 @@
     return formHead(title, '', '') + stats +
       '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('file-text', 14) + 'بيانات السجل</div>' +
       '<div style="padding:16px"><div class="grid g3">' + (cells || '<div class="mut">لا توجد حقول معروضة</div>') + '</div></div></div>' +
-      entries;
+      entries + itemsTable(FULL && FULL.key === key && FULL.id === r.id ? FULL.items : null);
   }
   function relatedEntries(no) {
     if (!no) return '';
@@ -529,6 +529,49 @@
     return '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('landmark', 14) + 'القيد المحاسبي المرتبط</div>' +
       '<div class="tw" style="margin:0"><table><thead><tr><th>القيد</th><th>التاريخ</th><th>الحساب</th><th>مدين</th><th>دائن</th></tr></thead><tbody>' + body + '</tbody></table></div></div>';
   }
+  var GETTERS = {
+    quotations: ['rpc_quotation_get', 'p_quotation_id', 'header'],
+    orders: ['rpc_sales_order_get', 'p_order_id', 'order'],
+    'delivery-notes': ['rpc_delivery_note_get', 'p_note_id', 'note'],
+    invoices: ['rpc_get_invoice_details', 'p_invoice_id', 'invoice'],
+    'purchase-orders': ['rpc_purchase_order_get', 'p_order_id', 'order'],
+    'purchase-invoices': ['rpc_purchase_invoice_get', 'p_invoice_id', 'invoice'],
+    receipts: ['rpc_purchase_receipt_get', 'p_receipt_id', 'receipt']
+  };
+  var FULL = null;
+  var ITEM_LABEL = { name: 'الصنف', item_name: 'الصنف', product_name: 'الصنف', description: 'البيان', qty: 'الكمية', quantity: 'الكمية', price: 'السعر', unit_price: 'السعر', rate: 'السعر', total: 'المجموع', line_total: 'المجموع', amount: 'المبلغ', discount: 'الخصم', discount_amount: 'الخصم', tax: 'الضريبة', tax_amount: 'الضريبة', uom: 'الوحدة', code: 'الكود', item_code: 'الكود', sku: 'الكود', note: 'ملاحظة' };
+  var ITEM_SKIP = ['id', 'created_at', 'updated_at', 'deleted_at', 'company_id', 'branch_id', 'header_id', 'doc_id', 'invoice_id', 'order_id', 'note_id', 'quotation_id', 'receipt_id', 'sales_order_id', 'purchase_order_id', 'variant_id', 'product_id', 'tax_id', 'line_no', 'item_id'];
+  function num2(v) { var n = Number(v); return isNaN(n) ? txt(v) : '<bdi dir="ltr">' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '</bdi>'; }
+  function itemsTable(items) {
+    var head = '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('boxes', 14) + 'بنود المستند</div>';
+    if (!items || !items.length) return head + '<div style="padding:16px;text-align:center;color:var(--mut)">لا توجد بنود مسجلة على هذا المستند</div></div>';
+    var keys = [];
+    items.forEach(function (it) { Object.keys(it || {}).forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); }); });
+    keys = keys.filter(function (k) { return ITEM_SKIP.indexOf(k) < 0; });
+    var th = keys.map(function (k) { return '<th>' + (ITEM_LABEL[k] || k) + '</th>'; }).join('');
+    var body = items.map(function (it) {
+      return '<tr>' + keys.map(function (k) {
+        var v = it[k];
+        if (v === null || v === undefined || v === '') return '<td>—</td>';
+        if (typeof v === 'number' || /^-?\d+(\.\d+)?$/.test(String(v))) return '<td>' + num2(v) + '</td>';
+        return '<td>' + txt(v) + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    return head + '<div class="tw" style="margin:0"><table><thead><tr>' + th + '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
+  }
+  async function loadFull(key, rec) {
+    var g = GETTERS[key];
+    if (!g || !rec || !rec.id) return;
+    try {
+      var args = {}; args[g[1]] = rec.id;
+      var r = await sb.rpc(g[0], args);
+      if (r.error) return;
+      var d = r.data || {};
+      FULL = { key: key, id: rec.id, header: d[g[2]] || d.header || d.invoice || d.order || d.note || d.receipt || null, items: d.items || [] };
+      if (DETAIL.key === key && DETAIL.rec && DETAIL.rec.id === rec.id && typeof ROUTE !== 'undefined' && ROUTE === '__detail' && openRouteRaw) openRouteRaw('__detail');
+    } catch (e) { console.warn('loadFull', e); }
+  }
+
   function openDetail(key, rec) {
     DETAIL = { key: key, rec: rec };
     var P = PAGES['__detail'];
@@ -537,6 +580,7 @@
     P.up = key;
     P.sec = (LISTS[key] && LISTS[key].sec) || 'المبيعات';
     if (openRouteRaw) openRouteRaw('__detail'); else openRoute('__detail');
+    loadFull(key, rec);
   }
   function wireDetail() {
     if (wired.detail) return; wired.detail = true;
@@ -618,54 +662,57 @@
     if (L.quotations) {
       L.quotations.rows = function () {
         return (live.quotations || []).map(function (q) {
-          return ['<bdi dir="ltr">' + txt(pick(q, ['quotation_number', 'number', 'doc_number', 'code'])) + '</bdi>',
-            txt(pick(q, ['customer_name', 'customer', 'party_name'])),
-            tg(pick(q, ['status', 'doc_status', 'state']) || '—'),
-            d(pick(q, ['quotation_date', 'date', 'doc_date', 'created_at'])),
-            d(pick(q, ['valid_until', 'valid_to', 'expiry_date', 'due_date'])),
-            moneyOf(pick(q, ['total', 'grand_total', 'total_amount', 'amount']))];
+          return ['<bdi dir="ltr">' + txt(pick(q, ['doc_no', 'quotation_number'])) + '</bdi>',
+            txt(pick(q, ['party_name', 'customer_name'])),
+            tg(pick(q, ['status']) || '—'),
+            d(pick(q, ['quotation_date', 'created_at'])),
+            d(pick(q, ['valid_till', 'valid_until'])),
+            moneyOf(pick(q, ['total', 'total_net']))];
         });
       };
-      L.quotations.stats = [['banknote', 'violet', m(sumBy(live.quotations, ['total', 'grand_total', 'total_amount', 'amount'])), 'الإجمالي'],
-        ['clock', 'orange', (live.quotations || []).filter(function (q) { return /open|مفتوح/i.test(pick(q, ['status', 'doc_status'])); }).length, 'مفتوح'],
-        ['shopping-cart', 'green', (live.quotations || []).length, 'إجمالي العروض'],
-        ['circle-x', 'red', (live.quotations || []).filter(function (q) { return /cancel|مفقود|ملغي/i.test(pick(q, ['status', 'doc_status'])); }).length, 'مفقودة']];
+      var qs = live.quotations || [];
+      L.quotations.stats = [['banknote', 'violet', m(qs.reduce(function (s, q) { return s + numOf(pick(q, ['total', 'total_net'])); }, 0)), 'الإجمالي'],
+        ['clock', 'orange', qs.filter(function (q) { return /open|مفتوح/i.test(String(q.status || '')); }).length, 'مفتوح'],
+        ['shopping-cart', 'green', qs.length, 'إجمالي العروض'],
+        ['circle-x', 'red', qs.filter(function (q) { return /lost|cancel|مفقود|ملغي/i.test(String(q.status || '')); }).length, 'مفقودة']];
     }
     if (L.orders) {
       L.orders.rows = function () {
         return (live.salesOrders || []).map(function (o) {
-          return ['<bdi dir="ltr">' + txt(pick(o, ['order_number', 'so_number', 'number', 'doc_number'])) + '</bdi>',
-            txt(pick(o, ['customer_name', 'customer', 'party_name'])),
-            tg(pick(o, ['status', 'doc_status', 'state']) || '—'),
-            txt(pick(o, ['channel', 'sales_channel']) || '—'),
-            d(pick(o, ['order_date', 'date', 'doc_date', 'created_at'])),
-            d(pick(o, ['delivery_date', 'due_date'])),
-            moneyOf(pick(o, ['total', 'grand_total', 'total_amount', 'amount'])),
-            txt(pick(o, ['delivery_percent', 'delivered_percent']) || '—'),
-            txt(pick(o, ['billing_percent', 'invoiced_percent']) || '—')];
+          return ['<bdi dir="ltr">' + txt(pick(o, ['order_number', 'doc_no'])) + '</bdi>',
+            txt(pick(o, ['customer_name', 'party_name'])),
+            tg(pick(o, ['status']) || '—'),
+            '—',
+            d(pick(o, ['order_date', 'created_at'])),
+            '—',
+            moneyOf(pick(o, ['total'])),
+            '—',
+            '—'];
         });
       };
-      L.orders.stats = [['banknote', 'violet', m(sumBy(live.salesOrders, ['total', 'grand_total', 'total_amount', 'amount'])), 'الإجمالي'],
-        ['package', 'orange', (live.salesOrders || []).length, 'إجمالي الأوامر'],
-        ['file-text', 'red', (live.salesOrders || []).filter(function (o) { return /draft|مسودة/i.test(pick(o, ['status', 'doc_status'])); }).length, 'مسودة'],
-        ['circle-check', 'green', (live.salesOrders || []).filter(function (o) { return /complete|مكتمل/i.test(pick(o, ['status', 'doc_status'])); }).length, 'مكتمل']];
+      var os = live.salesOrders || [];
+      L.orders.stats = [['banknote', 'violet', m(os.reduce(function (s, o) { return s + numOf(o.total); }, 0)), 'الإجمالي'],
+        ['package', 'orange', os.length, 'إجمالي الأوامر'],
+        ['file-text', 'red', os.filter(function (o) { return /draft|مسودة/i.test(String(o.status || '')); }).length, 'مسودة'],
+        ['circle-check', 'green', os.filter(function (o) { return /complete|delivered|مكتمل/i.test(String(o.status || '')); }).length, 'مكتمل']];
     }
     if (L['delivery-notes']) {
       L['delivery-notes'].rows = function () {
         return (live.deliveryNotes || []).map(function (n) {
-          return ['<bdi dir="ltr">' + txt(pick(n, ['note_number', 'delivery_number', 'number', 'doc_number'])) + '</bdi>',
-            txt(pick(n, ['customer_name', 'customer', 'party_name'])),
-            tg(pick(n, ['status', 'doc_status', 'state']) || '—'),
-            txt(pick(n, ['channel', 'sales_channel']) || '—'),
-            d(pick(n, ['note_date', 'date', 'doc_date', 'created_at'])),
-            moneyOf(pick(n, ['total', 'grand_total', 'total_amount', 'amount'])),
-            txt(pick(n, ['billing_percent', 'invoiced_percent']) || '—')];
+          return ['<bdi dir="ltr">' + txt(pick(n, ['note_number', 'doc_no'])) + '</bdi>',
+            txt(pick(n, ['customer_name', 'party_name'])),
+            tg(pick(n, ['status']) || '—'),
+            '—',
+            d(pick(n, ['note_date', 'created_at'])),
+            txt(n.items_count != null ? (n.items_count + ' صنف') : '—'),
+            '—'];
         });
       };
-      L['delivery-notes'].stats = [['banknote', 'violet', m(sumBy(live.deliveryNotes, ['total', 'grand_total', 'total_amount', 'amount'])), 'إجمالي التسليمات'],
-        ['file-text', 'orange', (live.deliveryNotes || []).length, 'إجمالي الأذون'],
-        ['circle-check', 'green', (live.deliveryNotes || []).filter(function (n) { return /complete|مكتمل/i.test(pick(n, ['status', 'doc_status'])); }).length, 'مكتملة'],
-        ['rotate-ccw', 'red', (live.deliveryNotes || []).filter(function (n) { return /return|مرتجع/i.test(pick(n, ['status', 'doc_status'])); }).length, 'مرتجعات']];
+      var ns = live.deliveryNotes || [];
+      L['delivery-notes'].stats = [['banknote', 'violet', ns.length, 'إجمالي الأذون'],
+        ['file-text', 'orange', ns.filter(function (n) { return !/invoic|مفوتر/i.test(String(n.status || '')); }).length, 'للفوترة'],
+        ['circle-check', 'green', ns.filter(function (n) { return /complete|مكتمل/i.test(String(n.status || '')); }).length, 'مكتملة'],
+        ['rotate-ccw', 'red', ns.filter(function (n) { return /return|مرتجع/i.test(String(n.status || '')); }).length, 'مرتجعات']];
       delete L['delivery-notes'].open;
     }
     if (L.receipts) {
