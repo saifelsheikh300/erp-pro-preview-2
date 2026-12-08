@@ -16,6 +16,7 @@
   };
 
   var PROJECT_STATUS = ['مخطط', 'قيد التنفيذ', 'متوقف', 'منتهي', 'ملغي'];
+  var ATT_STATUS = ['حضور', 'غياب', 'إجازة', 'عطلة'];
   var ASSET_STATUS = ['قيد الاستخدام', 'موقوف', 'مباع', 'مشطوب'];
 
   var MODULES = {
@@ -164,6 +165,29 @@
       dynamicCols: true, listKey: 'returns', limitOffset: true, dates: true,
       links: [['فواتير المبيعات', 'route:invoices']]
     },
+    'attendance': {
+      rpc: 'rpc_attendance_list', t: 'الحضور والانصراف', icon: 'clock', dates: true,
+      emptyT: 'لا توجد سجلات حضور', emptyD: 'مفيش حضور مسجل في الفترة دي. اضغط «تسجيل حضور» وابدأ.',
+      cols: [['employeeName', 'الموظف'], ['departmentName', 'القسم'], ['attendanceDate', 'التاريخ'],
+      ['status', 'الحالة', 'tag'], ['checkIn', 'الحضور'], ['checkOut', 'الانصراف'],
+      ['workedHours', 'ساعات العمل'], ['lateMinutes', 'تأخير (دقيقة)', 'int'], ['overtimeMinutes', 'إضافي (دقيقة)', 'int'],
+      ['isHoliday', 'عطلة', 'bool'], ['scheduleName', 'الجدول']],
+      status: ATT_STATUS,
+      addLabel: 'تسجيل حضور',
+      topActions: [
+        { name: 'attSummary', label: 'ملخص الحضور', icon: 'table', kind: 'attSummary' },
+        { name: 'attReport', label: 'تقرير الحضور', icon: 'printer', kind: 'attReport' }
+      ],
+      links: [['الموظفون', 'employees']],
+      rowOps: [{ name: 'del', icon: 'trash', label: 'حذف', rpc: 'rpc_attendance_delete', idArg: 'p_id', confirm: 'تحذف سجل الحضور ده؟' }],
+      save: {
+        rpc: 'rpc_attendance_save', idArg: 'p_id',
+        rowMap: { p_employee_id: 'employeeId', p_attendance_date: 'attendanceDate', p_status: 'status', p_check_in: 'checkIn', p_check_out: 'checkOut', p_notes: 'notes' },
+        fields: [['p_employee_id', 'الموظف', 'select:employees', 'req'], ['p_attendance_date', 'التاريخ', 'date', 'req'],
+        ['p_status', 'الحالة', 'select:attStatus', 'req'], ['p_check_in', 'وقت الحضور', 'time'],
+        ['p_check_out', 'وقت الانصراف', 'time'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
     'hr-requests': {
       rpc: 'rpc_hr_requests_list', t: 'طلبات الموظفين', icon: 'inbox', noSearch: true, dates: true,
       emptyT: 'لا توجد طلبات', emptyD: 'مفيش طلبات موظفين مسجلة في الفترة دي.',
@@ -303,9 +327,16 @@
     reason: 'السبب', invoiceNumber: 'الفاتورة', itemsCount: 'عدد الأصناف', returnNumber: 'رقم المرتجع',
     saleNumber: 'فاتورة البيع', isVoided: 'ملغي', voided: 'ملغي'
   };
+  Object.assign(DLBL, {
+    employeeName: 'الموظف', departmentName: 'القسم', attendanceDate: 'التاريخ', checkIn: 'الحضور', checkOut: 'الانصراف',
+    workedHours: 'ساعات العمل', workedMinutes: 'دقائق العمل', lateMinutes: 'تأخير (دقيقة)', overtimeMinutes: 'إضافي (دقيقة)',
+    isHoliday: 'عطلة', scheduleName: 'الجدول', presentDays: 'أيام حضور', absentDays: 'أيام غياب', leaveDays: 'أيام إجازة',
+    holidayDays: 'أيام عطلات', recordedDays: 'أيام مسجلة', jobTitle: 'المسمى الوظيفي'
+  });
 
   var OPTS = { projectStatus: PROJECT_STATUS, assetStatus: ASSET_STATUS, leadType: ['عميل', 'شركة', 'فرد'], leadStatus: ['جديد', 'مؤهل', 'مرفوض'],
     depMethod: ['شهري', 'دفعة نهائية'], compType: ['استحقاق', 'استقطاع'], empStatus: ['نشط', 'موقوف'], hrDecision: ['اعتماد', 'رفض'], marital: ['أعزب', 'متزوج', 'مطلق', 'أرمل'] };
+  OPTS.attStatus = ATT_STATUS;
   var CACHE = { customers: null, assetCats: null };
 
   var ST = {};
@@ -549,6 +580,8 @@
         ctl = '<input class="ctl" type="number" step="0.01" data-f="' + name + '" value="' + esc(val) + '">';
       } else if (type === 'bool') {
         ctl = '<select class="ctl" data-f="' + name + '"><option value="true"' + (val === true || val === 'true' ? ' selected' : '') + '>نعم</option><option value="false"' + (val === false || val === 'false' ? ' selected' : '') + '>لا</option></select>';
+      } else if (type === 'time') {
+        ctl = '<input class="ctl" type="time" data-f="' + name + '" value="' + esc(String(val).slice(0, 5)) + '">';
       } else if (type === 'area') {
         ctl = '<textarea class="ctl" rows="2" data-f="' + name + '">' + esc(val) + '</textarea>';
       } else {
@@ -1310,6 +1343,133 @@
     if (ed) ed.addEventListener('click', function () { openForm(key, d); });
   }
 
+  /* ===== الحضور: الملخص والتقرير ===== */
+  function attIso(d) {
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  var ATT_SUM_COLS = [['employeeName', 'الموظف'], ['departmentName', 'القسم'], ['presentDays', 'أيام حضور', 'int'],
+  ['absentDays', 'أيام غياب', 'int'], ['leaveDays', 'أيام إجازة', 'int'], ['holidayDays', 'أيام عطلات', 'int'],
+  ['lateMinutes', 'تأخير (دقيقة)', 'int'], ['overtimeMinutes', 'إضافي (دقيقة)', 'int'],
+  ['workedHours', 'ساعات العمل'], ['recordedDays', 'أيام مسجلة', 'int']];
+
+  var ATT_DAY_COLS = [['date', 'التاريخ'], ['employeeName', 'الموظف'], ['status', 'الحالة', 'tag'],
+  ['checkIn', 'الحضور'], ['checkOut', 'الانصراف'], ['workedHours', 'ساعات العمل'], ['workedMinutes', 'دقائق العمل', 'int'],
+  ['lateMinutes', 'تأخير (دقيقة)', 'int'], ['overtimeMinutes', 'إضافي (دقيقة)', 'int'], ['isHoliday', 'عطلة', 'bool']];
+
+  function attTable(rows, cols) {
+    if (!rows || !rows.length) {
+      return '<div class="card" style="text-align:center;padding:34px 16px">' +
+        '<div style="font-size:13.5px;font-weight:600;margin-bottom:4px">لا توجد بيانات</div>' +
+        '<div class="mut" style="font-size:11.5px">مفيش سجلات في الفترة دي.</div></div>';
+    }
+    return '<div class="tw"><table style="min-width:100%"><thead><tr>' +
+      cols.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + rows.map(function (r) {
+        return '<tr>' + cols.map(function (c) {
+          var v = r[c[0]], type = c[2];
+          var inner = type === 'tag' ? '<span class="tag2 ' + (TAGS[v] || 'blue') + '">' + esc(v || '—') + '</span>' : fmtCell(v, type);
+          return '<td' + ((type === 'int' || type === 'money') ? ' dir="ltr" style="text-align:right"' : '') + '>' + inner + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  function attScreen(title) {
+    var now = new Date(), y = now.getFullYear(), m = now.getMonth();
+    var scr = document.getElementById('screen');
+    window.__m219cur = 'attendance';
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>' + esc(title) + '</h2></div>' +
+      '<div class="acts">' + btn('رجوع', 'arrow-right', 'g', 'data-attback') +
+      btn('تقرير للطباعة', 'printer', 'g', 'data-attprint') + '</div></div>' +
+      '<div class="bar2"><div style="display:flex;gap:8px;align-items:center;font-size:11.5px;flex-wrap:wrap">' +
+      '<span class="mut">من</span><input class="ctl" type="date" id="attFrom" value="' + attIso(new Date(y, m, 1)) + '" style="height:30px">' +
+      '<span class="mut">إلى</span><input class="ctl" type="date" id="attTo" value="' + attIso(new Date(y, m + 1, 0)) + '" style="height:30px">' +
+      '<span class="mut">القسم</span><select class="ctl" id="attDep" style="height:30px;min-width:170px"><option value="">كل الأقسام</option></select>' +
+      btn('عرض', 'search', 'p', 'data-attgo') + '</div></div>' +
+      '<div id="attStats"></div><div id="attBody"></div>';
+    scr.querySelector('[data-attback]').addEventListener('click', function () { show('attendance'); });
+    return scr;
+  }
+
+  function attArgs(scr) {
+    var f = scr.querySelector('#attFrom'), t = scr.querySelector('#attTo'), d = scr.querySelector('#attDep');
+    var a = { p_from: (f && f.value) || null, p_to: (t && t.value) || null };
+    if (d && d.value) a.p_department_id = d.value;
+    return a;
+  }
+
+  async function attFillDeps(scr) {
+    var deps = await optionsFor('departments');
+    var sel = scr.querySelector('#attDep');
+    if (!sel) return;
+    deps.forEach(function (o) { var op = document.createElement('option'); op.value = o.v; op.textContent = o.t; sel.append(op); });
+  }
+
+  function attErrBox(msg) {
+    return '<div class="card" style="border-color:#e7b7b7;background:#fff6f6;color:#a01b1b;padding:12px;font-size:12.5px">' + esc(msg) + '</div>';
+  }
+
+  function attPrint(scr) {
+    var a = attArgs(scr);
+    if (!a.p_from || !a.p_to) { toast('اختر الفترة الأول'); return; }
+    window.__sb.rpc('fn_attendance_report_html', a).then(function (r) {
+      if (r.error) { toast(r.error.message); return; }
+      var html = typeof r.data === 'string' ? r.data : ((r.data && (r.data.html || r.data.content)) || '');
+      if (!html) { toast('التقرير رجع فاضي'); return; }
+      printPreview('تقرير الحضور', html);
+    });
+  }
+
+  async function showAttendanceSummary() {
+    var scr = attScreen('ملخص الحضور');
+    scr.querySelector('[data-attprint]').addEventListener('click', function () { attPrint(scr); });
+    attFillDeps(scr);
+    async function run() {
+      var body = scr.querySelector('#attBody'), stats = scr.querySelector('#attStats');
+      body.innerHTML = '<div class="card mut" style="padding:14px;font-size:12px">جاري التحميل…</div>';
+      var r = await window.__sb.rpc('rpc_attendance_summary', attArgs(scr));
+      if (r.error) { stats.innerHTML = ''; body.innerHTML = attErrBox('تعذّر تحميل الملخص: ' + r.error.message); return; }
+      var rows = (r.data && r.data.rows) || [];
+      var tp = 0, ta = 0, tl = 0, tlate = 0;
+      rows.forEach(function (x) {
+        tp += Number(x.presentDays || 0); ta += Number(x.absentDays || 0);
+        tl += Number(x.leaveDays || 0); tlate += Number(x.lateMinutes || 0);
+      });
+      stats.innerHTML = '<div class="stats">' + [[tp, 'أيام حضور'], [ta, 'أيام غياب'], [tl, 'أيام إجازة'], [tlate, 'إجمالي التأخير (دقيقة)']].map(function (c) {
+        return '<div class="card stat"><span class="chip violet">' + icon('clock', 13) + '</span><b>' + Number(c[0]).toLocaleString('en-US') + '</b><span class="l">' + esc(c[1]) + '</span></div>';
+      }).join('') + '</div>';
+      body.innerHTML = attTable(rows, ATT_SUM_COLS) +
+        '<div class="mut" style="font-size:11.5px;margin-top:8px">الموظفون في الملخص: ' + rows.length + '</div>';
+    }
+    scr.querySelector('[data-attgo]').addEventListener('click', run);
+    run();
+  }
+
+  async function showAttendanceReport() {
+    var scr = attScreen('تقرير الحضور');
+    scr.querySelector('[data-attprint]').addEventListener('click', function () { attPrint(scr); });
+    attFillDeps(scr);
+    async function run() {
+      var body = scr.querySelector('#attBody');
+      body.innerHTML = '<div class="card mut" style="padding:14px;font-size:12px">جاري التحميل…</div>';
+      var r = await window.__sb.rpc('rpc_attendance_report', attArgs(scr));
+      if (r.error) { body.innerHTML = attErrBox('تعذّر تحميل التقرير: ' + r.error.message); return; }
+      var rows = (r.data && r.data.rows) || [];
+      var dayRows = rows.filter(function (x) { return x && (x.date || x.attendanceDate); });
+      var empRows = rows.filter(function (x) { return x && !(x.date || x.attendanceDate) && x.employeeName; });
+      body.innerHTML = (empRows.length ? '<div class="card" style="padding:0 0 6px"><div style="padding:10px 12px;font-size:12px;font-weight:600">ملخص الموظفين</div>' + attTable(empRows, ATT_SUM_COLS) + '</div>' : '') +
+        '<div class="card" style="padding:0 0 6px;margin-top:10px"><div style="padding:10px 12px;font-size:12px;font-weight:600">تفصيل الأيام</div>' + attTable(dayRows, ATT_DAY_COLS) + '</div>';
+    }
+    scr.querySelector('[data-attgo]').addEventListener('click', run);
+    run();
+  }
+
+  LABEL2KEY['الحضور'] = 'attendance';
+  LABEL2KEY['الحضور والانصراف'] = 'attendance';
+  LABEL2KEY['سجلات الحضور'] = 'attendance';
+  LABEL2KEY['الإجازات والحضور'] = 'attendance';
+
   function install() {
     if (window.__mods219) return;
     window.__mods219 = true;
@@ -1364,6 +1524,8 @@
         if (!ta) return;
         if (ta.kind === 'trialBalance') { showTrialBalance(); return; }
         if (ta.kind === 'manualJournal') { openManualJournal(); return; }
+        if (ta.kind === 'attSummary') { showAttendanceSummary(); return; }
+        if (ta.kind === 'attReport') { showAttendanceReport(); return; }
         simpleForm(ta.title, ta.fields, {}, ta.rpc, function () { load(k3); });
         return;
       }
