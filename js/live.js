@@ -102,6 +102,7 @@
   var PERIOD = { kind: 'year', label: 'هذا العام', from: null, to: null };
   function rangeFor(kind) {
     var now = new Date(), y = now.getFullYear();
+    if (kind === 'day') return { from: new Date(y, now.getMonth(), now.getDate(), 0, 0, 0), to: new Date(y, now.getMonth(), now.getDate(), 23, 59, 59) };
     if (kind === 'month') return { from: new Date(y, now.getMonth(), 1), to: new Date(y, now.getMonth() + 1, 0, 23, 59, 59) };
     if (kind === 'quarter') { var q = Math.floor(now.getMonth() / 3); return { from: new Date(y, q * 3, 1), to: new Date(y, q * 3 + 3, 0, 23, 59, 59) }; }
     if (kind === 'year') return { from: new Date(y, 0, 1), to: new Date(y, 11, 31, 23, 59, 59) };
@@ -303,7 +304,7 @@
     [].slice.call(seg.querySelectorAll('button')).forEach(function (b) {
       b.addEventListener('click', function () {
         var t = (b.textContent || '').trim();
-        var kind = t.indexOf('شهر') >= 0 ? 'month' : t.indexOf('ربع') >= 0 ? 'quarter' : t.indexOf('عام') >= 0 ? 'year' : 'custom';
+        var kind = t.indexOf('اليوم') >= 0 ? 'day' : t.indexOf('شهر') >= 0 ? 'month' : t.indexOf('ربع') >= 0 ? 'quarter' : t.indexOf('عام') >= 0 ? 'year' : 'custom';
         if (kind === 'custom') { askCustom(b); return; }
         var r = rangeFor(kind);
         PERIOD = { kind: kind, label: t, from: r.from, to: r.to };
