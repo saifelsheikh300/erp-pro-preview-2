@@ -45,7 +45,7 @@ body.mz .mz-dash .quick .chip{ transition:transform .2s var(--mz-ease), backgrou
 
 /* --- sidebar: width collapse, chevrons, drawer --- */
 body.mz .mz-side{ transition:width .4s cubic-bezier(.4,0,.2,1), transform .35s ease; }
-body.mz .mz-grp .chev, body.mz .mz-subgrp .chev{ transition:transform .35s ease; }
+body.mz .mz-grp .chev, body.mz .mz-subgrp .chev{ transition:transform .35s ease !important; }
 body.mz .mz-it .tx, body.mz .mz-grp .lab, body.mz .mz-tenant .nm{
   transition:opacity .25s .1s, transform .35s ease; }
 body.mz.side-collapsed .mz-it .tx, body.mz.side-collapsed .mz-grp .lab,
