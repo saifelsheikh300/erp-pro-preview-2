@@ -55,7 +55,10 @@
       series.push((S.invoices || []).filter(function (r) { return r.status !== 'draft' && String(r.date || '').slice(0, 7) === key; })
         .reduce(function (s, r) { return s + amt(r); }, 0));
     }
-    return { inv: inv, sales: sales, recv: recv, opex: opex, pay: pay, custs: custs, items: items, po: po,
+    var hasCost = false, hasExp = exp.length > 0;
+    var paid = inv.filter(function (r) { return r.status === 'paid'; }).length;
+    var over = open.filter(function (r) { return r.due && new Date(r.due) < new Date(); }).length;
+    return { hasCost: hasCost, hasExp: hasExp, paid: paid, overdueN: over, inv: inv, sales: sales, recv: recv, opex: opex, pay: pay, custs: custs, items: items, po: po,
       overdueSales: overdueSales, overdueBuy: overdueBuy, months: months, series: series,
       draftSales: (S.invoices || []).filter(function (r) { return r.status === 'draft'; }).length,
       openOrders: (S.orders || []).filter(function (o) { return !/مسلم|مكتمل/.test(String(o.status || '')); }).length };
@@ -114,38 +117,49 @@
     };
     var quick = [['doc', 'فاتورة جديدة', 'إنشاء فاتورة مبيعات'], ['chart', 'عرض سعر جديد', 'إنشاء عرض سعر'], ['wallet', 'سند جديد', 'تسجيل سند'], ['cart', 'أمر شراء جديد', 'أمر شراء'], ['users', 'العملاء', 'عرض العملاء']];
 
+    var MODS = [['overview', 'نظرة عامة'], ['sales', 'المبيعات'], ['purchases', 'المشتريات'], ['finance', 'المالية'], ['inventory', 'المخزون']];
+    var mods = '<div class="mz-mods">' + MODS.map(function (m, i) {
+      return '<button class="mz-mtab' + (i === 0 ? ' on' : '') + '" data-mod="' + m[0] + '"><span class="ic">' + ic(i === 0 ? 'chart' : (i === 1 ? 'up' : (i === 2 ? 'cart' : (i === 3 ? 'wallet' : 'box'))), 13) + '</span>' + m[1] + '</button>';
+    }).join('') + '</div>';
     var html = '<div class="mz-dash">'
       + '<div class="hello"><div><p class="kicker">مركز إدارة الأعمال</p><h2>' + greet + '، ' + name + '</h2>'
       + '<p class="mut">' + esc(company) + ' — ملخص مالي وتشغيلي مباشر</p></div>'
       + '<div class="tools"><div class="seg">' + PERIODS.map(function (p) {
           return '<button data-period="' + p[0] + '"' + (P === p[0] ? ' class="on"' : '') + '>' + p[1] + '</button>';
         }).join('') + '</div></div></div>'
+      + mods
       + '<div class="card hero"><div><p class="kicker">ابدأ من هنا</p><h3>أنشئ أعمالك اليومية</h3><p class="mut">افتح أكثر السجلات استخداماً دون مغادرة ملخص الأعمال.</p></div>'
       + quick.map(function (q) { return '<button class="quick"><span class="chip">' + ic(q[0], 13) + '</span><span><b>' + q[1] + '</b><small>' + q[2] + '</small></span></button>'; }).join('') + '</div>'
       + '<div class="grid g6">'
-      + kpi('طلبات المورد', N((E.store.purchaseRequests || []).length), 'طلب تشغيلي')
-      + kpi('مردودات المشتريات', N((E.store.purchaseReturns || []).length), 'مرتجع مسجل')
-      + kpi('مردودات المبيعات', N((E.store.salesReturns || []).length), 'مرتجع مسجل')
-      + kpi('الأصناف النشطة', N(D.items.length), 'متاحة للمعاملات')
+      + kpi('طلبات المورد', (E.store.purchaseRequests || []).length ? N(E.store.purchaseRequests.length) : '—', (E.store.purchaseRequests || []).length ? 'طلب تشغيلي' : 'لا توجد سجلات بعد')
+      + kpi('مردودات المشتريات', (E.store.purchaseReturns || []).length ? N(E.store.purchaseReturns.length) : '—', (E.store.purchaseReturns || []).length ? 'مرتجع مسجل' : 'لا توجد سجلات بعد')
+      + kpi('مردودات المبيعات', (E.store.salesReturns || []).length ? N(E.store.salesReturns.length) : '—', (E.store.salesReturns || []).length ? 'مرتجع مسجل' : 'لا توجد سجلات بعد')
+      + kpi('الأصناف النشطة', D.items.length ? N(D.items.length) : '—', D.items.length ? 'متاحة للمعاملات' : 'لا توجد سجلات بعد')
       + kpi('العملاء', N(D.custs.length), 'سجلات أساسية')
       + kpi('المبيعات', M(D.sales), 'خلال الفترة')
       + '</div>'
       + '<div class="card"><div class="cardhead">' + ic('chart', 16) + 'الملخص المالي لمالك الشركة<span class="pill">دورة الأرباح والخسائر الذكية</span></div>'
       + '<div class="flow">'
       + '<div class="card fin"><div class="top"><span>إجمالي المبيعات</span><span class="chip">' + ic('up', 13) + '</span></div><div class="val">' + M(D.sales) + '</div></div>'
-      + '<div class="card fin"><div class="top"><span>المستحقات القائمة</span><span class="chip">' + ic('doc', 13) + '</span></div><div class="val">' + M(D.recv) + '</div></div>'
-      + '<div class="card fin"><div class="top"><span>المصروفات التشغيلية</span><span class="chip">' + ic('down', 13) + '</span></div><div class="val">' + M(D.opex) + '</div></div>'
-      + '<div class="card fin"><div class="top"><span>صافي الربح</span><span class="chip">' + ic('pct', 13) + '</span></div><div class="val">' + M(net) + '</div><div class="under"><em>' + (D.sales ? (net / D.sales * 100).toFixed(1) : '0.0') + '% من المبيعات</em></div></div>'
+      + '<div class="card fin"><div class="top"><span>تكلفة البضاعة المباعة</span><span class="chip">' + ic('down', 13) + '</span></div><div class="val">—</div><div class="under"><em>لا توجد بيانات تكلفة بعد</em></div></div>'
+      + '<div class="card fin"><div class="top"><span>مجمل الربح</span><span class="chip">' + ic('pct', 13) + '</span></div><div class="val">—</div><div class="under"><em>يحتاج بيانات التكلفة</em></div></div>'
+      + '<div class="card fin"><div class="top"><span>المصروفات التشغيلية</span><span class="chip">' + ic('wallet', 13) + '</span></div><div class="val">' + (D.hasExp ? M(D.opex) : '—') + '</div>' + (D.hasExp ? '' : '<div class="under"><em>لا توجد بيانات مصروفات بعد</em></div>') + '</div>'
       + '</div>'
-      + '<div class="card net"><span class="mut">صافي الربح</span><b style="color:' + (net < 0 ? 'var(--red)' : 'var(--green)') + '">' + M(net) + '</b></div></div>'
+      + '<div class="card net"><span class="mut">صافي الربح</span><b class="nosrc">— <span style="font-size:10px">يحتاج بيانات التكلفة والمصروفات</span></b></div></div>'
       + '<div class="grid g4">'
-      + kpi('الإيرادات', M(D.sales)) + kpi('المصروفات', M(D.opex)) + kpi('صافي الدخل', M(net))
-      + kpi('فواتير مفتوحة', N(D.inv.filter(function (r) { return r.status !== 'paid'; }).length), 'تحتاج تحصيل')
+      + kpi('الإيرادات', M(D.sales), 'خلال الفترة')
+      + kpi('المصروفات', D.hasExp ? M(D.opex) : '—', D.hasExp ? '' : 'لا توجد بيانات بعد')
+      + kpi('صافي الدخل', '—', 'يحتاج التكلفة والمصروفات')
+      + kpi('فواتير مفتوحة', N(D.inv.length - D.paid), 'تحتاج تحصيل')
+      + kpi('فواتير مسددة', N(D.paid), 'خلال الفترة')
+      + kpi('فواتير متأخرة', N(D.overdueN), 'تجاوزت الاستحقاق')
+      + kpi('المستحقات القائمة', M(D.recv), 'غير محصلة')
+      + kpi('أوامر شراء', N(D.po.length), 'خلال الفترة')
       + '</div>'
       + head('ذكاء الأعمال', 'تقارير الأداء', 'اتجاهات ومقارنات من فواتيرك خلال آخر ستة أشهر.')
       + '<div class="grid g2">'
       + '<div class="card chart"><span class="tag">الاتجاه</span><h4>اتجاه الأعمال</h4><p class="desc">إجمالي المبيعات الشهرية.</p><div class="plot" data-chart="line"></div><div class="legend"><span><i style="background:var(--chart)"></i>المبيعات</span></div></div>'
-      + '<div class="card chart"><span class="tag">المقارنة</span><h4>هيكل النتيجة</h4><p class="desc">المبيعات والمصروفات وصافي الربح.</p><div class="plot" data-chart="bar"></div><div class="legend"><span><i style="background:var(--chart)"></i>المبلغ</span></div></div>'
+      + '<div class="card chart"><span class="tag">التوزيع</span><h4>حالة الفواتير</h4><p class="desc">توزيع فواتير الفترة على المسدد والمتأخر والمفتوح.</p><div class="plot" data-chart="donut"></div><div class="legend"><span><i style="background:var(--chart)"></i>مسدد</span><span><i style="background:var(--chart2)"></i>مفتوح</span></div></div>'
       + '</div>'
       + '<div class="grid g2">'
       + list('مبيعات متأخرة', D.overdueSales, 'لا توجد مبيعات متأخرة في الفترة')
@@ -155,7 +169,7 @@
 
     app.innerHTML = html;
     var lc = app.querySelector('[data-chart=line]'); if (lc) lineChart(lc, D.months, D.series);
-    var bc = app.querySelector('[data-chart=bar]'); if (bc) barChart(bc, [['المبيعات', D.sales], ['المصروفات', D.opex], ['صافي الربح', Math.max(0, net)]]);
+    var dc = app.querySelector('[data-chart=donut]'); if (dc) donut(dc, [['مسدد', D.paid], ['مفتوح', Math.max(0, D.inv.length - D.paid)]]);
     app.querySelectorAll('[data-period]').forEach(function (b) {
       b.addEventListener('click', function () { P = b.getAttribute('data-period'); E.mzDashboard(); });
     });
