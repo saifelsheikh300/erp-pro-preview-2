@@ -467,6 +467,55 @@ show(current);
 document.fonts.ready.then(draw);
 </script>
 
+<style id="mz-embed-host">
+#screen iframe.mzframe{width:100%;height:calc(100vh - 116px);min-height:420px;border:0;border-radius:14px;background:#fff;display:block}
+</style>
+<script>
+/* الشاشات الموصولة فعلاً: اسم العنصر في قائمة سيف ← مفتاح الشاشة في التطبيق */
+(function(){
+  var MAP = {
+    'العملاء':'customers',
+    'عروض الأسعار':'quotations',
+    'أوامر البيع':'orders',
+    'إذونات التسليم':'deliverynotes',
+    'الموردون':'suppliers',
+    'أوامر الشراء':'purchaseorders',
+    'فواتير المشتريات':'purchases',
+    'مصروفات نقدية':'expenses',
+    'الأصناف':'inventory',
+    'الأذون المخزنية':'stockpermits',
+    'المستودعات':'warehouses',
+    'السيريالات':'serials',
+    'سندات القبض والصرف':'vouchers',
+    'المستفيدون':'partners',
+    'عهد الموظفين':'pettycash',
+    'قيود اليومية':'journal',
+    'شجرة الحسابات':'accounts',
+    'مراكز التكلفة':'costcenters',
+    'الموظفون':'employees',
+    'الأصول':'assets',
+    'الترقيات':'promotions',
+    'الشيكات':'checks'
+  };
+  window.MZ_MAP = MAP;
+  if (typeof window.select === 'function') {
+    var orig = window.select;
+    window.select = function (b) {
+      var res = orig.apply(this, arguments);
+      try {
+        var el = b.querySelector('span') || b;
+        var name = (el.textContent || '').replace(/\s*قريبًا\s*/g, '').replace(/\s*قريباً\s*/g, '').trim();
+        var key = MAP[name];
+        if (key && !b.hasAttribute('data-home')) {
+          var host = document.getElementById('screen');
+          if (host) host.innerHTML = '<iframe class="mzframe" src="../index.html?embed=1&screen=' + encodeURIComponent(key) + '" title="' + name.replace(/"/g, '') + '"></iframe>';
+        }
+      } catch (e) {}
+      return res;
+    };
+  }
+})();
+</script>
 <script>
 (async function () {
   const c = (typeof supabaseClient !== 'undefined') ? supabaseClient : window.supabaseClient; if (!c) { console.warn('mz: no supabase client'); return; }
