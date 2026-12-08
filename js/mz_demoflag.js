@@ -26,8 +26,8 @@
     d.style.cssText = 'position:relative;z-index:60;margin:0 0 14px;padding:14px 16px;border:2px solid #dc2626;border-radius:10px;'
       + 'background:#fef2f2;color:#991b1b;font-size:14px;font-weight:700;line-height:1.8;display:flex;gap:10px;align-items:flex-start';
     d.innerHTML = '<span style="font-size:18px;line-height:1">⚠️</span>'
-      + '<span>هذه الشاشة <u>غير موصولة بقاعدة البيانات بعد</u>. كل الأرقام والأسماء الظاهرة هنا <u>بيانات تجريبية</b> وليست بيانات شركتك. '
-      + 'الشاشات الموصولة فعلياً حتى الآن: لوحة التحكم، فواتير المبيعات وقائمتها، العملاء، الأصناف، والإعدادات.</span>';
+      + '<span>هذه الشاشة <u>غير موصولة بقاعدة البيانات بعد</u>. أي أرقام أو أسماء ظاهرة هنا <u>ليست بيانات شركتك</u>. '
+      + 'الشاشات الموصولة فعلًا هي اللي مش بتظهر فيها الرسالة دي — افتح أي شاشة من القائمة وشوف: لو مفيش تحذير أحمر، يبقى الشاشة بتقرأ من قاعدة البيانات.</span>';
     return d;
   }
   function scan() {
