@@ -1207,7 +1207,7 @@ api.getAgingReport = async function (kind) {
     const lineRes = await supabaseClient.from('journal_lines').select('header_id,debit,credit,created_at,deleted_at').in('account_id', accIds);
     if (lineRes.error) throw lineRes.error;
     const lines = (lineRes.data || []).filter(function (x) { return !x.deleted_at; });
-    const headRes = await supabaseClient.from('journal_entries').select('id,reference,entry_date');
+    const headRes = await supabaseClient.from('journal_headers').select('id,reference,entry_date');
     const heads = {};
     (headRes.data || []).forEach(function (h) { heads[h.id] = h; });
     const supRes = await supabaseClient.from('suppliers').select('id,name');
