@@ -371,6 +371,7 @@
       });
     try { wireExtras(); } catch (e) { console.warn('extras', e); }
     try { wireExpenses(); } catch (e) { console.warn('expenses', e); }
+    try { wireRepExpenses(); } catch (e) { console.warn('repexp', e); }
   }
 
 
@@ -472,6 +473,181 @@
       return out + expListHtml();
     };
     ce.__wired = 1;
+  }
+
+  /* ---------- شاشة مصروفات المناديب: قايمة + إضافة + تعديل + حذف ---------- */
+  var REPX = { rows: [], reps: [], editing: null, from: '', to: '', q: '', rep: '' };
+  var REPX_STATUS = ['معلق', 'معتمد', 'مرفوض', 'ملغي'];
+  function repxStatusTag(s) {
+    var v = String(s || 'معلق');
+    if (v === 'معتمد') return tg(v, 'green');
+    if (v === 'مرفوض') return tg(v, 'red');
+    if (v === 'ملغي') return tg(v, '');
+    return tg(v, 'orange');
+  }
+  function repxRepName(id) {
+    for (var i = 0; i < REPX.reps.length; i++) { if (REPX.reps[i].id === id) return pk(REPX.reps[i], ['name', 'full_name', 'rep_name']) || '—'; }
+    return '—';
+  }
+  function repxHtml() {
+    var repOpts = REPX.reps.map(function (r) {
+      return '<option value="' + r.id + '">' + txt(pk(r, ['name', 'full_name', 'rep_name']) || '—') + '</option>';
+    }).join('');
+    var stOpts = REPX_STATUS.map(function (s) { return '<option value="' + s + '">' + s + '</option>'; }).join('');
+    return '<div class="phead"><div class="ptitle"><h2>مصروفات المناديب</h2><small>سجل مصروفات مناديب البيع مع الإضافة والتعديل والحذف</small></div>' +
+      '<button class="b p" id="repx-new">' + icon('plus', 13) + 'مصروف جديد</button></div>' +
+      '<div class="card" id="repx-cards"><div style="padding:16px;color:var(--mut)">جارٍ التحميل…</div></div>' +
+      '<div class="card" id="repx-form-card" style="display:none;margin-top:12px"><div class="cardhead" id="repx-form-title">مصروف جديد</div>' +
+      '<div style="padding:16px"><div class="grid g2">' +
+      '<label class="field2"><span>المندوب *</span><select class="ctl" id="repx-rep"><option value="">اختر المندوب...</option>' + repOpts + '</select></label>' +
+      '<label class="field2"><span>المبلغ *</span><input class="ctl" type="number" min="0" step="0.01" id="repx-amount" placeholder="0.00"></label>' +
+      '<label class="field2"><span>التاريخ *</span><input class="ctl" type="date" id="repx-date"></label>' +
+      '<label class="field2"><span>الفئة</span><input class="ctl" id="repx-cat" placeholder="مواصلات، ضيافة..."></label>' +
+      '<label class="field2"><span>الوصف</span><input class="ctl" id="repx-desc" placeholder="وصف المصروف"></label>' +
+      '<label class="field2"><span>الحالة</span><select class="ctl" id="repx-status">' + stOpts + '</select></label>' +
+      '</div><div style="display:flex;gap:8px;margin-top:12px">' +
+      '<button class="b p" id="repx-save">حفظ</button><button class="b g" id="repx-cancel">إلغاء</button></div></div></div>' +
+      '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('receipt', 14) + 'المصروفات المسجلة</div>' +
+      '<div style="padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+      '<label class="field2" style="min-width:150px"><span>من تاريخ</span><input class="ctl" type="date" id="repx-from"></label>' +
+      '<label class="field2" style="min-width:150px"><span>إلى تاريخ</span><input class="ctl" type="date" id="repx-to"></label>' +
+      '<label class="field2" style="min-width:170px"><span>بحث</span><input class="ctl" id="repx-q" placeholder="وصف أو فئة"></label>' +
+      '<label class="field2" style="min-width:170px"><span>المندوب</span><select class="ctl" id="repx-filter-rep"><option value="">كل المناديب</option>' + repOpts + '</select></label>' +
+      '<button class="b p" id="repx-go">' + icon('search', 13) + 'تطبيق</button></div>' +
+      '<div class="tw" style="margin:0"><table style="min-width:760px"><thead><tr><th>التاريخ</th><th>المندوب</th><th>الفئة</th><th>الوصف</th><th>المبلغ</th><th>الحالة</th><th></th></tr></thead>' +
+      '<tbody id="repx-rows"><tr><td colspan="7"><div style="padding:16px;text-align:center;color:var(--mut)">جارٍ التحميل…</div></td></tr></tbody></table></div></div>';
+  }
+  function repxCards(t) {
+    t = t || {};
+    var card = function (ic, col, val, lbl) {
+      return '<div class="card stat"><span class="chip ' + col + '">' + icon(ic, 13) + '</span><b>' + val + '</b><span class="l">' + lbl + '</span></div>';
+    };
+    return '<div class="stats">' + card('receipt', 'violet', String(t.count || 0), 'عدد المصروفات') +
+      card('banknote', 'blue', expMoney(t.amount || 0) + ' ج.م', 'الإجمالي') +
+      card('circle-check', 'green', expMoney(t.approved_amount || 0) + ' ج.م', 'المعتمد') +
+      card('clock', 'orange', expMoney(t.pending_amount || 0) + ' ج.م', 'المعلق') + '</div>';
+  }
+  async function repxLoadReps() {
+    try {
+      var r = await sb.rpc('rpc_sales_reps_list', { p_size: 200 });
+      if (r.error) throw r.error;
+      REPX.reps = (r.data && (r.data.rows || r.data.reps)) || [];
+    } catch (e) { REPX.reps = []; try { console.error('[ERP] reps: ' + (e && e.message ? e.message : e)); } catch (_) {} }
+  }
+  async function repxLoad() {
+    var tb = document.getElementById('repx-rows');
+    var cardsEl = document.getElementById('repx-cards');
+    if (!tb) return;
+    var prm = { p_page: 1, p_size: 200 };
+    if (REPX.from) prm.p_from = REPX.from;
+    if (REPX.to) prm.p_to = REPX.to;
+    if (REPX.q) prm.p_search = REPX.q;
+    if (REPX.rep) prm.p_rep_id = REPX.rep;
+    var res;
+    try { res = await sb.rpc('rpc_sales_rep_expenses_list', prm); }
+    catch (e) { tb.innerHTML = '<tr><td colspan="7"><div style="padding:16px;text-align:center">' + arErr(e, 'مقدرتش أحمّل المصروفات، جرّب تاني') + '</div></td></tr>'; return; }
+    if (res.error) { tb.innerHTML = '<tr><td colspan="7"><div style="padding:16px;text-align:center">' + arErr(res.error, 'مقدرتش أحمّل المصروفات، جرّب تاني') + '</div></td></tr>'; return; }
+    var d = res.data || {};
+    REPX.rows = d.rows || [];
+    if (cardsEl) cardsEl.innerHTML = repxCards(d.totals || {});
+    if (!REPX.rows.length) {
+      tb.innerHTML = '<tr><td colspan="7"><div style="padding:16px;text-align:center;color:var(--mut)">لا توجد سجلات</div></td></tr>';
+      return;
+    }
+    tb.innerHTML = REPX.rows.map(function (r, i) {
+      return '<tr data-repx="' + i + '"><td>' + d(pk(r, ['expense_date', 'date'])) + '</td><td>' + txt(pk(r, ['rep_name', 'rep', 'full_name']) || repxRepName(pk(r, ['rep_id', 'sales_rep_id']))) +
+        '</td><td>' + txt(pk(r, ['category', 'main_category']) || '—') + '</td><td>' + txt(pk(r, ['description', 'notes']) || '—') +
+        '</td><td><bdi dir="ltr">' + expMoney(pk(r, ['amount', 'total'])) + '</bdi></td><td>' + repxStatusTag(pk(r, ['status', 'state'])) +
+        '</td><td style="white-space:nowrap"><button class="b g sq" data-repx-edit="' + i + '">' + icon('pencil', 12) + '</button> ' +
+        '<button class="b sq" data-repx-del="' + i + '">' + icon('trash-2', 12) + '</button></td></tr>';
+    }).join('');
+  }
+  function repxFillForm(row) {
+    var card = document.getElementById('repx-form-card');
+    if (!card) return;
+    card.style.display = '';
+    document.getElementById('repx-form-title').textContent = row ? 'تعديل مصروف' : 'مصروف جديد';
+    document.getElementById('repx-rep').value = row ? (pk(row, ['rep_id', 'sales_rep_id']) || '') : '';
+    document.getElementById('repx-amount').value = row ? (pk(row, ['amount']) || '') : '';
+    document.getElementById('repx-date').value = row ? String(pk(row, ['expense_date', 'date']) || '').slice(0, 10) : new Date().toISOString().slice(0, 10);
+    document.getElementById('repx-cat').value = row ? (pk(row, ['category', 'main_category']) || '') : '';
+    document.getElementById('repx-desc').value = row ? (pk(row, ['description', 'notes']) || '') : '';
+    document.getElementById('repx-status').value = row ? (pk(row, ['status', 'state']) || 'معلق') : 'معلق';
+    REPX.editing = row || null;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  async function repxSave() {
+    var rep = (document.getElementById('repx-rep') || {}).value || '';
+    var amount = Number((document.getElementById('repx-amount') || {}).value || 0);
+    var dt = (document.getElementById('repx-date') || {}).value || '';
+    if (!rep) { toast('اختر المندوب الأول'); return; }
+    if (!(amount > 0)) { toast('اكتب مبلغ أكبر من صفر'); return; }
+    if (!dt) { toast('اختار تاريخ المصروف'); return; }
+    var cat = (document.getElementById('repx-cat') || {}).value || null;
+    var desc = (document.getElementById('repx-desc') || {}).value || null;
+    var st = (document.getElementById('repx-status') || {}).value || 'معلق';
+    try {
+      var r;
+      if (REPX.editing) {
+        r = await sb.rpc('rpc_update_sales_rep_expense', {
+          p_id: pk(REPX.editing, ['id', 'expense_id']), p_amount: amount, p_expense_date: dt,
+          p_category: cat, p_description: desc, p_status: st, p_rep_id: rep
+        });
+      } else {
+        r = await sb.rpc('rpc_add_sales_rep_expense', {
+          p_rep_id: rep, p_amount: amount, p_expense_date: dt, p_category: cat, p_description: desc, p_status: st
+        });
+      }
+      if (r.error) throw r.error;
+      toast(REPX.editing ? 'تم تعديل المصروف' : 'تم تسجيل المصروف');
+      REPX.editing = null;
+      var card = document.getElementById('repx-form-card');
+      if (card) card.style.display = 'none';
+      await repxLoad();
+    } catch (e) { toast(arErr(e, 'مقدرتش أحفظ المصروف، جرّب تاني')); }
+  }
+  async function repxDelete(row) {
+    if (!confirm('تحذف المصروف ده؟')) return;
+    try {
+      var r = await sb.rpc('rpc_delete_sales_rep_expense', { p_id: pk(row, ['id', 'expense_id']) });
+      if (r.error) throw r.error;
+      toast('تم حذف المصروف');
+      await repxLoad();
+    } catch (e) { toast(arErr(e, 'مقدرتش أحذف المصروف، جرّب تاني')); }
+  }
+  function wireRepExpenses() {
+    var pg = (typeof PAGES !== 'undefined') ? PAGES['rep-expenses'] : null;
+    if (!pg || pg.__wired2) return;
+    pg.html = function () {
+      setTimeout(async function () {
+        await repxLoadReps();
+        var n = document.getElementById('repx-new');
+        if (n) n.onclick = function () { repxFillForm(null); };
+        var c = document.getElementById('repx-cancel');
+        if (c) c.onclick = function () { REPX.editing = null; var card = document.getElementById('repx-form-card'); if (card) card.style.display = 'none'; };
+        var s = document.getElementById('repx-save');
+        if (s) s.onclick = repxSave;
+        var go = document.getElementById('repx-go');
+        if (go) go.onclick = function () {
+          REPX.from = (document.getElementById('repx-from') || {}).value || '';
+          REPX.to = (document.getElementById('repx-to') || {}).value || '';
+          REPX.q = (document.getElementById('repx-q') || {}).value || '';
+          REPX.rep = (document.getElementById('repx-filter-rep') || {}).value || '';
+          repxLoad();
+        };
+        document.addEventListener('click', function (ev) {
+          var t = ev.target && ev.target.closest ? ev.target : null;
+          if (!t) return;
+          var ed = t.closest('[data-repx-edit]');
+          if (ed) { repxFillForm(REPX.rows[Number(ed.getAttribute('data-repx-edit'))]); return; }
+          var dl = t.closest('[data-repx-del]');
+          if (dl) { repxDelete(REPX.rows[Number(dl.getAttribute('data-repx-del'))]); return; }
+        }, true);
+        await repxLoad();
+      }, 20);
+      return repxHtml();
+    };
+    pg.__wired2 = 1;
   }
 
   function wirePeriod() {
