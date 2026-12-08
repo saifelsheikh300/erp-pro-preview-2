@@ -16,7 +16,7 @@
   };
 
   var PROJECT_STATUS = ['مخطط', 'قيد التنفيذ', 'متوقف', 'منتهي', 'ملغي'];
-  var ATT_STATUS = ['حضور', 'غياب', 'إجازة', 'عطلة'];
+  var ATT_STATUS = ['حضور', 'غياب', 'إجازة'];
   var ASSET_STATUS = ['قيد الاستخدام', 'موقوف', 'مباع', 'مشطوب'];
 
   var MODULES = {
@@ -196,7 +196,9 @@
       ['status', 'الحالة', 'tag'], ['decidedAt', 'تاريخ القرار']],
       addLabel: 'طلب إجازة',
       links: [['أرصدة الإجازات', 'leave-balance'], ['أنواع الإجازات', 'leave-types'], ['الحضور', 'attendance']],
-      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_leave_delete', idArg: 'p_id', confirm: 'تحذف طلب الإجازة ده؟' }],
+      rowOps: [{ name: 'decide', icon: 'check', label: 'قرار', title: 'قرار على طلب الإجازة', rpc: 'rpc_hr_request_decide', idArg: 'p_request_id',
+        fields: [['p_decision', 'القرار', 'select:hrDecision', 'req'], ['p_notes', 'ملاحظات', 'area']] },
+        { name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_leave_delete', idArg: 'p_id', confirm: 'تحذف طلب الإجازة ده؟' }],
       save: {
         rpc: 'rpc_hr_leave_save', idArg: 'p_id',
         rowMap: { p_employee_id: 'employeeId', p_leave_type_id: 'leaveTypeId', p_from_date: 'fromDate', p_to_date: 'toDate', p_reason: 'reason', p_notes: 'notes' },
@@ -252,13 +254,18 @@
       emptyT: 'لا توجد هياكل رواتب', emptyD: 'مفيش هياكل رواتب متسجلة لسه.',
       cols: [['code', 'الكود'], ['name', 'الاسم'], ['isActive', 'مفعّل', 'bool'], ['lines', 'عدد البنود', 'int']],
       totals: [['structures', 'الهياكل']],
-      links: [['مسيرات الرواتب', 'payroll-entries'], ['تشغيل الرواتب', 'payroll-run']],
+      links: [['مسيرات الرواتب', 'payroll-entries'], ['تشغيل الرواتب', 'payroll-run'], ['كشف البنك والقسائم', 'payroll-sheet']],
+      topActions: [{ name: 'salaryAssign', label: 'تعيين هيكل لموظف', icon: 'user-cog', kind: 'salaryAssign' }],
       addLabel: 'هيكل جديد',
       save: {
         rpc: 'rpc_salary_structure_save', idArg: 'p_id',
         rowMap: { p_code: 'code', p_name: 'name', p_is_active: 'isActive' },
         fields: [['p_code', 'الكود', 'text'], ['p_name', 'اسم الهيكل', 'text', 'req'], ['p_is_active', 'مفعّل', 'bool']]
       }
+    },
+    'payroll-sheet': {
+      custom: 'payrollSheet', t: 'كشف البنك والقسائم', icon: 'printer',
+      links: [['مسيرات الرواتب', 'payroll-entries'], ['هياكل الرواتب', 'payroll-structures']]
     },
     'payroll-run': {
       rpc: null, t: 'تشغيل الرواتب', icon: 'calculator', custom: 'payrollRun'
@@ -319,7 +326,7 @@
       emptyT: 'لا توجد مسيرات رواتب', emptyD: 'لسه مفيش مسير متحضّر. ابدأ من «تشغيل الرواتب».',
       totals: [['entries', 'المسيرات'], ['draft', 'مسودة'], ['submitted', 'معتمد'], ['paid', 'مدفوع'], ['net_total', 'الصافي', 'money']],
       links: [['تشغيل الرواتب', 'payroll-run']],
-      rowOps: [
+      rowOps: [{ name: 'recalc', icon: 'rotate-ccw', label: 'إعادة حساب', rpc: 'rpc_payroll_recalc', idArg: 'p_entry_id', confirm: 'إعادة الحساب بتعكس القيد القديم وتعمل قيد جديد. تكمل؟' }, 
         { name: 'submit', icon: 'check', label: 'اعتماد', title: 'اعتماد المسير', rpc: 'rpc_payroll_submit', idArg: 'p_entry_id', confirm: 'اعتماد المسير؟' },
         { name: 'pay', icon: 'banknote', label: 'صرف', title: 'صرف المسير', rpc: 'rpc_payroll_pay', idArg: 'p_entry_id', confirm: 'صرف المسير؟' }
       ]
@@ -541,6 +548,7 @@
     if (m.custom === 'payrollRun') { window.__m219cur = key; return showPayrollRun(key); }
     if (m.custom === 'backup') { window.__m219cur = key; return showBackup(); }
     if (m.custom === 'leaveBalance') { window.__m219cur = key; return showLeaveBalance(); }
+    if (m.custom === 'payrollSheet') { window.__m219cur = key; return showPayrollSheet(); }
     var s = st(key);
     var scr = document.getElementById('screen');
     if (!scr) return;
@@ -1522,6 +1530,8 @@
   LABEL2KEY['طلبات الإجازة'] = 'hr-leaves';
   LABEL2KEY['أرصدة الإجازات'] = 'leave-balance';
   LABEL2KEY['أنواع الإجازات'] = 'leave-types';
+  LABEL2KEY['كشف البنك والقسائم'] = 'payroll-sheet';
+  LABEL2KEY['كشف البنك'] = 'payroll-sheet';
 
   /* ===== أرصدة الإجازات: عرض + تسوية + إقفال سنة ===== */
   var LB_COLS = [['employeeName', 'الموظف'], ['departmentName', 'القسم'], ['leaveTypeName', 'نوع الإجازة'],
@@ -1626,6 +1636,106 @@
     run();
   }
 
+  /* ===== المرتبات: كشف البنك والقسائم + تعيين هيكل ===== */
+  function monthLabelNow() {
+    var d = new Date(), m = d.getMonth() + 1;
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m;
+  }
+
+  function sheetModal(title, html) { return printPreview(title, html); }
+
+  async function showPayrollSheet() {
+    var scr = document.getElementById('screen');
+    window.__m219cur = 'payroll-sheet';
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>كشف البنك والقسائم</h2></div>' +
+      '<div class="acts">' + btn('كشف البنك للطباعة', 'printer', 'g', 'data-psbank') +
+      btn('مسيرات الرواتب', 'calculator', 'g', 'data-psentries') + btn('رجوع', 'arrow-right', 'g', 'data-psback') + '</div></div>' +
+      '<div class="bar2"><div style="display:flex;gap:8px;align-items:center;font-size:11.5px;flex-wrap:wrap">' +
+      '<span class="mut">الشهر</span><input class="ctl" id="psMonth" value="' + monthLabelNow() + '" style="height:30px;width:130px" placeholder="2026-12">' +
+      btn('عرض', 'search', 'p', 'data-psgo') + '</div></div>' +
+      '<div id="psStats"></div><div id="psBody"></div>';
+    var body = scr.querySelector('#psBody'), stats = scr.querySelector('#psStats');
+    function month() { var el = scr.querySelector('#psMonth'); return el ? el.value.trim() : ''; }
+
+    function printHtml(rpcName, args, title) {
+      window.__sb.rpc(rpcName, args).then(function (r) {
+        if (r.error) { toast(r.error.message); return; }
+        var html = typeof r.data === 'string' ? r.data : ((r.data && (r.data.html || r.data.content)) || '');
+        if (!html) { toast('الطباعة رجعت فاضية'); return; }
+        sheetModal(title, html);
+      });
+    }
+
+    async function run() {
+      var m = month();
+      if (!m) { toast('اكتب الشهر الأول'); return; }
+      body.innerHTML = '<div class="card mut" style="padding:14px;font-size:12px">جاري التحميل…</div>';
+      var r = await window.__sb.rpc('rpc_payroll_bank_sheet', { p_month_label: m });
+      if (r.error) { stats.innerHTML = ''; body.innerHTML = attErrBox('تعذّر تحميل الكشف: ' + r.error.message); return; }
+      var d = r.data || {}, rows = d.rows || [];
+      var miss = Number(d.missingBank || 0);
+      stats.innerHTML = '<div class="stats">' +
+        '<div class="card stat"><span class="chip violet">' + icon('calculator', 13) + '</span><b>' + money(d.totalNet || 0) + '</b><span class="l">صافي الكشف</span></div>' +
+        '<div class="card stat"><span class="chip violet">' + icon('inbox', 13) + '</span><b>' + Number(d.count || rows.length).toLocaleString('en-US') + '</b><span class="l">عدد القسائم</span></div>' +
+        '<div class="card stat"><span class="chip violet">' + icon('user-cog', 13) + '</span><b>' + miss.toLocaleString('en-US') + '</b><span class="l">بدون بيانات بنك</span></div>' +
+        '</div>';
+      if (!rows.length) {
+        body.innerHTML = '<div class="card" style="text-align:center;padding:44px 16px">' +
+          '<div style="font-size:13.5px;font-weight:600;margin-bottom:4px">لا توجد قسائم في الشهر ده</div>' +
+          '<div class="mut" style="font-size:11.5px">لسه مفيش مسير متحضّر للشهر ' + esc(m) + '.</div></div>';
+        return;
+      }
+      var head = ['الموظف', 'المسمى', 'البنك', 'الفرع', 'رقم الحساب', 'الصافي', 'الحالة', ''];
+      body.innerHTML = (miss ? '<div class="card" style="border-color:#e7c07b;background:#fffaf0;color:#7a5200;padding:10px 12px;font-size:12px;margin-bottom:10px">' +
+        esc(String(miss)) + ' قسيمة بدون بيانات بنك — كشف التحويل هيطلع ناقصهم.</div>' : '') +
+        '<div class="tw"><table style="min-width:100%"><thead><tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        rows.map(function (x) {
+          return '<tr><td class="k">' + esc(x.name || '—') + '</td><td>' + esc(x.jobTitle || '—') + '</td><td>' + esc(x.bankName || '—') + '</td>' +
+            '<td>' + esc(x.bankBranch || '—') + '</td><td dir="ltr" style="text-align:right">' + esc(x.bankAccount || '—') + '</td>' +
+            '<td dir="ltr" style="text-align:right">' + money(x.net || 0) + '</td><td><span class="tag2 ' + (TAGS[x.status] || 'blue') + '">' + esc(x.status || '—') + '</span></td>' +
+            '<td class="ck"><button class="b sq" data-pslip="' + esc(x.salaryId) + '" aria-label="قسيمة" title="قسيمة الراتب">' + icon('file-text', 12) + '</button></td></tr>';
+        }).join('') + '</tbody></table></div>';
+      body.querySelectorAll('[data-pslip]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          printHtml('fn_payslip_html', { p_salary_id: b.getAttribute('data-pslip') }, 'قسيمة راتب');
+        });
+      });
+    }
+
+    scr.querySelector('[data-psback]').addEventListener('click', function () { show('payroll-entries'); });
+    scr.querySelector('[data-psentries]').addEventListener('click', function () { show('payroll-entries'); });
+    scr.querySelector('[data-psgo]').addEventListener('click', run);
+    scr.querySelector('[data-psbank]').addEventListener('click', function () {
+      var m = month();
+      if (!m) { toast('اكتب الشهر الأول'); return; }
+      printHtml('fn_bank_sheet_html', { p_month_label: m }, 'كشف البنك — ' + m);
+    });
+    run();
+  }
+
+  async function salaryAssignModal() {
+    var emps = await optionsFor('employees');
+    var sr = await window.__sb.rpc('rpc_salary_structures_list', {});
+    var structs = ((sr.data && (sr.data.rows || sr.data)) || []).filter(function (x) { return x && x.id; });
+    lbModal('تعيين هيكل راتب لموظف',
+      field('الموظف', '<select class="ctl" data-f="emp"><option value="">اختر...</option>' +
+        emps.map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>'; }).join('') + '</select>', true) +
+      field('هيكل الراتب', '<select class="ctl" data-f="st"><option value="">اختر...</option>' +
+        structs.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc((x.code ? x.code + ' — ' : '') + (x.name || '')) + '</option>'; }).join('') + '</select>', true) +
+      field('الراتب الأساسي', '<input class="ctl" type="number" step="0.01" data-f="base" value="0">') +
+      field('من تاريخ', '<input class="ctl" type="date" data-f="from">'),
+      function (g, box, ok) {
+        if (!g('emp') || !g('st')) return 'الموظف والهيكل مطلوبين';
+        ok.disabled = true;
+        return window.__sb.rpc('rpc_salary_assignment_save', { p_employee_id: g('emp'), p_structure_id: g('st'), p_base: Number(g('base') || 0), p_from_date: g('from') || null }).then(function (r) {
+          ok.disabled = false;
+          if (r.error) return r.error.message;
+          toast('تم التعيين');
+          return '';
+        });
+      }, 'تعيين');
+  }
+
   function install() {
     if (window.__mods219) return;
     window.__mods219 = true;
@@ -1682,6 +1792,7 @@
         if (ta.kind === 'manualJournal') { openManualJournal(); return; }
         if (ta.kind === 'attSummary') { showAttendanceSummary(); return; }
         if (ta.kind === 'attReport') { showAttendanceReport(); return; }
+        if (ta.kind === 'salaryAssign') { salaryAssignModal(); return; }
         simpleForm(ta.title, ta.fields, {}, ta.rpc, function () { load(k3); });
         return;
       }
