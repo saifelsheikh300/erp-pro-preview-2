@@ -1,4 +1,4 @@
-/* mz_nav.js v3 — a screen may never show another screen's body under its own title.
+/* mz_nav.js v4 — a screen may never show another screen's body under its own title.
    Pages register themselves with MZREG; anything not registered gets its own honest
    empty state (right title, right breadcrumb, «قيد التوصيل»), never a borrowed page. */
 (function () {
@@ -6,6 +6,10 @@
   var enforcing = false;
 
   window.MZREG = function (k, fn) { if (k && typeof fn === 'function') PAGES[k] = fn; };
+  /* v4: let the shell run a registered screen directly instead of routing it
+     through the legacy router first (which could paint over the DB screen). */
+  window.MZREG_HAS = function (k) { return !!(k && PAGES[k]); };
+  window.MZREG_RUN = function (k) { if (k && PAGES[k]) { PAGES[k](); return true; } return false; };
 
   function app() { return document.getElementById('app'); }
   function lsget(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
