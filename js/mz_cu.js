@@ -22,20 +22,33 @@
     if (!s || !s.data || !s.data.session) return { noAuth: true };
     var cu = await c.from('customers').select('*');
     if (cu.error) throw cu.error;
-    var iv = await c.from('invoices').select('customer_name,total,remaining,doc_status,invoice_date');
+    var iv = await c.from('invoices').select('customer_id,customer_name,total,remaining,doc_status,invoice_date,deleted_at');
     if (iv.error) throw iv.error;
-    var by = {};
+    var by = {}, byName = {};
+    var DEAD = { draft: 1, void: 1, cancelled: 1, canceled: 1, deleted: 1 };
     (iv.data || []).forEach(function (x) {
-      var k = String(x.customer_name || '').trim();
+      if (x.deleted_at) return;
+      var bucket = x.customer_id ? by : byName;
+      var k = x.customer_id ? ('id:' + x.customer_id) : String(x.customer_name || '').trim();
       if (!k) return;
-      var b = by[k] || (by[k] = { n: 0, purchases: 0, outstanding: 0, last: null });
+      var posted = !DEAD[String(x.doc_status || '').toLowerCase()];
+      var b = bucket[k] || (bucket[k] = { n: 0, purchases: 0, outstanding: 0, last: null });
       b.n += 1;
-      b.purchases += Number(x.total) || 0;
-      b.outstanding += Number(x.remaining) || 0;
+      if (posted) {
+        b.purchases += Number(x.total) || 0;
+        b.outstanding += Number(x.remaining) || 0;
+      }
       if (x.invoice_date && (!b.last || new Date(x.invoice_date) > new Date(b.last))) b.last = x.invoice_date;
     });
+    var NOB = { n: 0, purchases: 0, outstanding: 0, last: null };
+    function bucketFor(x) {
+      if (x.id && by['id:' + x.id]) return by['id:' + x.id];
+      var nm = String(x.name || '').trim();
+      if (nm && byName[nm]) return byName[nm];
+      return NOB;
+    }
     return { rows: (cu.data || []).map(function (x) {
-      var b = by[String(x.name || '').trim()] || { n: 0, purchases: 0, outstanding: 0, last: null };
+      var b = bucketFor(x);
       return {
         id: x.id, name: x.name || '—', phone: x.phone || '', city: x.address || '',
         invoices: b.n, purchases: b.purchases, outstanding: b.outstanding,
