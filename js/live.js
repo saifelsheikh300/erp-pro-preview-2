@@ -236,8 +236,18 @@
       });
   }
 
+  function fillVars() {
+    $$('[data-var]').forEach(function (e) {
+      try {
+        var v = e.dataset.var.split('.').reduce(function (o, k) { return o ? o[k] : ''; }, window.LIVE);
+        e.textContent = (v === undefined || v === null) ? '' : v;
+      } catch (err) {}
+    });
+  }
+
   function rerender() {
     try {
+      fillVars();
       var route = (typeof ROUTE !== 'undefined') ? ROUTE : '';
       if (route && typeof LISTS !== 'undefined' && LISTS[route] && $('#tbl')) { table(); return; }
       var cur = (typeof current === 'string') ? current : 'overview';
@@ -298,4 +308,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
   window.__live = live;
+  window.__gate = gate;
 })();
