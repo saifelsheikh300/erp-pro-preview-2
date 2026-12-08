@@ -2309,6 +2309,231 @@
   }, true);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAcc(); });
 
+  /* ================= شاشات المحاسبة: ميزان المراجعة / قائمة الدخل / الميزانية العمومية ================= */
+  var ACC = { tb: null, is: null, bs: null };
+  var ACC_ROUTES = { 'ميزان المراجعة': 'trial-balance', 'قائمة الدخل': 'income-statement', 'الميزانية العمومية': 'balance-sheet' };
+
+  function accStat(ic, col, val, lbl) {
+    return '<div class="card stat"><span class="chip ' + col + '">' + icon(ic, 13) + '</span><b>' + val + '</b><span class="l">' + lbl + '</span></div>';
+  }
+  function accHead(title, sub, acts) {
+    return '<div class="phead"><div class="ptitle"><div><h2>' + title + '</h2><small>' + sub + '</small></div></div><div class="acts">' + acts + '</div></div>';
+  }
+  function accEmpty(ic, t, d) {
+    return '<div class="empty2"><span class="chip">' + icon(ic, 18) + '</span><b>' + t + '</b>' + d + '</div>';
+  }
+  function accFail(e, fb) {
+    return '<div style="padding:18px;color:var(--red)">' + arErr(e, fb) + '</div>';
+  }
+  function accMoney(v) { return num2(v) + ' <span class="mut">ج.م</span>'; }
+  function accOpen(r) {
+    openRoute(r);
+    try {
+      var c = document.querySelector('header h1 [data-crumb]');
+      if (c) { c.removeAttribute('data-crumb'); c.style.cursor = 'default'; }
+    } catch (e) {}
+  }
+
+  /* ---------- ميزان المراجعة ---------- */
+  function tbHtml() {
+    setTimeout(tbLoad, 30);
+    return accHead('ميزان المراجعة', 'أرصدة كل الحسابات من القيود المرحّلة — حركة الفترة والرصيد التراكمي',
+        btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="tb"')) +
+      '<div class="stats" id="tb-stats">' +
+        accStat('banknote', 'violet', '—', 'إجمالي المدين (الفترة)') +
+        accStat('banknote', 'blue', '—', 'إجمالي الدائن (الفترة)') +
+        accStat('circle-check', 'green', '—', 'الرصيد المدين') +
+        accStat('circle-check', 'orange', '—', 'الرصيد الدائن') +
+      '</div>' +
+      '<div class="card"><div class="cardhead">' + icon('table', 14) + 'أرصدة الحسابات<span id="tb-badge" style="margin-inline-start:auto"></span></div>' +
+      '<div id="tb-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function tbLoad() {
+    var box = document.getElementById('tb-body');
+    if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var res;
+    try { res = await sb.rpc('rpc_trial_balance', {}); }
+    catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل ميزان المراجعة، جرّب تاني'); return; }
+    if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل ميزان المراجعة، جرّب تاني'); return; }
+    var dd = res.data || {}, rows = dd.rows || [], t = dd.totals || {};
+    ACC.tb = dd;
+    var stats = document.getElementById('tb-stats');
+    if (stats) stats.innerHTML =
+      accStat('banknote', 'violet', accMoney(t.periodDebit), 'إجمالي المدين (الفترة)') +
+      accStat('banknote', 'blue', accMoney(t.periodCredit), 'إجمالي الدائن (الفترة)') +
+      accStat('circle-check', 'green', accMoney(t.finalDebit), 'الرصيد المدين') +
+      accStat('circle-check', 'orange', accMoney(t.finalCredit), 'الرصيد الدائن');
+    var badge = document.getElementById('tb-badge');
+    if (badge) badge.innerHTML = dd.balanced ? tg('متوازن', 'green') : tg('غير متوازن', 'red');
+    if (!rows.length) {
+      box.innerHTML = accEmpty('table', 'مفيش أرصدة في الفترة دي', 'لما تتسجل قيود مرحّلة على أي حساب، أرصدته تظهر هنا.');
+      return;
+    }
+    var body = rows.map(function (r) {
+      return '<tr><td class="k"><bdi dir="ltr">' + txt(r.accountCode) + '</bdi></td>' +
+        '<td>' + txt(r.accountName) + '</td>' +
+        '<td>' + txt(r.accountType) + '</td>' +
+        '<td>' + num2(r.periodDebit) + '</td>' +
+        '<td>' + num2(r.periodCredit) + '</td>' +
+        '<td>' + num2(r.finalDebit) + '</td>' +
+        '<td>' + num2(r.finalCredit) + '</td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:820px;width:100%">' +
+      '<thead><tr><th>كود الحساب</th><th>اسم الحساب</th><th>النوع</th><th>مدين الفترة</th><th>دائن الفترة</th><th>مدين تراكمي</th><th>دائن تراكمي</th></tr></thead>' +
+      '<tbody>' + body + '</tbody>' +
+      '<tfoot><tr style="font-weight:700;background:#f9f9fb"><td class="k">الإجمالي</td><td>' + rows.length + ' حساب</td><td></td>' +
+        '<td>' + num2(t.periodDebit) + '</td><td>' + num2(t.periodCredit) + '</td>' +
+        '<td>' + num2(t.finalDebit) + '</td><td>' + num2(t.finalCredit) + '</td></tr></tfoot></table></div>';
+  }
+
+  /* ---------- قائمة الدخل ---------- */
+  function isHtml() {
+    var y = new Date().getFullYear();
+    ACC.is = ACC.is || { from: y + '-01-01', to: ymd(new Date()) };
+    setTimeout(isLoad, 30);
+    return accHead('قائمة الدخل', 'الإيرادات والمصروفات وصافي الربح للفترة المحددة',
+        btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="is"')) +
+      '<div class="card sec"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">' +
+        '<label class="field2" style="min-width:160px"><span>من تاريخ</span><input class="ctl" type="date" id="is-from" value="' + ACC.is.from + '"></label>' +
+        '<label class="field2" style="min-width:160px"><span>إلى تاريخ</span><input class="ctl" type="date" id="is-to" value="' + ACC.is.to + '"></label>' +
+        '<button class="b p" id="is-go">' + icon('search', 13) + 'تطبيق</button>' +
+      '</div></div>' +
+      '<div class="stats" id="is-stats">' +
+        accStat('banknote', 'violet', '—', 'إجمالي المبيعات') +
+        accStat('boxes', 'blue', '—', 'تكلفة البضاعة المباعة') +
+        accStat('chart-line', 'green', '—', 'مجمل الربح') +
+        accStat('receipt', 'orange', '—', 'إجمالي المصروفات') +
+        accStat('circle-check', 'green', '—', 'صافي الربح') +
+      '</div>' +
+      '<div class="card" id="is-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div>';
+  }
+  async function isLoad() {
+    var box = document.getElementById('is-body');
+    if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var from = (document.getElementById('is-from') || {}).value || ACC.is.from;
+    var to = (document.getElementById('is-to') || {}).value || ACC.is.to;
+    ACC.is = { from: from, to: to };
+    var res;
+    try { res = await sb.rpc('rpc_income_statement', { p_start: from, p_end: to }); }
+    catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل قائمة الدخل، جرّب تاني'); return; }
+    if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل قائمة الدخل، جرّب تاني'); return; }
+    var st = res.data || {};
+    var stats = document.getElementById('is-stats');
+    if (stats) stats.innerHTML =
+      accStat('banknote', 'violet', accMoney(st.totalSales), 'إجمالي المبيعات') +
+      accStat('boxes', 'blue', accMoney(st.cogs), 'تكلفة البضاعة المباعة') +
+      accStat('chart-line', 'green', accMoney(st.grossProfit), 'مجمل الربح') +
+      accStat('receipt', 'orange', accMoney(st.totalExpenses), 'إجمالي المصروفات') +
+      accStat('circle-check', 'green', accMoney(st.netProfitAfterTax), 'صافي الربح');
+    var line = function (label, val, strong, kind) {
+      var v = num2(val);
+      if (kind === 'neg' && Number(val || 0) !== 0) v = '<span style="color:var(--red)">(' + num2(Math.abs(Number(val))) + ')</span>';
+      return '<div class="row" style="' + (strong ? 'font-weight:700;font-size:13px' : '') + '"><span>' + label + '</span><b>' + v + '</b></div>';
+    };
+    var zero = !Number(st.totalSales || 0) && !Number(st.totalExpenses || 0) && !Number(st.otherRevenue || 0) && !Number(st.cogs || 0);
+    box.innerHTML = '<div class="cardhead">' + icon('chart-line', 14) + 'قائمة الدخل<span class="mut" style="margin-inline-start:auto;font-weight:400">' + d(from) + ' — ' + d(to) + '</span></div>' +
+      '<div class="sec" style="padding-top:6px">' +
+      (zero ? '<div class="note" style="margin:8px 0 4px">مفيش حركة إيرادات أو مصروفات في الفترة دي، فكل بنود القائمة أصفار.</div>' : '') +
+      line('إجمالي المبيعات', st.totalSales, 0) +
+      line('تكلفة البضاعة المباعة', st.cogs, 0, 'neg') +
+      line('مجمل الربح', st.grossProfit, 1) +
+      line('مصروفات تشغيلية', st.operatingExpenses, 0, 'neg') +
+      line('إجمالي المصروفات', st.totalExpenses, 0, 'neg') +
+      line('إيرادات أخرى', st.otherRevenue, 0) +
+      line('إجمالي الإيرادات', st.totalRevenue, 0) +
+      line('صافي الربح قبل الضريبة', st.netProfitBeforeTax, 1) +
+      (st.taxEnabled ? line('الضريبة', st.tax, 0, 'neg') : '') +
+      line('صافي الربح بعد الضريبة', st.netProfitAfterTax, 1) +
+      '</div>';
+    var go = document.getElementById('is-go');
+    if (go) go.onclick = function () { isLoad(); };
+  }
+
+  /* ---------- الميزانية العمومية ---------- */
+  function bsHtml() {
+    setTimeout(bsLoad, 30);
+    return accHead('الميزانية العمومية', 'الأصول والخصوم وحقوق الملكية من الأرصدة الحالية',
+        btn('تحديث', 'rotate-ccw', 'g', 'data-acc-refresh="bs"')) +
+      '<div class="stats" id="bs-stats">' +
+        accStat('landmark', 'violet', '—', 'إجمالي الأصول') +
+        accStat('banknote', 'orange', '—', 'إجمالي الخصوم') +
+        accStat('shield-check', 'blue', '—', 'حقوق الملكية') +
+        accStat('circle-check', 'green', '—', 'الأرباح المحتجزة') +
+      '</div>' +
+      '<div id="bs-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div>';
+  }
+  function bsTable(title, ic, list, total, totalLbl) {
+    var rows = (list || []).map(function (x) {
+      return '<tr><td>' + txt(x.name) + '</td><td>' + num2(x.balance) + '</td></tr>';
+    }).join('');
+    return '<div class="card" style="min-width:0"><div class="cardhead">' + icon(ic, 14) + title +
+      '<span class="mut" style="margin-inline-start:auto;font-weight:400">' + (list || []).length + '</span></div>' +
+      ((list || []).length ? '<div class="tw" style="margin:0"><table style="width:100%"><thead><tr><th>البند</th><th>الرصيد</th></tr></thead><tbody>' + rows + '</tbody>' +
+        '<tfoot><tr style="font-weight:700;background:#f9f9fb"><td>' + totalLbl + '</td><td>' + num2(total) + '</td></tr></tfoot></table></div>'
+        : accEmpty(ic, 'مفيش بنود هنا', 'أرصدة هذا القسم هتظهر أول ما تتسجل.'));
+  }
+  async function bsLoad() {
+    var box = document.getElementById('bs-body');
+    if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var res;
+    try { res = await sb.rpc('rpc_balance_sheet', {}); }
+    catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل الميزانية العمومية، جرّب تاني'); return; }
+    if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل الميزانية العمومية، جرّب تاني'); return; }
+    var bsd = res.data || {};
+    var sum = function (l) { return (l || []).reduce(function (s, x) { return s + Number(x.balance || 0); }, 0); };
+    var aT = sum(bsd.assets), lT = sum(bsd.liabilities), eT = sum(bsd.equity) + Number(bsd.retainedEarnings || 0);
+    var stats = document.getElementById('bs-stats');
+    if (stats) stats.innerHTML =
+      accStat('landmark', 'violet', accMoney(aT), 'إجمالي الأصول') +
+      accStat('banknote', 'orange', accMoney(lT), 'إجمالي الخصوم') +
+      accStat('shield-check', 'blue', accMoney(sum(bsd.equity)), 'حقوق الملكية') +
+      accStat('circle-check', 'green', accMoney(bsd.retainedEarnings), 'الأرباح المحتجزة');
+    var diff = Math.round((aT - (lT + eT)) * 100) / 100;
+    box.innerHTML = '<div class="grid g2">' +
+      bsTable('الأصول', 'landmark', bsd.assets, aT, 'إجمالي الأصول') +
+      '<div style="display:flex;flex-direction:column;gap:14px;min-width:0">' +
+        bsTable('الخصوم', 'banknote', bsd.liabilities, lT, 'إجمالي الخصوم') +
+        bsTable('حقوق الملكية', 'shield-check', bsd.equity, eT, 'إجمالي حقوق الملكية') +
+        '<div class="card sec" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px">' +
+          '<span style="font-weight:700">الأرباح المحتجزة</span><b>' + num2(bsd.retainedEarnings) + '</b></div>' +
+      '</div></div>' +
+      '<div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:10px">' +
+        '<span>الأصول مقابل الخصوم + حقوق الملكية</span>' +
+        '<span>' + (diff === 0 ? tg('متوازنة', 'green') : tg('فرق ' + num2(Math.abs(diff)), 'red')) + '</span></div>';
+  }
+
+  function wireAccounting() {
+    if (wired.acc) return; wired.acc = true;
+    PAGES['trial-balance'] = { t: 'ميزان المراجعة', sec: 'المحاسبة', html: tbHtml };
+    PAGES['income-statement'] = { t: 'قائمة الدخل', sec: 'المحاسبة', html: isHtml };
+    PAGES['balance-sheet'] = { t: 'الميزانية العمومية', sec: 'المحاسبة', html: bsHtml };
+    var selRaw = window.select;
+    if (typeof selRaw === 'function') {
+      window.select = function (b) {
+        selRaw(b);
+        try {
+          var sub = b.closest && b.closest('.sub');
+          var nm = ((b.querySelector('span') || b).textContent || '').trim();
+          if (sub && ACC_ROUTES[nm]) accOpen(ACC_ROUTES[nm]);
+        } catch (e) { console.warn('acc nav', e); }
+      };
+    }
+    document.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var rf = t.closest('[data-acc-refresh]');
+      if (rf) {
+        e.preventDefault(); e.stopPropagation();
+        var k = rf.getAttribute('data-acc-refresh');
+        if (k === 'tb') tbLoad(); else if (k === 'is') isLoad(); else if (k === 'bs') bsLoad();
+      }
+    }, true);
+  }
+  wireAccounting();
+
   window.__live = live;
   window.__gate = gate;
 })();
