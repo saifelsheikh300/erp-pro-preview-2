@@ -385,7 +385,7 @@
       emptyT: 'لا توجد جلسات جرد', emptyD: 'مفيش جلسات جرد على النظام. اضغط «جلسة جديدة» — بتختار المستودع، وبعد كده بتفتح الجلسة وتعدّ الأصناف وترحّل بتاريخ الجرد اللي تختاره.',
       custom: 'stocktakeSession', whMap: true,
       cols: [['doc_no', 'رقم المستند'], ['warehouseName', 'المستودع'], ['status', 'الحالة', 'tag'],
-      ['started_at', 'بدأت'], ['posted_at', 'تاريخ الترحيل'], ['total_variance_value', 'فرق القيمة', 'money']],
+      ['started_at', 'بدأت', 'date'], ['posted_at', 'تاريخ الترحيل', 'date'], ['total_variance_value', 'فرق القيمة', 'money']],
       detail: { row: true },
       save: {
         rpc: 'rpc_stocktake_start', label: 'جلسة جديدة',
@@ -698,6 +698,7 @@
     if (v === null || v === undefined || v === '') return '—';
     if (type === 'money') return money(v);
     if (type === 'time') return esc(String(v).slice(0, 5));
+    if (type === 'date') { var dv = String(v || '').slice(0, 10); return dv ? esc(dv) : '—'; }
     if (type === 'num2') return Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
     if (type === 'arstatus') {
       var st = { active: 'مفعّل', inactive: 'موقوف', draft: 'مسودة', archived: 'مؤرشف' };
