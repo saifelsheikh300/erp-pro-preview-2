@@ -216,6 +216,7 @@
     }
 
     if (L.invoices) {
+      L.invoices.addTo = 'invoices/new';
       L.invoices.rows = function () {
         return live.invoices.map(function (i) {
           return ['<bdi dir="ltr">' + txt(i.invoice_number) + '</bdi>', nameCell(i.customer_name, i.customer_phone),
@@ -378,6 +379,7 @@
           await loadAll(); buildData(); applyLists(); openRoute('customers');
           return;
         }
+        if (typeof ROUTE !== 'undefined' && ROUTE === 'invoices/new') { await saveInvoice(); return; }
         toast('حفظ هذه الشاشة لسه مش موصول');
       } catch (e) { toast('تعذر الحفظ: ' + (e.message || e)); }
     };
@@ -440,6 +442,7 @@
       await loadUser();
       await loadAll();
       await loadDocs();
+      await loadItems();
       buildData();
       applyLists();
       wireActions();
@@ -511,7 +514,9 @@
       stats = '<div class="stats"><div class="card stat"><span class="chip violet">' + icon('banknote', 13) + '</span><b>' + moneyOf(r.total_base) + '</b><span class="l">الإجمالي</span></div></div>';
     }
     var entries = relatedEntries(no);
-    return formHead(title, '', '') + stats +
+    var acts = '';
+    if (key === 'invoices' || key === 'purchase-orders') acts = btn('إلغاء المستند', 'ban', 'g', 'data-void="' + key + '"');
+    return formHead(title, acts, '') + stats +
       '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('file-text', 14) + 'بيانات السجل</div>' +
       '<div style="padding:16px"><div class="grid g3">' + (cells || '<div class="mut">لا توجد حقول معروضة</div>') + '</div></div></div>' +
       entries + (isDoc ? itemsTable(FULL && FULL.key === key && FULL.id === r.id ? FULL.items : null) : '');
@@ -586,6 +591,7 @@
   function wireDetail() {
     if (wired.detail) return; wired.detail = true;
     PAGES['__detail'] = { t: 'تفاصيل', up: 'invoices', sec: 'المبيعات', html: detailHtml };
+    PAGES['invoices/new'] = { t: 'فاتورة مبيعات جديدة', up: 'invoices', sec: 'المبيعات', html: invoiceNewHtml };
     openRouteRaw = window.openRoute;
     if (typeof openRouteRaw === 'function') {
       window.openRoute = function (r, t) { openRouteRaw(r, t); try { fixScreen(r); } catch (e) {} };
@@ -598,11 +604,137 @@
       var key = (typeof ROUTE !== 'undefined') ? ROUTE : '';
       var recs = RECS[key];
       if (!recs) return;
+      var vb = tgt.closest('[data-void]');
+      if (vb) { e.preventDefault(); e.stopPropagation(); voidDoc(vb.dataset.void, DETAIL.rec); return; }
       var rec = recs[Number(tr.dataset.row)];
       if (!rec) return;
       e.preventDefault(); e.stopPropagation();
       openDetail(key, rec);
     }, true);
+  }
+
+  /* ================= شاشة فاتورة مبيعات جديدة ================= */
+  var ITEMS = [];
+  function itemOptions(sel) {
+    if (!ITEMS.length) return '<option value="">لا توجد أصناف متاحة</option>';
+    return '<option value="">اختر الصنف...</option>' + ITEMS.map(function (it) {
+      return '<option value="' + it.v + '" data-price="' + it.p + '">' + it.n + (it.u ? ' — ' + it.u : '') + '</option>';
+    }).join('');
+  }
+  function invLineRow() {
+    return '<tr><td><select class="ctl" data-item>' + itemOptions() + '</select></td>' +
+      '<td><input class="ctl" type="number" min="0" step="0.01" value="1" data-qty></td>' +
+      '<td><input class="ctl" type="number" min="0" step="0.01" value="0" data-price></td>' +
+      '<td data-lt><bdi dir="ltr">0.00</bdi></td>' +
+      '<td><button class="b sq" data-act="rm" aria-label="حذف البند">✕</button></td></tr>';
+  }
+  function invoiceNewHtml() {
+    var today = new Date().toISOString().slice(0, 10);
+    var custs = live.customers.map(function (c) { return '<option value="' + c.id + '">' + txt(c.name) + '</option>'; }).join('');
+    return formHead('فاتورة مبيعات جديدة', btn('حفظ الفاتورة', 'save', 'p', 'data-act="save"'), 'الأسعار تُحسب نهائياً على السيرفر بعد الحفظ') +
+      '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('file-text', 14) + 'بيانات الفاتورة</div><div style="padding:16px"><div class="grid g3">' +
+      '<div class="field2" data-req><label>العميل *</label><select class="ctl" data-customer><option value="">اختر العميل...</option>' + custs + '</select><span class="err">هذا الحقل مطلوب</span></div>' +
+      '<div class="field2" data-req><label>تاريخ الفاتورة *</label><input class="ctl" type="date" value="' + today + '" data-date><span class="err">هذا الحقل مطلوب</span></div>' +
+      '<div class="field2"><label>تاريخ الاستحقاق</label><input class="ctl" type="date" data-due></div>' +
+      '<div class="field2"><label>الخصم (على مستوى الفاتورة)</label><input class="ctl" type="number" min="0" step="0.01" value="0" data-discount></div>' +
+      '<div class="field2"><label>ملاحظات</label><input class="ctl" placeholder="ملاحظات على الفاتورة" data-notes></div>' +
+      '</div></div></div>' +
+      '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('boxes', 14) + 'بنود الفاتورة</div>' +
+      '<div class="tw" style="margin:0"><table style="min-width:660px"><thead><tr><th style="width:46%">الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>المجموع</th><th></th></tr></thead>' +
+      '<tbody id="inv-lines">' + invLineRow() + '</tbody></table></div>' +
+      '<div style="padding:12px 16px"><button class="b g" data-act="addline">' + icon('plus', 13) + 'إضافة بند</button></div></div>' +
+      '<div class="card" style="margin-top:12px"><div style="padding:16px;display:flex;gap:24px;justify-content:flex-start;align-items:center">' +
+      '<span class="mut">الإجمالي التقديري (قبل حساب السيرفر)</span><b id="inv-total" style="font-size:16px"><bdi dir="ltr">0.00</bdi></b></div></div>';
+  }
+  function recalcInv() {
+    var rows = [].slice.call(document.querySelectorAll('#inv-lines tr'));
+    var sum = 0;
+    rows.forEach(function (tr) {
+      var q = Number((tr.querySelector('[data-qty]') || {}).value || 0);
+      var p = Number((tr.querySelector('[data-price]') || {}).value || 0);
+      var t = q * p; sum += t;
+      var cell = tr.querySelector('[data-lt]');
+      if (cell) cell.innerHTML = '<bdi dir="ltr">' + t.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</bdi>';
+    });
+    var disc = Number((document.querySelector('[data-discount]') || {}).value || 0);
+    var net = Math.max(0, sum - disc);
+    var el = document.getElementById('inv-total');
+    if (el) el.innerHTML = '<bdi dir="ltr">' + net.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</bdi>';
+  }
+  async function loadItems() {
+    var map = function (r) {
+      return (r || []).map(function (it) {
+        return { v: it.variant_id || it.id, n: it.name || it.item_name || it.product_name || '—', p: Number(it.price || it.sale_price || it.unit_price || 0), u: it.uom || it.unit || '' };
+      }).filter(function (x) { return x.v; });
+    };
+    try {
+      var a = await sb.rpc('rpc_items_for_picker', {});
+      if (!a.error && a.data) { ITEMS = map(a.data.rows || a.data.items || a.data); if (ITEMS.length) return; }
+    } catch (e) {}
+    try {
+      var b = await sb.rpc('rpc_items_list', {});
+      if (!b.error && b.data) { ITEMS = map(b.data.rows || b.data.items || b.data); }
+    } catch (e) { ITEMS = []; }
+  }
+  function askReason(title, cb) {
+    var o = document.createElement('div'); o.className = 'over';
+    o.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><header><h4>' + title + '</h4><button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+      '<div class="mb">' + field('سبب الإلغاء', input('اكتب سبب الإلغاء', '', 'data-reason'), 1) + '</div>' +
+      '<div class="mf">' + btn('تأكيد الإلغاء', 'ban', 'p', 'data-ok') + btn('تراجع', '', '', 'data-x') + '</div></div>';
+    document.body.append(o);
+    o.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (e.target === o || e.target.closest('[data-x]')) return o.remove();
+      var ok = e.target.closest('[data-ok]');
+      if (!ok) return;
+      var ta = o.querySelector('[data-reason]');
+      var v = ta ? String(ta.value || '').trim() : '';
+      if (!v) { if (ta) { ta.closest('.field2').classList.add('bad'); } return; }
+      o.remove(); cb(v);
+    });
+  }
+  async function voidDoc(key, rec) {
+    var g = { invoices: ['rpc_void_invoice', 'p_invoice_id'], 'purchase-orders': ['rpc_void_purchase_order', 'p_order_id'] }[key];
+    if (!g || !rec || !rec.id) { toast('الإلغاء مش مدعوم لهذا المستند'); return; }
+    askReason('إلغاء المستند', async function (reason) {
+      try {
+        var args = {}; args[g[1]] = rec.id; args.p_reason = reason;
+        var r = await sb.rpc(g[0], args);
+        if (r.error) throw r.error;
+        toast('تم إلغاء المستند');
+        await loadAll(); buildData(); applyLists();
+        if (openRouteRaw) openRouteRaw(key); else openRoute(key);
+      } catch (e) { toast('تعذر الإلغاء: ' + (e.message || e)); }
+    });
+  }
+  async function saveInvoice() {
+    var cust = (document.querySelector('[data-customer]') || {}).value || '';
+    if (!cust) { toast('اختر العميل الأول'); return; }
+    var rows = [].slice.call(document.querySelectorAll('#inv-lines tr'));
+    var lines = [];
+    rows.forEach(function (tr) {
+      var sel = tr.querySelector('[data-item]');
+      var v = sel ? sel.value : '';
+      if (!v) return;
+      lines.push({ variant_id: v, qty: Number((tr.querySelector('[data-qty]') || {}).value || 0), unit_price: Number((tr.querySelector('[data-price]') || {}).value || 0) });
+    });
+    if (!lines.length) { toast('أضف بنداً واحداً على الأقل'); return; }
+    var payload = {
+      p_customer_id: cust,
+      p_invoice_date: (document.querySelector('[data-date]') || {}).value || null,
+      p_due_date: (document.querySelector('[data-due]') || {}).value || null,
+      p_lines: lines,
+      p_notes: (document.querySelector('[data-notes]') || {}).value || null
+    };
+    try {
+      var r = await sb.rpc('rpc_create_invoice', payload);
+      if (r.error) throw r.error;
+      var d = r.data || {};
+      var inv = d.invoice || {};
+      toast('تم حفظ الفاتورة ' + (inv.invoice_number || '') + ' بإجمالي ' + (inv.total != null ? inv.total : ''));
+      await loadAll(); await loadDocs(); buildData(); applyLists();
+      if (openRouteRaw) openRouteRaw('invoices'); else openRoute('invoices');
+    } catch (e) { toast('تعذر الحفظ: ' + (e.message || e)); }
   }
 
   /* ================= إصلاح الشاشات المبنية على بيانات وهمية ================= */
@@ -635,6 +767,26 @@
   }
   function wirePages() {
     if (wired.pages) return; wired.pages = true;
+    if (typeof ACT !== 'undefined') {
+      ACT.addline = function () {
+        var tb = document.getElementById('inv-lines');
+        if (tb) tb.insertAdjacentHTML('beforeend', invLineRow());
+      };
+    }
+    document.addEventListener('input', function (e) {
+      if (!e.target || !e.target.closest) return;
+      if (e.target.closest('#inv-lines') || e.target.hasAttribute('data-discount')) recalcInv();
+    }, true);
+    document.addEventListener('change', function (e) {
+      if (!e.target || !e.target.closest) return;
+      var sel = e.target.closest('#inv-lines [data-item]');
+      if (!sel) return;
+      var tr = sel.closest('tr');
+      var p = sel.options[sel.selectedIndex] ? Number(sel.options[sel.selectedIndex].dataset.price || 0) : 0;
+      var pi = tr.querySelector('[data-price]');
+      if (pi && (!Number(pi.value) || p)) pi.value = p;
+      recalcInv();
+    }, true);
     window.showExpenses = function () {
       var box = document.getElementById('exp');
       if (box) box.innerHTML = '<div class="tw" style="margin-top:12px"><table><thead><tr><th>البيان</th><th>المندوب</th><th>التاريخ</th><th>المبلغ</th><th>الحالة</th></tr></thead><tbody><tr><td colspan="5"><div style="padding:16px;text-align:center;color:var(--mut)">لا توجد سجلات</div></td></tr></tbody></table></div>';
