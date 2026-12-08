@@ -219,6 +219,177 @@
         ['p_status', 'الحالة', 'select:dedStatus'], ['p_reason', 'السبب', 'area'], ['p_notes', 'ملاحظات', 'area']]
       }
     },
+    'hr-transfers': {
+      rpc: 'rpc_hr_transfers_list', t: 'التنقلات', icon: 'arrow-right', dates: true,
+      emptyT: 'لا توجد تنقلات', emptyD: 'مفيش تنقلات مسجلة في الفترة دي. اضغط «تنقل جديد».',
+      cols: [['transferNo', 'رقم التنقل'], ['employeeName', 'الموظف'], ['fromDepartmentName', 'من قسم'],
+      ['toDepartmentName', 'إلى قسم'], ['fromGradeName', 'من درجة'], ['toGradeName', 'إلى درجة'],
+      ['effectiveDate', 'تاريخ التنفيذ'], ['status', 'الحالة', 'tag'], ['decidedAt', 'تاريخ القرار']],
+      status: HR_DOC_STATUS, filterParam: 'p_status',
+      addLabel: 'تنقل جديد',
+      links: [['الترقيات', 'hr-promotions'], ['الموظفون', 'employees']],
+      rowOps: [
+        { name: 'apply', icon: 'check', label: 'اعتماد', rpc: 'rpc_hr_transfer_apply', idArg: 'p_id', confirm: 'اعتماد التنقل بينقل الموظف فعلاً للقسم أو الدرجة الجديدة. تكمل؟' },
+        { name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_transfer_delete', idArg: 'p_id', confirm: 'تحذف التنقل ده؟' }
+      ],
+      save: {
+        rpc: 'rpc_hr_transfer_save', idArg: 'p_id',
+        rowMap: { p_employee_id: 'employeeId', p_to_department_id: 'toDepartmentId', p_to_grade_id: 'toGradeId',
+          p_effective_date: 'effectiveDate', p_reason: 'reason', p_status: 'status', p_notes: 'notes' },
+        fields: [['p_employee_id', 'الموظف', 'select:employees', 'req'], ['p_to_department_id', 'إلى قسم', 'select:departments'],
+        ['p_to_grade_id', 'إلى درجة', 'select:grades'], ['p_effective_date', 'تاريخ التنفيذ', 'date', 'req'],
+        ['p_status', 'الحالة', 'select:hrStatus'], ['p_reason', 'السبب', 'area'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'hr-promotions': {
+      rpc: 'rpc_hr_promotions_list', t: 'الترقيات', icon: 'arrow-right', dates: true,
+      emptyT: 'لا توجد ترقيات', emptyD: 'مفيش ترقيات مسجلة في الفترة دي. اضغط «ترقية جديدة».',
+      cols: [['promotionNo', 'رقم الترقية'], ['employeeName', 'الموظف'], ['departmentName', 'القسم'],
+      ['fromGradeName', 'من درجة'], ['toGradeName', 'إلى درجة'], ['oldSalary', 'الراتب القديم', 'money'],
+      ['newSalary', 'الراتب الجديد', 'money'], ['effectiveDate', 'تاريخ التنفيذ'], ['status', 'الحالة', 'tag']],
+      status: HR_DOC_STATUS, filterParam: 'p_status',
+      addLabel: 'ترقية جديدة',
+      links: [['التنقلات', 'hr-transfers'], ['التقييمات', 'hr-appraisals'], ['الموظفون', 'employees']],
+      rowOps: [
+        { name: 'apply', icon: 'check', label: 'اعتماد', rpc: 'rpc_hr_promotion_apply', idArg: 'p_id', confirm: 'اعتماد الترقية بيحدّث درجة الموظف وراتبه الأساسي. تكمل؟' },
+        { name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_promotion_delete', idArg: 'p_id', confirm: 'تحذف الترقية دي؟' }
+      ],
+      save: {
+        rpc: 'rpc_hr_promotion_save', idArg: 'p_id',
+        rowMap: { p_employee_id: 'employeeId', p_to_grade_id: 'toGradeId', p_new_salary: 'newSalary',
+          p_effective_date: 'effectiveDate', p_reason: 'reason', p_status: 'status', p_notes: 'notes' },
+        fields: [['p_employee_id', 'الموظف', 'select:employees', 'req'], ['p_to_grade_id', 'إلى درجة', 'select:grades', 'req'],
+        ['p_new_salary', 'الراتب الجديد', 'num'], ['p_effective_date', 'تاريخ التنفيذ', 'date', 'req'],
+        ['p_status', 'الحالة', 'select:hrStatus'], ['p_reason', 'السبب', 'area'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'hr-appraisals': {
+      rpc: 'rpc_hr_appraisals_list', t: 'التقييمات', icon: 'target', dates: true,
+      emptyT: 'لا توجد تقييمات', emptyD: 'مفيش تقييمات مسجلة في الفترة دي. اضغط «تقييم جديد».',
+      cols: [['appraisalNo', 'رقم التقييم'], ['employeeName', 'الموظف'], ['departmentName', 'القسم'],
+      ['periodFrom', 'من'], ['periodTo', 'إلى'], ['score', 'الدرجة'], ['rating', 'التقدير'],
+      ['reviewerName', 'المقيّم'], ['status', 'الحالة', 'tag']],
+      status: HR_DOC_STATUS, filterParam: 'p_status',
+      addLabel: 'تقييم جديد',
+      links: [['الترقيات', 'hr-promotions'], ['الموظفون', 'employees']],
+      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_appraisal_delete', idArg: 'p_id', confirm: 'تحذف التقييم ده؟' }],
+      save: {
+        rpc: 'rpc_hr_appraisal_save', idArg: 'p_id',
+        rowMap: { p_employee_id: 'employeeId', p_period_from: 'periodFrom', p_period_to: 'periodTo', p_score: 'score',
+          p_rating: 'rating', p_reviewer_employee_id: 'reviewerEmployeeId', p_status: 'status', p_notes: 'notes' },
+        fields: [['p_employee_id', 'الموظف', 'select:employees', 'req'], ['p_period_from', 'من تاريخ', 'date', 'req'],
+        ['p_period_to', 'إلى تاريخ', 'date', 'req'], ['p_score', 'الدرجة (0-100)', 'num', 'req'],
+        ['p_rating', 'التقدير', 'text'], ['p_reviewer_employee_id', 'المقيّم', 'select:employees'],
+        ['p_status', 'الحالة', 'select:hrStatus'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'hr-courses': {
+      rpc: 'rpc_hr_courses_list', t: 'الدورات التدريبية', icon: 'file-text', dates: true,
+      emptyT: 'لا توجد دورات', emptyD: 'مفيش دورات تدريبية مسجلة. اضغط «دورة جديدة».',
+      cols: [['code', 'الكود'], ['name', 'الدورة'], ['provider', 'الجهة'], ['fromDate', 'من'], ['toDate', 'إلى'],
+      ['cost', 'التكلفة', 'money'], ['departmentName', 'القسم'], ['isActive', 'مفعّلة', 'bool'],
+      ['enrolledCount', 'مسجلين', 'int'], ['attendedCount', 'حضروا', 'int']],
+      addLabel: 'دورة جديدة',
+      links: [['تسجيل الدورات', 'hr-enrollments'], ['الموظفون', 'employees']],
+      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_course_delete', idArg: 'p_id', confirm: 'تحذف الدورة دي؟' }],
+      save: {
+        rpc: 'rpc_hr_course_save', idArg: 'p_id',
+        rowMap: { p_code: 'code', p_name: 'name', p_provider: 'provider', p_from_date: 'fromDate', p_to_date: 'toDate',
+          p_cost: 'cost', p_department_id: 'departmentId', p_is_active: 'isActive', p_notes: 'notes' },
+        fields: [['p_code', 'الكود', 'text'], ['p_name', 'اسم الدورة', 'text', 'req'], ['p_provider', 'الجهة المنظمة', 'text'],
+        ['p_from_date', 'من تاريخ', 'date'], ['p_to_date', 'إلى تاريخ', 'date'], ['p_cost', 'التكلفة', 'num'],
+        ['p_department_id', 'القسم', 'select:departments'], ['p_is_active', 'مفعّلة', 'bool'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'hr-enrollments': {
+      rpc: 'rpc_hr_course_enrollments_list', t: 'تسجيل الدورات', icon: 'user-cog', dates: true,
+      emptyT: 'لا يوجد تسجيل', emptyD: 'مفيش تسجيلات في الدورات في الفترة دي.',
+      cols: [['courseCode', 'كود الدورة'], ['courseName', 'الدورة'], ['employeeName', 'الموظف'],
+      ['departmentName', 'القسم'], ['status', 'الحالة', 'tag'], ['score', 'الدرجة'], ['fromDate', 'من'], ['toDate', 'إلى']],
+      status: ['مسجل', 'حضر', 'لم يحضر', 'ملغي'], filterParam: 'p_status',
+      addLabel: 'تسجيل موظف',
+      links: [['الدورات التدريبية', 'hr-courses'], ['الموظفون', 'employees']],
+      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_course_enrollment_delete', idArg: 'p_id', confirm: 'تحذف التسجيل ده؟' }],
+      save: {
+        rpc: 'rpc_hr_course_enroll', idArg: 'p_id',
+        rowMap: { p_course_id: 'courseId', p_employee_id: 'employeeId', p_status: 'status', p_score: 'score', p_notes: 'notes' },
+        fields: [['p_course_id', 'الدورة', 'select:courses', 'req'], ['p_employee_id', 'الموظف', 'select:employees', 'req'],
+        ['p_status', 'الحالة', 'select:enrollStatus'], ['p_score', 'الدرجة', 'num'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'hr-applicants': {
+      rpc: 'rpc_hr_applicants_list', t: 'المتقدمون', icon: 'user-cog', dates: true,
+      emptyT: 'لا يوجد متقدمون', emptyD: 'مفيش متقدمين مسجلين في الفترة دي. اضغط «متقدم جديد».',
+      cols: [['name', 'الاسم'], ['phone', 'الهاتف'], ['position', 'الوظيفة'], ['departmentName', 'القسم'],
+      ['source', 'المصدر'], ['status', 'الحالة', 'tag'], ['appliedAt', 'تاريخ التقديم'],
+      ['expectedSalary', 'الراتب المتوقع', 'money'], ['offersCount', 'عروض', 'int'], ['offerStatus', 'حالة العرض', 'tag']],
+      status: ['جديد', 'مراجعة', 'مقابلة', 'مقبول', 'مرفوض'], filterParam: 'p_status',
+      addLabel: 'متقدم جديد',
+      links: [['عروض العمل', 'hr-offers']],
+      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_applicant_delete', idArg: 'p_id', confirm: 'تحذف المتقدم ده؟' }],
+      save: {
+        rpc: 'rpc_hr_applicant_save', idArg: 'p_id',
+        rowMap: { p_name: 'name', p_phone: 'phone', p_email: 'email', p_position: 'position', p_department_id: 'departmentId',
+          p_source: 'source', p_status: 'status', p_applied_at: 'appliedAt', p_expected_salary: 'expectedSalary', p_notes: 'notes' },
+        fields: [['p_name', 'الاسم', 'text', 'req'], ['p_phone', 'الهاتف', 'text'], ['p_email', 'البريد', 'text'],
+        ['p_position', 'الوظيفة', 'text'], ['p_department_id', 'القسم', 'select:departments'],
+        ['p_source', 'المصدر', 'text'], ['p_status', 'الحالة', 'select:applicantStatus'],
+        ['p_applied_at', 'تاريخ التقديم', 'date'], ['p_expected_salary', 'الراتب المتوقع', 'num'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'hr-offers': {
+      rpc: 'rpc_hr_offers_list', t: 'عروض العمل', icon: 'file-text', dates: true,
+      emptyT: 'لا توجد عروض', emptyD: 'مفيش عروض عمل مسجلة في الفترة دي.',
+      cols: [['offerNo', 'رقم العرض'], ['applicantName', 'المتقدم'], ['position', 'الوظيفة'], ['departmentName', 'القسم'],
+      ['gradeName', 'الدرجة'], ['salary', 'الراتب', 'money'], ['offerDate', 'تاريخ العرض'],
+      ['startDate', 'بداية العمل'], ['status', 'الحالة', 'tag']],
+      status: ['مسودة', 'مرسل', 'مقبول', 'مرفوض', 'ملغي'], filterParam: 'p_status',
+      addLabel: 'عرض جديد',
+      links: [['المتقدمون', 'hr-applicants'], ['الموظفون', 'employees']],
+      rowOps: [
+        { name: 'accept', icon: 'check', label: 'تعيين', title: 'تعيين المتقدم من العرض', rpc: 'rpc_hr_offer_accept', idArg: 'p_offer_id',
+          fields: [['p_hire_date', 'تاريخ التعيين', 'date']] },
+        { name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_offer_delete', idArg: 'p_id', confirm: 'تحذف العرض ده؟' }
+      ],
+      save: {
+        rpc: 'rpc_hr_offer_save', idArg: 'p_id',
+        rowMap: { p_applicant_id: 'applicantId', p_department_id: 'departmentId', p_grade_id: 'gradeId', p_position: 'position',
+          p_salary: 'salary', p_offer_date: 'offerDate', p_start_date: 'startDate', p_status: 'status', p_notes: 'notes' },
+        fields: [['p_applicant_id', 'المتقدم', 'select:applicants', 'req'], ['p_position', 'الوظيفة', 'text', 'req'],
+        ['p_department_id', 'القسم', 'select:departments'], ['p_grade_id', 'الدرجة', 'select:grades'],
+        ['p_salary', 'الراتب', 'num'], ['p_offer_date', 'تاريخ العرض', 'date'], ['p_start_date', 'بداية العمل', 'date'],
+        ['p_status', 'الحالة', 'select:offerStatus'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'hr-eos': {
+      rpc: 'rpc_hr_eos_list', t: 'إنهاء الخدمة', icon: 'file-text',
+      emptyT: 'لا توجد تسويات', emptyD: 'مفيش تسويات نهاية خدمة. اضغط «تسوية جديدة» — بتتحفظ مسودة الأول، وبعدها «صرف» بيعمل القيد.',
+      cols: [['employeeName', 'الموظف'], ['settlementDate', 'تاريخ التسوية'], ['hireDate', 'تاريخ التعيين'],
+      ['serviceYears', 'سنوات الخدمة'], ['basicSalary', 'الراتب', 'money'], ['gratuity', 'المكافأة', 'money'],
+      ['leaveAmount', 'بدل الإجازات', 'money'], ['total', 'الإجمالي', 'money'], ['status', 'الحالة', 'tag'],
+      ['journalNumber', 'القيد'], ['paidAt', 'تاريخ الصرف']],
+      status: ['مسودة', 'معتمد', 'مدفوع', 'ملغي'], filterParam: 'p_status',
+      links: [['الموظفون', 'employees']],
+      topActions: [{ name: 'eosSettle', label: 'تسوية جديدة', icon: 'plus', kind: 'eosSettle' }],
+      rowOps: [
+        { name: 'post', icon: 'save', label: 'صرف', title: 'صرف التسوية (بيعمل القيد)', rpc: 'rpc_hr_eos_post', idArg: 'p_settlement_id',
+          fields: [['p_entry_date', 'تاريخ القيد', 'date'], ['p_payment_account', 'حساب الدفع', 'text']] }
+      ]
+    },
+    'cost-centers': {
+      rpc: 'rpc_cost_centers_list', t: 'مراكز التكلفة', icon: 'calculator',
+      emptyT: 'لا توجد مراكز تكلفة', emptyD: 'مفيش مراكز تكلفة مسجلة. اضغط «مركز جديد».',
+      cols: [['code', 'الكود'], ['name', 'المركز'], ['level', 'المستوى', 'int'], ['is_active', 'مفعّل', 'bool'], ['description', 'الوصف']],
+      addLabel: 'مركز جديد',
+      links: [['قيود اليومية', 'route:journals']],
+      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'cost_center_delete', idArg: 'p_id', confirm: 'تحذف مركز التكلفة ده؟' }],
+      save: {
+        rpc: 'cost_center_save', idArg: 'p_id',
+        rowMap: { p_code: 'code', p_name: 'name', p_is_active: 'is_active', p_description: 'description' },
+        fields: [['p_code', 'الكود', 'text'], ['p_name', 'اسم المركز', 'text', 'req'],
+        ['p_is_active', 'مفعّل', 'bool'], ['p_description', 'الوصف', 'area']]
+      }
+    },
     'work-schedules': { paged: false,
       rpc: 'rpc_hr_work_schedules_list', t: 'جداول العمل', icon: 'clock',
       emptyT: 'لا توجد جداول عمل', emptyD: 'مفيش جداول عمل متسجلة لسه. اضغط «جدول جديد» وابدأ.',
@@ -448,6 +619,11 @@
     depMethod: ['شهري', 'دفعة نهائية'], compType: ['استحقاق', 'استقطاع'], empStatus: ['نشط', 'موقوف'], hrDecision: ['اعتماد', 'رفض'], marital: ['أعزب', 'متزوج', 'مطلق', 'أرمل'] };
   OPTS.attStatus = ATT_STATUS;
   OPTS.dedStatus = ['مسودة', 'معتمد', 'ملغي'];
+  var HR_DOC_STATUS = ['مسودة', 'معتمد', 'ملغي'];
+  OPTS.hrStatus = HR_DOC_STATUS;
+  OPTS.offerStatus = ['مسودة', 'مرسل', 'مقبول', 'مرفوض', 'ملغي'];
+  OPTS.applicantStatus = ['جديد', 'مراجعة', 'مقابلة', 'مقبول', 'مرفوض'];
+  OPTS.enrollStatus = ['مسجل', 'حضر', 'لم يحضر', 'ملغي'];
   OPTS.dedKind = ['خصم', 'جزاء'];
   var CACHE = { customers: null, assetCats: null };
 
@@ -683,7 +859,7 @@
   /* ===== نماذج الإضافة/التعديل ===== */
   async function optionsFor(src) {
     if (OPTS[src]) return OPTS[src].map(function (v) { return { v: v, t: v }; });
-    var SRC = { customers: 'rpc_customers_list', assetCats: 'rpc_asset_categories_list', departments: 'rpc_hr_departments_list', grades: 'rpc_hr_grades_list', employees: 'rpc_employees_list', suppliers: 'rpc_suppliers_list', leaveTypes: 'rpc_hr_leave_types_list' };
+    var SRC = { courses: 'rpc_hr_courses_list', applicants: 'rpc_hr_applicants_list', customers: 'rpc_customers_list', assetCats: 'rpc_asset_categories_list', departments: 'rpc_hr_departments_list', grades: 'rpc_hr_grades_list', employees: 'rpc_employees_list', suppliers: 'rpc_suppliers_list', leaveTypes: 'rpc_hr_leave_types_list' };
     if (SRC[src]) {
       if (CACHE[src]) return CACHE[src];
       var r = await window.__sb.rpc(SRC[src], { p_page: 1, p_size: 200 });
@@ -1639,6 +1815,16 @@
   LABEL2KEY['السلف والأقساط'] = 'advances';
   LABEL2KEY['السلف'] = 'advances';
   LABEL2KEY['الخصومات والجزاءات'] = 'hr-deductions';
+  LABEL2KEY['التنقلات'] = 'hr-transfers';
+  LABEL2KEY['الترقيات'] = 'hr-promotions';
+  LABEL2KEY['التقييمات'] = 'hr-appraisals';
+  LABEL2KEY['الدورات التدريبية'] = 'hr-courses';
+  LABEL2KEY['تسجيل الدورات'] = 'hr-enrollments';
+  LABEL2KEY['المتقدمون'] = 'hr-applicants';
+  LABEL2KEY['عروض العمل'] = 'hr-offers';
+  LABEL2KEY['التعيين'] = 'hr-offers';
+  LABEL2KEY['إنهاء الخدمة'] = 'hr-eos';
+  LABEL2KEY['مراكز التكلفة'] = 'cost-centers';
 
   /* ===== أرصدة الإجازات: عرض + تسوية + إقفال سنة ===== */
   var LB_COLS = [['employeeName', 'الموظف'], ['departmentName', 'القسم'], ['leaveTypeName', 'نوع الإجازة'],
@@ -1820,6 +2006,27 @@
     run();
   }
 
+  async function eosSettleModal(refresh) {
+    var emps = await optionsFor('employees');
+    lbModal('تسوية نهاية خدمة',
+      field('الموظف', '<select class="ctl" data-f="emp"><option value="">اختر...</option>' +
+        emps.map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>'; }).join('') + '</select>', true) +
+      field('تاريخ التسوية', '<input class="ctl" type="date" data-f="d">', true) +
+      field('مبالغ أخرى', '<input class="ctl" type="number" step="0.01" data-f="other" value="0">') +
+      field('ملاحظات', '<input class="ctl" data-f="notes">'),
+      function (g, box, ok) {
+        if (!g('emp') || !g('d')) return 'الموظف وتاريخ التسوية مطلوبين';
+        ok.disabled = true;
+        return window.__sb.rpc('rpc_hr_eos_settle', { p_employee_id: g('emp'), p_date: g('d'), p_other_amount: Number(g('other') || 0), p_notes: g('notes') || null }).then(function (r) {
+          ok.disabled = false;
+          if (r.error) return r.error.message;
+          toast('اتسجلت مسودة التسوية — اعمل «صرف» بعد المراجعة');
+          if (refresh) refresh();
+          return '';
+        });
+      }, 'تسجيل المسودة');
+  }
+
   async function salaryAssignModal() {
     var emps = await optionsFor('employees');
     var sr = await window.__sb.rpc('rpc_salary_structures_list', {});
@@ -1908,6 +2115,7 @@
         if (ta.kind === 'attSummary') { showAttendanceSummary(); return; }
         if (ta.kind === 'attReport') { showAttendanceReport(); return; }
         if (ta.kind === 'salaryAssign') { salaryAssignModal(); return; }
+        if (ta.kind === 'eosSettle') { eosSettleModal(function () { load(k3); }); return; }
         simpleForm(ta.title, ta.fields, {}, ta.rpc, function () { load(k3); });
         return;
       }
