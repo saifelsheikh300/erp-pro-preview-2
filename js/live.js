@@ -2683,7 +2683,7 @@
         '<td>' + (Number(x.difference || 0) === 0 ? num2(0) : tg(num2(x.difference), 'red')) + '</td>' +
         '<td>' + num2(x.invoicesCount) + '</td></tr>';
     }).join('');
-    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1040px;width:100%"><thead><tr>' +
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:960px;width:100%"><thead><tr>' +
       '<th>الوردية</th><th>الجهاز</th><th>المستخدم</th><th>الحالة</th><th style="min-width:105px">الفتح</th><th style="min-width:105px">الإقفال</th><th>رصيد افتتاحي</th><th>كاش</th><th>آجل</th><th>الفرق</th><th>فواتير</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
