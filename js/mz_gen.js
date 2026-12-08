@@ -45,6 +45,31 @@
       cols: [['name', 'المستفيد', 'text']],
       search: ['name'], sum: null, dateCol: null,
       empty: 'لا يوجد مستفيدون مسجّلون في قاعدة البيانات بعد.'
+    },
+    currencies: {
+      title: 'العملات وأسعار الصرف', table: 'currencies', order: 'code',
+      cols: [['code', 'الكود', 'text'], ['name', 'العملة', 'text'], ['is_base', 'عملة أساسية', 'flag']],
+      search: ['code', 'name'], sum: null, dateCol: null,
+      extra: [['is_base', 'عملات أساسية']],
+      empty: 'لا توجد عملات مسجّلة في قاعدة البيانات بعد.'
+    },
+    pettycash: {
+      title: 'عهد الموظفين', table: 'petty_cash', order: 'type',
+      cols: [['type', 'النوع', 'text'], ['description', 'البيان', 'text'], ['amount', 'المبلغ', 'money']],
+      search: ['type', 'description'], sum: 'amount', dateCol: null,
+      empty: 'لا توجد عهد مسجّلة في قاعدة البيانات بعد.'
+    },
+    purchaserequests: {
+      title: 'طلبات الشراء والموافقات', table: 'purchase_requests', order: 'request_number',
+      cols: [['request_number', 'رقم الطلب', 'text'], ['requested_by', 'مقدّم الطلب', 'text'], ['status', 'الحالة', 'text'], ['notes', 'ملاحظات', 'text']],
+      search: ['request_number', 'requested_by', 'status', 'notes'], sum: null, dateCol: null,
+      empty: 'لا توجد طلبات شراء مسجّلة في قاعدة البيانات بعد.'
+    },
+    assets: {
+      title: 'الأصول', table: 'fixed_assets', order: 'description',
+      cols: [['description', 'البيان', 'text'], ['amount', 'القيمة', 'money']],
+      search: ['description'], sum: 'amount', dateCol: null,
+      empty: 'لا توجد أصول مسجّلة في قاعدة البيانات بعد.'
     }
   };
 
