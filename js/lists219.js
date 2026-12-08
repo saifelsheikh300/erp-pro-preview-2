@@ -109,7 +109,8 @@
   function pageHtml(key) {
     var d = SCREENS[key];
     setTimeout(function () { load(key); }, 30);
-    return head(d.t, 'من ' + d.rpc + ' — داتابيز مباشرة', bt('تحديث', 'rotate-ccw', 'g', 'data-l219="refresh" data-k="' + key + '"')) +
+    var nav = key === 'invoices' ? bt('مرتجعات المبيعات', 'rotate-ccw', 'g', 'data-l219mods="sales-returns"') : '';
+    return head(d.t, 'بيانات مباشرة من قاعدة البيانات', nav + bt('تحديث', 'rotate-ccw', 'g', 'data-l219="refresh" data-k="' + key + '"')) +
       '<div class="stats" id="l219-st-' + key + '">' + stat(d.icon, 'violet', '—', 'جارٍ التحميل') + '</div>' +
       '<div class="card"><div class="cardhead">' + ic(d.icon, 14) + d.t +
       '<span class="mut" id="l219-cnt-' + key + '" style="margin-inline-start:auto;font-weight:400"></span></div>' +
@@ -151,7 +152,7 @@
     }
     if (cnt) cnt.textContent = Number(total || 0).toLocaleString('en-US') + ' سجل';
     if (!rows.length) {
-      body.innerHTML = empty(d.icon, d.emptyT, d.emptyD + ' الشاشة دي بتقرا من ' + d.rpc + ' مباشرة.');
+      body.innerHTML = empty(d.icon, d.emptyT, d.emptyD);
       return;
     }
     body.innerHTML = tableHtml(rows);
@@ -188,6 +189,8 @@
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
     if (b.getAttribute('data-l219') === 'refresh') load(b.getAttribute('data-k'));
+    var go = b.getAttribute('data-l219mods');
+    if (go && typeof window.__mods219show === 'function') window.__mods219show(go);
   }, true);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(apply, 1300); });
