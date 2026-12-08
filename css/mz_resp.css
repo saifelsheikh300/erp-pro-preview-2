@@ -50,3 +50,6 @@
   body.mz .mz-dash .hero > div:first-child{margin-bottom:4px !important}
   body.mz .mz-dash .hero .quick{padding:10px 12px !important}
 }
+@media (max-width:1100px){
+  body.mz .mz-dash .hero > div:first-child{flex:0 0 auto !important; flex-basis:auto !important; height:auto !important; min-height:0 !important; width:100% !important}
+}
