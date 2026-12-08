@@ -11,7 +11,8 @@
     'مخطط': 'blue', 'قيد التنفيذ': 'violet', 'متوقف': 'orange', 'منتهي': 'green', 'ملغي': 'red',
     'قيد الاستخدام': 'green', 'موقوف': 'orange', 'مباع': 'blue', 'مشطوب': 'red',
     'بانتظار': 'orange', 'مفتوح': 'blue', 'مغلق': 'green', 'جديد': 'blue', 'مؤهل': 'green', 'مرفوض': 'red',
-    'نشط': 'green', 'غير نشط': 'red', 'مفعّل': 'green', 'معطّل': 'red', 'مكتمل': 'green'
+    'نشط': 'green', 'غير نشط': 'red', 'مفعّل': 'green', 'معطّل': 'red', 'مكتمل': 'green',
+    'مسودة': 'blue', 'مسجل': 'violet', 'مدفوع': 'green'
   };
 
   var PROJECT_STATUS = ['مخطط', 'قيد التنفيذ', 'متوقف', 'منتهي', 'ملغي'];
@@ -92,11 +93,16 @@
       cols: [['name', 'الاسم'], ['jobTitle', 'المسمى الوظيفي'], ['departmentName', 'القسم'], ['gradeName', 'الدرجة'],
       ['baseSalary', 'الراتب الأساسي', 'money'], ['phone', 'الهاتف'], ['hiredAt', 'تاريخ التعيين'], ['status', 'الحالة', 'tag']],
       totals: [['employees', 'إجمالي الموظفين'], ['active', 'الموظفون النشطون'], ['base_salary_total', 'إجمالي الرواتب', 'money']],
+      status: ['نشط', 'موقوف'],
       addLabel: 'موظف جديد',
       save: {
-        rpc: 'rpc_add_employee',
+        rpc: 'rpc_employee_save', idArg: 'p_id',
+        rowMap: { p_name: 'name', p_job_title: 'jobTitle', p_base_salary: 'baseSalary', p_phone: 'phone',
+          p_department_id: 'departmentId', p_grade_id: 'gradeId', p_hired_at: 'hiredAt', p_status: 'status' },
         fields: [['p_name', 'الاسم', 'text', 'req'], ['p_job_title', 'المسمى الوظيفي', 'text'],
-        ['p_base_salary', 'الراتب الأساسي', 'num'], ['p_phone', 'الهاتف', 'text']]
+        ['p_base_salary', 'الراتب الأساسي', 'num'], ['p_phone', 'الهاتف', 'text'],
+        ['p_department_id', 'القسم', 'select:departments'], ['p_grade_id', 'الدرجة', 'select:grades'],
+        ['p_hired_at', 'تاريخ التعيين', 'date'], ['p_status', 'الحالة', 'select:empStatus']]
       }
     },
     'payroll-structures': { paged: false,
@@ -162,7 +168,12 @@
       }
     },
     'payroll-entries': {
-      rpc: 'rpc_payroll_entries_list', t: 'مسيرات الرواتب', icon: 'calculator', dynamicCols: true,
+      rpc: 'rpc_payroll_entries_list', t: 'مسيرات الرواتب', icon: 'calculator',
+      cols: [['monthLabel', 'الشهر'], ['periodStart', 'من'], ['periodEnd', 'إلى'], ['status', 'الحالة', 'tag'],
+      ['slipsCount', 'عدد القسائم', 'int'], ['totalEarnings', 'الاستحقاقات', 'money'],
+      ['totalDeductions', 'الاستقطاعات', 'money'], ['netTotal', 'الصافي', 'money'],
+      ['journalNumber', 'قيد الاستحقاق'], ['paidJournalNumber', 'قيد الصرف']],
+      status: ['مسودة', 'مسجل', 'مدفوع'], filterParam: 'p_status',
       emptyT: 'لا توجد مسيرات رواتب', emptyD: 'لسه مفيش مسير متحضّر. ابدأ من «تشغيل الرواتب».',
       totals: [['entries', 'المسيرات'], ['draft', 'مسودة'], ['submitted', 'معتمد'], ['paid', 'مدفوع'], ['net_total', 'الصافي', 'money']],
       links: [['تشغيل الرواتب', 'payroll-run']],
@@ -179,6 +190,7 @@
       status: ['يدوي', 'تسليم', 'شراء', 'مرتجع', 'رواتب', 'إهلاك'],
       filterParam: 'p_source',
       dates: true,
+      topActions: [{ name: 'tb', label: 'ميزان المراجعة', icon: 'table', title: 'ميزان المراجعة', kind: 'trialBalance' }],
       detail: { rpc: 'rpc_journal_get', idArg: 'p_id', kind: 'journal' }
     },
     'crm-leads': {
@@ -208,7 +220,7 @@
   };
 
   var OPTS = { projectStatus: PROJECT_STATUS, assetStatus: ASSET_STATUS, leadType: ['عميل', 'شركة', 'فرد'], leadStatus: ['جديد', 'مؤهل', 'مرفوض'],
-    depMethod: ['شهري', 'دفعة نهائية'], compType: ['استحقاق', 'استقطاع'] };
+    depMethod: ['شهري', 'دفعة نهائية'], compType: ['استحقاق', 'استقطاع'], empStatus: ['نشط', 'موقوف'] };
   var CACHE = { customers: null, assetCats: null };
 
   var ST = {};
@@ -413,10 +425,10 @@
   /* ===== نماذج الإضافة/التعديل ===== */
   async function optionsFor(src) {
     if (OPTS[src]) return OPTS[src].map(function (v) { return { v: v, t: v }; });
-    if (src === 'customers' || src === 'assetCats') {
+    var SRC = { customers: 'rpc_customers_list', assetCats: 'rpc_asset_categories_list', departments: 'rpc_hr_departments_list', grades: 'rpc_hr_grades_list' };
+    if (SRC[src]) {
       if (CACHE[src]) return CACHE[src];
-      var rpc = src === 'customers' ? 'rpc_customers_list' : 'rpc_asset_categories_list';
-      var r = await window.__sb.rpc(rpc, { p_page: 1, p_size: 200 });
+      var r = await window.__sb.rpc(SRC[src], { p_page: 1, p_size: 200 });
       var rows = (r.data && r.data.rows) || [];
       CACHE[src] = rows.map(function (x) { return { v: x.id, t: (x.code ? x.code + ' — ' : '') + (x.name || x.companyName || '') }; });
       return CACHE[src];
@@ -702,6 +714,36 @@
     'قيود اليومية': 'journals'
   };
 
+  /* ===== ميزان المراجعة ===== */
+  function showTrialBalance() {
+    var over = document.createElement('div');
+    over.className = 'over';
+    over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="ميزان المراجعة">' +
+      '<header><h4>ميزان المراجعة</h4><button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+      '<div class="mb" id="tbBox"><div class="mut" style="font-size:12px">جاري التحقق...</div></div>' +
+      '<div class="mf">' + btn('إغلاق', '', '', 'data-x') + '</div></div>';
+    document.body.append(over);
+    over.addEventListener('click', function (e) {
+      if (e.target === over || e.target.closest('[data-x]')) over.remove();
+    });
+    window.__sb.rpc('rpc_verify_trial_balance', {}).then(function (r) {
+      var box = over.querySelector('#tbBox');
+      if (!box) return;
+      if (r.error) {
+        box.innerHTML = '<div style="padding:10px;border-radius:8px;background:#fff6f6;border:1px solid #e7b7b7;color:#a01b1b;font-size:12px">تعذّر جلب الميزان: ' + esc(r.error.message) + '</div>';
+        return;
+      }
+      var x = r.data || {};
+      if (Array.isArray(x)) x = x[0] || {};
+      var bal = x.balanced === true || x.balanced === 'true';
+      box.innerHTML = '<div class="stats">' +
+        '<div class="card stat"><span class="chip blue">' + icon('plus', 13) + '</span><b>' + money(x.total_debit) + '</b><span class="l">إجمالي المدين</span></div>' +
+        '<div class="card stat"><span class="chip violet">' + icon('plus', 13) + '</span><b>' + money(x.total_credit) + '</b><span class="l">إجمالي الدائن</span></div>' +
+        '<div class="card stat"><span class="chip ' + (bal ? 'green' : 'red') + '">' + icon(bal ? 'check' : 'circle-alert', 13) + '</span><b>' + (bal ? 'متوازن' : 'غير متوازن') + '</b><span class="l">حالة الميزان</span></div></div>' +
+        '<div class="mut" style="font-size:11.5px;margin-top:10px">الميزان بيتحسب من كل سطور القيود على الحي.</div>';
+    });
+  }
+
   function install() {
     if (window.__mods219) return;
     window.__mods219 = true;
@@ -753,6 +795,7 @@
         var k3 = window.__m219cur, m3 = MODULES[k3];
         var ta = (m3.topActions || []).filter(function (o) { return o.name === topb.getAttribute('data-m219top'); })[0];
         if (!ta) return;
+        if (ta.kind === 'trialBalance') { showTrialBalance(); return; }
         simpleForm(ta.title, ta.fields, {}, ta.rpc, function () { load(k3); });
         return;
       }
