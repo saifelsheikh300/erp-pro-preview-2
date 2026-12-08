@@ -2610,7 +2610,7 @@
       var csum = ls.reduce(function (s, l) { return s + Number(l.credit || 0); }, 0);
       return '<tr data-je="' + h.id + '" style="cursor:pointer"><td class="k"><bdi dir="ltr">' + txt(h.entry_number) + '</bdi></td>' +
         '<td>' + d(h.entry_date) + '</td><td>' + txt(h.description) + '</td>' +
-        '<td class="mut"><bdi dir="ltr">' + txt(h.reference) + '</bdi></td>' +
+        '<td class="mut" style="white-space:normal;overflow:visible;text-overflow:clip;word-break:break-all;font-size:10px;height:auto;padding-top:6px;padding-bottom:6px"><bdi dir="ltr">' + txt(h.reference) + '</bdi></td>' +
         '<td>' + tg(txt(h.source), 'violet') + '</td>' +
         '<td>' + num2(dsum) + '</td><td>' + num2(csum) + '</td></tr>';
     }).join('');
@@ -2698,7 +2698,7 @@
         '<td>' + (a.is_group ? tg('مجموعة', 'violet') : tg('ترحيل', '')) + '</td>' +
         '<td>' + (a.active ? tg('مفعّل', 'green') : tg('موقوف', 'red')) + '</td></tr>';
     }).join('');
-    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:720px;width:100%"><thead><tr><th>الكود</th><th>اسم الحساب</th><th>النوع</th><th>النوع</th><th>الحالة</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:720px;width:100%"><thead><tr><th>الكود</th><th>اسم الحساب</th><th>النوع</th><th>التصنيف</th><th>الحالة</th></tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
   /* ---------- مراكز التكلفة ---------- */
@@ -2874,14 +2874,16 @@
     if (!nav) return;
     var items = [].slice.call(nav.querySelectorAll('.item'));
     if (!items.length) return;
-    var st = nav.scrollTop;
-    if (st <= 0) return;
-    var best = null;
-    items.forEach(function (b) {
-      var off = b.offsetTop;
-      if (off <= st + 1 && (best === null || off > best)) best = off;
-    });
-    if (best !== null && Math.abs(best - st) > 0.5) nav.scrollTop = best;
+    var nr = nav.getBoundingClientRect();
+    var cutTop = null;
+    for (var i = 0; i < items.length; i++) {
+      var r = items[i].getBoundingClientRect();
+      if (r.top < nr.top - 1 && r.bottom > nr.top + 1) { cutTop = r.top; break; }
+    }
+    if (cutTop === null) return;
+    var delta = nr.top - cutTop;
+    if (Math.abs(delta) < 1) return;
+    nav.scrollTop = nav.scrollTop + delta;
   }
   function wireNavSnap() {
     if (wired.navsnap) return; wired.navsnap = true;
