@@ -4,16 +4,13 @@
   if (!E) return;
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function num(v) { var n = Number(v) || 0; return n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
-  function docNo(r) { var n = String(r.no || r.id || ''); return /^ACC-/.test(n) ? n : 'ACC-' + n; }
+  function docNo(r) { var n = String(r.no || r.id || ''); return /^(ACC-|INV-)/.test(n) ? n : 'ACC-' + n; }
   var ST = { draft: ['مسودة', '#475467'], unpaid: ['غير مسدد', '#b45309'], overdue: ['متأخر السداد', '#dc2626'], partial: ['مسدد جزئيًا', '#1d4ed8'], paid: ['مدفوعة', '#15803d'], cancelled: ['ملغي', '#667085'], returned: ['مرتجع', '#dc2626'] };
 
-  E.mzInvoiceForm = function (id) {
+  function drawForm(id, r, itemsIn) {
     var app = document.getElementById('app'); if (!app) return;
-    var S = E.store || {};
-    var r = (S.invoices || []).filter(function (x) { return String(x.id) === String(id); })[0] || (S.invoices || [])[0];
-    if (!r) { app.innerHTML = '<div class="e15-page mz-page mz-invf"><div class="mz-emptyf">الفاتورة غير موجودة</div></div>'; return; }
     var st = ST[r.status] || ST.unpaid;
-    var items = r.items || [];
+    var items = itemsIn || r.items || [];
     var sub = items.reduce(function (s, it) { return s + (Number(it.q) || 0) * (Number(it.r) || 0); }, 0);
     var tax = Math.round(sub * 0.14 * 100) / 100;
 
@@ -87,6 +84,41 @@
     app.innerHTML = '<div class="e15-page mz-page mz-invf">' + head + actions + upload + fcard + segbar + itemsCard + totCard + '</div>';
     app.querySelectorAll('[data-act=back]').forEach(function (b) {
       b.addEventListener('click', function () { if (E.mzInvoices) E.mzInvoices(); });
+    });
+  }
+
+  function mapLive(d) {
+    var inv = (d && d.invoice) || {};
+    var items = ((d && d.items) || []).map(function (it) {
+      return { name: it.product_name || it.name || it.item_name || '—',
+        q: Number(it.quantity != null ? it.quantity : (it.qty != null ? it.qty : it.q)) || 0,
+        r: Number(it.unit_price != null ? it.unit_price : (it.price != null ? it.price : (it.rate != null ? it.rate : it.r))) || 0 };
+    });
+    var rem = Number(inv.remaining) || 0, tot = Number(inv.total) || 0, pd = Number(inv.paid) || 0;
+    var st = String(inv.doc_status || '') === 'draft' ? 'draft'
+      : (rem <= 0 && tot > 0 ? 'paid' : (pd > 0 ? 'partial' : (inv.due_date && new Date(inv.due_date) < new Date() ? 'overdue' : 'unpaid')));
+    return { id: inv.id, no: inv.invoice_number, customer: inv.customer_name || '—', status: st,
+      channel: 'manual', date: String(inv.invoice_date || '').slice(0, 10), due: String(inv.due_date || '').slice(0, 10),
+      total: tot, paid: pd, remain: rem, items: items };
+  }
+
+  E.mzInvoiceForm = function (id) {
+    var app = document.getElementById('app'); if (!app) return;
+    var S = E.store || {};
+    var hit = (S.invoices || []).filter(function (x) { return String(x.id) === String(id); })[0];
+    if (hit) return drawForm(id, hit);
+    if (typeof api === 'undefined' || typeof supabaseClient === 'undefined') {
+      app.innerHTML = '<div class="e15-page mz-page mz-invf"><div class="mz-emptyf">لا توجد طبقة اتصال بقاعدة البيانات.</div></div>'; return;
+    }
+    app.innerHTML = '<div class="e15-page mz-page mz-invf"><div style="padding:44px;text-align:center;color:#667085;font-size:13px">جارٍ تحميل الفاتورة من قاعدة البيانات…</div></div>';
+    api.getInvoiceDetails(id).then(function (d) {
+      var row = mapLive(d);
+      if (!row || !row.id) {
+        app.innerHTML = '<div class="e15-page mz-page mz-invf"><div class="mz-emptyf">الفاتورة غير موجودة في قاعدة البيانات.</div></div>'; return;
+      }
+      drawForm(id, row, row.items);
+    }).catch(function (e) {
+      app.innerHTML = '<div class="e15-page mz-page mz-invf"><div style="padding:44px;text-align:center;color:#b91c1c;font-size:13px">تعذّر تحميل الفاتورة: ' + esc(e && e.message || e) + '</div></div>';
     });
   };
 })();
