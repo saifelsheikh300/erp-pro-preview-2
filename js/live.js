@@ -71,9 +71,20 @@
     try { toast('مقدرتش أحمّل البيانات، جرّب تاني'); } catch (e) {}
     LOAD_ERRORS = [];
   }
+  function pk(o, names) {
+    if (!o) return null;
+    for (var i = 0; i < names.length; i++) { if (o[names[i]] != null && o[names[i]] !== '') return o[names[i]]; }
+    return null;
+  }
   async function rl(fn, params) {
+    var prm = {}, k;
     try {
-      var r = await sb.rpc(fn, params || {});
+      var isLimit = /sales_orders_list|delivery_notes_list|returns_list/.test(fn);
+      var base = params || {};
+      for (var k in base) prm[k] = base[k];
+      if (isLimit) { if (prm.p_limit == null) prm.p_limit = 200; }
+      else if (prm.p_size == null) prm.p_size = 200;
+      var r = await sb.rpc(fn, prm);
       if (r.error) throw r.error;
       var d = r.data || {};
       var rows = d.rows || d.orders || d.notes || d.list || [];
@@ -228,31 +239,36 @@
     if (L.suppliers) {
       L.suppliers.rows = function () {
         return live.suppliers.map(function (s) {
-          return [txt(s.name), '—', '—', '—', txt(s.contact), '—', tg('مفعّل', 'green')];
+          return [txt(s.name), txt(pk(s, ['contact', 'phone', 'contact_person', 'mobile']) || '—'),
+            txt(pk(s, ['email', 'contact_email']) || '—'), m(pk(s, ['balance', 'current_balance', 'opening_balance']) || 0),
+            m(pk(s, ['total_purchases', 'purchases_total']) || 0), String(pk(s, ['orders_count', 'open_orders']) || 0),
+            tg('مفعّل', 'green')];
         });
       };
-      L.suppliers.stats = [['users', 'violet', live.suppliers.length, 'إجمالي الموردين'],
-        ['circle-check', 'green', live.suppliers.length, 'الموردون النشطون'],
-        ['building-2', 'blue', 0, 'موردو الشركات'],
-        ['user-check', 'orange', 0, 'الموردون الأفراد']];
+      var supTot = (live.totals || {})['rpc_suppliers_list'] || {};
+      var supCount = supTot.count != null ? supTot.count : live.suppliers.length;
+      L.suppliers.stats = [['users', 'violet', supCount, 'إجمالي الموردين'],
+        ['circle-check', 'green', live.suppliers.filter(function (x) { return !Number(pk(x, ['orders_count']) || 0); }).length, 'بدون تعامل'],
+        ['building-2', 'blue', live.suppliers.filter(function (x) { return Number(pk(x, ['open_orders']) || 0) > 0; }).length, 'لديهم أوامر مفتوحة'],
+        ['user-check', 'orange', live.suppliers.filter(function (x) { return Number(pk(x, ['balance']) || 0) > 0; }).length, 'عليهم أرصدة']];
     }
 
     if (L.invoices) {
       L.invoices.addTo = 'invoices/new';
       L.invoices.rows = function () {
         return live.invoices.map(function (i) {
-          return ['<bdi dir="ltr">' + txt(i.invoice_number) + '</bdi>', nameCell(i.customer_name, i.customer_phone),
-            invStatus(i), '—', d(i.invoice_date), d(i.due_date), m(i.total), m(i.net_remaining != null ? i.net_remaining : i.remaining)];
+          return ['<bdi dir="ltr">' + txt(pk(i, ['invoice_number', 'number'])) + '</bdi>',
+            nameCell(pk(i, ['customer_name', 'party_name', 'customer']), pk(i, ['customer_phone', 'party_phone'])),
+            invStatus(i), txt(pk(i, ['payment_method', 'payment']) || '—'), d(pk(i, ['invoice_date', 'date'])),
+            d(i.due_date), m(i.total), m(pk(i, ['net_remaining', 'remaining']) || 0)];
         });
       };
-      var open = live.invoices.filter(function (i) { return (i.doc_status || '') !== 'voided'; });
-      var sum = function (a) { return a.reduce(function (s, x) { return s + Number(x || 0); }, 0); };
-      var today = new Date(); today.setHours(0, 0, 0, 0);
-      L.invoices.stats = [['banknote', 'violet', m(sum(open.map(function (i) { return i.total; }))), 'إجمالي الإيرادات'],
-        ['file-text', 'orange', m(sum(open.filter(function (i) { return i.doc_status === 'draft'; }).map(function (i) { return i.total; }))), 'مسودة'],
-        ['circle-alert', 'red', m(sum(open.filter(function (i) { return Number(i.remaining || 0) > 0 && i.due_date && new Date(i.due_date) < today; }).map(function (i) { return i.remaining; }))), 'متأخرة'],
-        ['circle-check', 'green', m(sum(open.map(function (i) { return i.paid; }))), 'المحصل'],
-        ['rotate-ccw', 'red', m(0), 'المرتجع']];
+      var invTot = (live.totals || {})['rpc_invoices_list'] || {};
+      L.invoices.stats = [['banknote', 'violet', m(invTot.total || 0), 'إجمالي الفواتير (' + (invTot.count || 0) + ')'],
+        ['file-text', 'orange', m(invTot.paid || 0), 'المحصل'],
+        ['circle-alert', 'red', m(invTot.remaining || 0), 'المتبقي'],
+        ['circle-check', 'green', m(invTot.credits_total || 0), 'إشعارات دائن'],
+        ['rotate-ccw', 'red', m(invTot.net_remaining || 0), 'الصافي المتبقي']];
     }
 
     if (L['purchase-orders']) {
@@ -263,11 +279,11 @@
             poStatus(p), d(p.order_date), d(p.due_date), m(p.total), m(p.remaining)];
         });
       };
-      var openPo = live.pos.filter(function (p) { return (p.doc_status || '') !== 'voided'; });
-      L['purchase-orders'].stats = [['banknote', 'violet', m(openPo.reduce(function (s, p) { return s + Number(p.total || 0); }, 0)), 'إجمالي المشتريات'],
-        ['package', 'orange', m(openPo.reduce(function (s, p) { return s + Number(p.remaining || 0); }, 0)), 'المتبقي'],
-        ['file-text', 'blue', openPo.filter(function (p) { return p.doc_status === 'draft'; }).length, 'مسودة'],
-        ['circle-check', 'green', openPo.filter(function (p) { return p.doc_status === 'posted'; }).length, 'معتمد']];
+      var poTot = (live.totals || {})['rpc_purchase_orders_list'] || {};
+      L['purchase-orders'].stats = [['banknote', 'violet', m(poTot.total || 0), 'إجمالي المشتريات (' + (poTot.count || 0) + ')'],
+        ['package', 'orange', m(poTot.remaining || 0), 'المتبقي'],
+        ['file-text', 'blue', m(poTot.amount_paid || 0), 'المدفوع'],
+        ['circle-check', 'green', (live.pos.filter(function (p) { return p.doc_status === 'posted'; }).length), 'معتمد']];
     }
 
     if (L['purchase-invoices']) {
