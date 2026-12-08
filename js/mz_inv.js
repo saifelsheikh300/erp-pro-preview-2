@@ -116,6 +116,40 @@
 
     app.innerHTML = '<div class="e15-page mz-page mz-inv">' + head + kpis + tools + tabs + table + '</div>';
 
+    // resizable columns: a handle on every header except the last, widths kept per table
+    (function () {
+      var KEY = 'mz_cols_invoices';
+      var tbl = app.querySelector('.mz-inv-tbl'); if (!tbl) return;
+      var ths = [].slice.call(tbl.querySelectorAll('thead th'));
+      var saved = {};
+      try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+      ths.forEach(function (th, i) {
+        if (saved[i]) th.style.width = saved[i] + 'px';
+        if (i === ths.length - 1) return;
+        var h = document.createElement('span'); h.className = 'column-resizer';
+        th.appendChild(h);
+        h.addEventListener('mousedown', function (ev) {
+          ev.preventDefault(); ev.stopPropagation();
+          var startX = ev.clientX, startW = th.getBoundingClientRect().width;
+          document.body.classList.add('mz-col-resizing');
+          function move(e2) {
+            var dx = startX - e2.clientX;           // RTL: dragging left widens
+            var w = Math.max(56, Math.round(startW + dx));
+            th.style.width = w + 'px';
+          }
+          function up() {
+            document.removeEventListener('mousemove', move);
+            document.removeEventListener('mouseup', up);
+            document.body.classList.remove('mz-col-resizing');
+            saved[i] = Math.round(th.getBoundingClientRect().width);
+            try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+          }
+          document.addEventListener('mousemove', move);
+          document.addEventListener('mouseup', up);
+        });
+      });
+    })();
+
     app.querySelectorAll('.mz-ftab').forEach(function (b) {
       b.addEventListener('click', function () { state.tab = state.tab === b.getAttribute('data-tab') ? '' : b.getAttribute('data-tab'); E.mzInvoices(); });
     });
