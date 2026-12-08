@@ -165,6 +165,60 @@
     return { dr: dr, cr: cr };
   }
 
+  /* ---------- الداشبورد من الدالة (مفيش حساب في المتصفح) ---------- */
+  var DASH_SEQ = 0;
+  function ymd(d) {
+    if (!d) return null;
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function dashRange() {
+    var r = rangeFor(PERIOD.kind);
+    var f = PERIOD.from || r.from || new Date(new Date().getFullYear(), 0, 1);
+    var t = PERIOD.to || r.to || new Date();
+    return { f: ymd(f), t: ymd(t) };
+  }
+  function seriesToMonths(list, key) {
+    var out = (live.months || []).map(function () { return 0; });
+    (list || []).forEach(function (x) {
+      var per = String(x.period || x.month || x.day || '');
+      var y = Number(per.slice(0, 4)), m = Number(per.slice(5, 7)) - 1;
+      for (var i = 0; i < (live.months || []).length; i++) {
+        if (live.months[i].y === y && live.months[i].m === m) { out[i] += Number(x[key] || 0); return; }
+      }
+    });
+    return out.map(function (v) { return Math.round(v); });
+  }
+  async function refreshDash() {
+    var my = ++DASH_SEQ;
+    var rg = dashRange();
+    var res;
+    try { res = await sb.rpc('rpc_dashboard_summary', { p_from: rg.f, p_to: rg.t }); }
+    catch (e) { try { console.error('[ERP] dashboard: ' + (e && e.message ? e.message : e)); } catch (_) {} return; }
+    if (res.error) { try { console.error('[ERP] dashboard: ' + res.error.message); } catch (_) {} try { toast('مقدرتش أحمّل أرقام الداشبورد، جرّب تاني'); } catch (_) {} return; }
+    if (my !== DASH_SEQ) return;
+    var d = res.data || {};
+    var D = window.LIVE;
+    if (!D) return;
+    var sales = d.sales || {}, pur = d.purchases || {}, exp = d.expenses || {};
+    D.fin = { sales: Math.round(Number(sales.total || 0)), cogs: Math.round(Number(sales.cogs || 0)), opex: Math.round(Number(exp.total || 0)) };
+    D.netProfit = Math.round(Number(d.net_profit || 0));
+    D.receivables = Math.round(Number(d.receivables || 0));
+    D.payables = Math.round(Number(d.payables || 0));
+    D.cashTotal = Math.round(Number(d.cash_total || 0));
+    D.salesCount = Number(sales.count || 0);
+    D.purchasesCount = Number(pur.count || 0);
+    D.grossProfit = Math.round(Number(sales.gross_profit || 0));
+    D.invStatusCounts = d.invoices_by_status || null;
+    D.lowStock = d.low_stock || [];
+    D.topProducts = d.top_products || [];
+    if (Array.isArray(d.series) && d.series.length) {
+      D.sales = seriesToMonths(d.series, 'sales');
+      D.purchases = seriesToMonths(d.series, 'purchases');
+      D.expenses = seriesToMonths(d.series, 'expenses');
+    }
+    if (window.__recalc) window.__recalc();
+  }
+
   function buildData() {
     var D = window.LIVE;
     var rev = ledgerIn('إيرادات'), cogsL = ledgerIn('مصروفات', '5.001'), expAll = ledgerIn('مصروفات');
@@ -206,6 +260,7 @@
       stock: { value: 0, items: live.products.length, low: 0, out: 0, inQty: D.stock.inQty.map(function () { return 0; }), outQty: D.stock.outQty.map(function () { return 0; }), warehouses: [], top: [], groups: [] }
     });
     if (window.__recalc) window.__recalc();
+    try { refreshDash(); } catch (e) {}
   }
 
   /* ---------- صفوف القوايم ---------- */
