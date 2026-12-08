@@ -178,7 +178,7 @@
         { name: 'attSummary', label: 'ملخص الحضور', icon: 'table', kind: 'attSummary' },
         { name: 'attReport', label: 'تقرير الحضور', icon: 'printer', kind: 'attReport' }
       ],
-      links: [['طلبات الإجازة', 'hr-leaves'], ['أرصدة الإجازات', 'leave-balance'], ['أنواع الإجازات', 'leave-types'], ['الموظفون', 'employees']],
+      links: [['جداول العمل', 'work-schedules'], ['العطلات الرسمية', 'hr-holidays'], ['طلبات الإجازة', 'hr-leaves'], ['أرصدة الإجازات', 'leave-balance'], ['أنواع الإجازات', 'leave-types'], ['الموظفون', 'employees']],
       rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_attendance_delete', idArg: 'p_id', confirm: 'تحذف سجل الحضور ده؟' }],
       save: {
         rpc: 'rpc_attendance_save', idArg: 'p_id',
@@ -186,6 +186,41 @@
         fields: [['p_employee_id', 'الموظف', 'select:employees', 'req'], ['p_attendance_date', 'التاريخ', 'date', 'req'],
         ['p_status', 'الحالة', 'select:attStatus', 'req'], ['p_check_in', 'وقت الحضور', 'time'],
         ['p_check_out', 'وقت الانصراف', 'time'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'work-schedules': { paged: false,
+      rpc: 'rpc_hr_work_schedules_list', t: 'جداول العمل', icon: 'clock',
+      emptyT: 'لا توجد جداول عمل', emptyD: 'مفيش جداول عمل متسجلة لسه. اضغط «جدول جديد» وابدأ.',
+      cols: [['name', 'الجدول'], ['startTime', 'من'], ['endTime', 'إلى'], ['breakMinutes', 'راحة (دقيقة)', 'int'],
+      ['workDaysLabels', 'أيام العمل'], ['lateGraceMinutes', 'سماح تأخير (دقيقة)', 'int'],
+      ['overtimeMinMinutes', 'حد الإضافي (دقيقة)', 'int'], ['dailyHours', 'ساعات اليوم'], ['isDefault', 'افتراضي', 'bool'],
+      ['active', 'مفعّل', 'bool'], ['employeesCount', 'الموظفون', 'int']],
+      addLabel: 'جدول جديد',
+      links: [['الحضور', 'attendance'], ['العطلات الرسمية', 'hr-holidays']],
+      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_work_schedule_delete', idArg: 'p_id', confirm: 'تحذف جدول العمل ده؟' }],
+      save: {
+        rpc: 'rpc_hr_work_schedule_save', idArg: 'p_id',
+        rowMap: { p_name: 'name', p_start_time: 'startTime', p_end_time: 'endTime', p_break_minutes: 'breakMinutes',
+          p_work_days: 'workDays', p_late_grace_minutes: 'lateGraceMinutes', p_overtime_min_minutes: 'overtimeMinMinutes',
+          p_is_default: 'isDefault', p_active: 'active', p_notes: 'notes' },
+        fields: [['p_name', 'اسم الجدول', 'text', 'req'], ['p_start_time', 'بداية العمل', 'time'], ['p_end_time', 'نهاية العمل', 'time'],
+        ['p_work_days', 'أيام العمل', 'days'], ['p_break_minutes', 'الراحة (دقيقة)', 'num'],
+        ['p_late_grace_minutes', 'سماح التأخير (دقيقة)', 'num'], ['p_overtime_min_minutes', 'أقل مدة إضافي (دقيقة)', 'num'],
+        ['p_is_default', 'الجدول الافتراضي', 'bool'], ['p_active', 'مفعّل', 'bool'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'hr-holidays': { paged: false,
+      rpc: 'rpc_hr_holidays_list', t: 'العطلات الرسمية', icon: 'calendar',
+      emptyT: 'لا توجد عطلات مسجلة', emptyD: 'مفيش عطلات رسمية مسجلة لسه. اضغط «عطلة جديدة» وابدأ.',
+      cols: [['name', 'العطلة'], ['holidayDate', 'التاريخ'], ['isPaid', 'مدفوعة', 'bool'], ['notes', 'ملاحظات']],
+      addLabel: 'عطلة جديدة',
+      links: [['جداول العمل', 'work-schedules'], ['الحضور', 'attendance']],
+      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_holiday_delete', idArg: 'p_id', confirm: 'تحذف العطلة دي؟' }],
+      save: {
+        rpc: 'rpc_hr_holiday_save', idArg: 'p_id',
+        rowMap: { p_name: 'name', p_date: 'holidayDate', p_is_paid: 'isPaid', p_notes: 'notes' },
+        fields: [['p_name', 'اسم العطلة', 'text', 'req'], ['p_date', 'التاريخ', 'date', 'req'],
+        ['p_is_paid', 'مدفوعة', 'bool'], ['p_notes', 'ملاحظات', 'area']]
       }
     },
     'hr-leaves': {
@@ -626,6 +661,13 @@
         ctl = '<input class="ctl" type="number" step="0.01" data-f="' + name + '" value="' + esc(val) + '">';
       } else if (type === 'bool') {
         ctl = '<select class="ctl" data-f="' + name + '"><option value="true"' + (val === true || val === 'true' ? ' selected' : '') + '>نعم</option><option value="false"' + (val === false || val === 'false' ? ' selected' : '') + '>لا</option></select>';
+      } else if (type === 'days') {
+        var dnames = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+        var cur = Array.isArray(val) ? val.map(Number) : [];
+        ctl = '<div class="ctl" data-f="' + name + '" data-days="1" style="display:flex;gap:6px;flex-wrap:wrap;padding:6px;height:auto">' +
+          dnames.map(function (dn, ix) {
+            return '<label style="display:flex;gap:3px;align-items:center;font-size:11px"><input type="checkbox" value="' + ix + '"' + (cur.indexOf(ix) >= 0 ? ' checked' : '') + '>' + dn + '</label>';
+          }).join('') + '</div>';
       } else if (type === 'time') {
         ctl = '<input class="ctl" type="time" data-f="' + name + '" value="' + esc(String(val).slice(0, 5)) + '">';
       } else if (type === 'area') {
@@ -652,6 +694,13 @@
       if (rec && rec.id && m.save.idArg) payload[m.save.idArg] = rec.id;
       var missing = [];
       fields.forEach(function (f) {
+        if (f[2] === 'days') {
+          var box = over.querySelector('[data-days][data-f="' + f[0] + '"]');
+          var arr = box ? Array.prototype.slice.call(box.querySelectorAll('input:checked')).map(function (x) { return Number(x.value); }) : [];
+          if (f[3] === 'req' && !arr.length) { missing.push(f[1]); return; }
+          payload[f[0]] = arr.length ? arr : null;
+          return;
+        }
         var el = over.querySelector('[data-f="' + f[0] + '"]');
         var v = el ? el.value.trim() : '';
         if (f[3] === 'req' && !v) { missing.push(f[1]); return; }
@@ -1532,6 +1581,8 @@
   LABEL2KEY['أنواع الإجازات'] = 'leave-types';
   LABEL2KEY['كشف البنك والقسائم'] = 'payroll-sheet';
   LABEL2KEY['كشف البنك'] = 'payroll-sheet';
+  LABEL2KEY['جداول العمل'] = 'work-schedules';
+  LABEL2KEY['العطلات الرسمية'] = 'hr-holidays';
 
   /* ===== أرصدة الإجازات: عرض + تسوية + إقفال سنة ===== */
   var LB_COLS = [['employeeName', 'الموظف'], ['departmentName', 'القسم'], ['leaveTypeName', 'نوع الإجازة'],
