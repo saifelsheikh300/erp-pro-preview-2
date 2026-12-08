@@ -2255,7 +2255,9 @@
   function initialsOf(name) {
     var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return '؟';
-    var a = parts[0].charAt(0), b = parts.length > 1 ? parts[parts.length - 1].charAt(0) : '';
+    var bare = function (w) { return w.replace(/^ال/, ''); };
+    var a = bare(parts[0]).charAt(0) || parts[0].charAt(0);
+    var b = parts.length > 1 ? (bare(parts[parts.length - 1]).charAt(0) || parts[parts.length - 1].charAt(0)) : '';
     return a + b;
   }
   function accAvatar(size) {
