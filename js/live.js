@@ -1123,8 +1123,8 @@
       if (!v) return;
       lines.push({
         variant_id: v,
-        qty: Number((tr.querySelector('[data-qty]') || {}).value || 0),
-        unit_price: Number((tr.querySelector('[data-price]') || {}).value || 0),
+        qty: Number((tr.querySelector('input[data-qty]') || {}).value || 0),
+        unit_price: Number((tr.querySelector('input[data-price]') || {}).value || 0),
         discount: 0
       });
     });
@@ -1514,8 +1514,8 @@
     var rows = [].slice.call(document.querySelectorAll('#inv-lines tr'));
     var sum = 0;
     rows.forEach(function (tr) {
-      var q = Number((tr.querySelector('[data-qty]') || {}).value || 0);
-      var p = Number((tr.querySelector('[data-price]') || {}).value || 0);
+      var q = Number((tr.querySelector('input[data-qty]') || {}).value || 0);
+      var p = Number((tr.querySelector('input[data-price]') || {}).value || 0);
       var t = q * p; sum += t;
       var cell = tr.querySelector('[data-lt]');
       if (cell) cell.innerHTML = '<bdi dir="ltr">' + t.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</bdi>';
@@ -1589,7 +1589,7 @@
       var sel = tr.querySelector('[data-item]');
       var v = sel ? sel.value : '';
       if (!v) return;
-      lines.push({ variant_id: v, qty: Number((tr.querySelector('[data-qty]') || {}).value || 0), unit_price: Number((tr.querySelector('[data-price]') || {}).value || 0) });
+      lines.push({ variant_id: v, qty: Number((tr.querySelector('input[data-qty]') || {}).value || 0), unit_price: Number((tr.querySelector('input[data-price]') || {}).value || 0) });
     });
     if (!lines.length) { toast('أضف بنداً واحداً على الأقل'); return; }
     var payload = {
@@ -1637,7 +1637,7 @@
       var sel = tr.querySelector('[data-item]');
       var v = sel ? sel.value : '';
       if (!v) return;
-      items.push({ variant_id: v, qty: Number((tr.querySelector('[data-qty]') || {}).value || 0), price: Number((tr.querySelector('[data-price]') || {}).value || 0) });
+      items.push({ variant_id: v, qty: Number((tr.querySelector('input[data-qty]') || {}).value || 0), price: Number((tr.querySelector('input[data-price]') || {}).value || 0) });
     });
     if (!items.length) { toast('أضف بنداً واحداً على الأقل'); return; }
     var payload = {
@@ -1704,7 +1704,7 @@
       if (!sel) return;
       var tr = sel.closest('tr');
       var p = sel.options[sel.selectedIndex] ? Number(sel.options[sel.selectedIndex].dataset.price || 0) : 0;
-      var pi = tr.querySelector('[data-price]');
+      var pi = tr.querySelector('input[data-price]');
       if (pi) {
         pi.value = (p ? p : '');
         pi.placeholder = p ? '' : '0.00';
