@@ -374,6 +374,7 @@
     try { wireRepExpenses(); } catch (e) { console.warn('repexp', e); }
     try { wireMoreLists(); } catch (e) { console.warn('morelists', e); }
     try { wireBulk(); } catch (e) { console.warn('bulk', e); }
+    try { wireImport(); } catch (e) { console.warn('import', e); }
   }
 
 
@@ -934,6 +935,108 @@
       t = setTimeout(function () { try { bulkDecorate(); } catch (e) {} }, 120);
     });
     window.__bulkObs.observe(screen, { childList: true, subtree: true });
+  }
+
+  /* ---------- معالج الاستيراد الحقيقي ---------- */
+  var IMP = { kind: 'products', rows: [], last: null };
+  function impHtml() {
+    return formHead('استيراد البيانات', btn('استيراد', 'upload', 'p', 'id="imp-run" style="display:none"'), 'الصق بيانات CSV أو ارفع ملف — المعاينة بتحقق من كل صف قبل الحفظ') +
+      '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('upload', 14) + '1) النوع والملف</div><div style="padding:16px">' +
+      '<div class="grid g2">' +
+      '<label class="field2"><span>نوع البيانات</span><select class="ctl" id="imp-kind">' +
+      '<option value="products">أصناف</option><option value="customers">عملاء</option><option value="suppliers">موردون</option></select></label>' +
+      '<label class="field2"><span>ملف CSV</span><input class="ctl" type="file" id="imp-file" accept=".csv,text/csv"></label>' +
+      '</div>' +
+      '<label class="field2" style="margin-top:12px"><span>أو الصق البيانات (الصف الأول عناوين الأعمدة)</span>' +
+      '<textarea class="ctl" id="imp-text" rows="7" style="font-family:monospace" placeholder="name,phone,email&#10;عميل تجريبي,01000000000,test@example.com"></textarea></label>' +
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="b g" id="imp-check">' + icon('search', 13) + 'معاينة (بدون حفظ)</button>' +
+      '<span class="mut" id="imp-count" style="align-self:center"></span></div></div></div>' +
+      '<div id="imp-out" style="margin-top:12px"></div>';
+  }
+  function impParse(text) {
+    var lines = String(text || '').replace(/\r/g, '').split('\n').filter(function (l) { return l.trim() !== ''; });
+    if (!lines.length) return [];
+    var split = function (line) {
+      var out = [], cur = '', q = false;
+      for (var i = 0; i < line.length; i++) {
+        var ch = line[i];
+        if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
+        else if (ch === ',' && !q) { out.push(cur); cur = ''; }
+        else cur += ch;
+      }
+      out.push(cur);
+      return out.map(function (s) { return s.trim(); });
+    };
+    var head = split(lines[0]);
+    return lines.slice(1).map(function (l) {
+      var cells = split(l), o = {};
+      head.forEach(function (h, i) { if (h) o[h] = cells[i] != null ? cells[i] : ''; });
+      return o;
+    });
+  }
+  function impRender(res, dry) {
+    var out = document.getElementById('imp-out');
+    if (!out) return;
+    var d = res || {};
+    var errs = d.errors || [];
+    var ok = d.ok;
+    var head = '<div class="card"><div class="cardhead">' + icon(dry ? 'search' : 'check', 14) + (dry ? 'نتيجة المعاينة' : 'نتيجة الاستيراد') + '</div><div style="padding:14px 16px">';
+    if (dry) {
+      head += ok && !errs.length
+        ? '<p><b>كل الصفوف سليمة (' + IMP.rows.length + ' صف) — جاهزة للاستيراد.</b></p>'
+        : '<p><b>فيه ' + (d.error_count != null ? d.error_count : errs.length) + ' خطأ — مفيش أي صف هيتحفظ لحد ما تتصلح.</b></p>';
+    } else {
+      head += '<p><b>' + (ok ? 'تم الاستيراد' : 'الاستيراد لم يتم') + '</b>' + (d.imported != null ? ' — ' + d.imported + ' صف' : '') + '</p>';
+    }
+    if (errs.length) {
+      head += '<div class="tw" style="margin-top:8px"><table style="min-width:520px"><thead><tr><th>الصف</th><th>العمود</th><th>القيمة</th><th>الخطأ</th></tr></thead><tbody>' +
+        errs.map(function (e) {
+          return '<tr><td>' + txt(e.row) + '</td><td>' + txt(e.field || '—') + '</td><td>' + txt(e.value || '—') + '</td><td>' + txt(e.error || '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    out.innerHTML = head + '</div></div>';
+    var run = document.getElementById('imp-run');
+    if (run) run.style.display = (dry && ok && !errs.length && IMP.rows.length) ? '' : 'none';
+  }
+  async function impCall(dry) {
+    var kindEl = document.getElementById('imp-kind');
+    IMP.kind = kindEl ? kindEl.value : 'products';
+    var txt = (document.getElementById('imp-text') || {}).value || '';
+    IMP.rows = impParse(txt);
+    if (!IMP.rows.length) { toast('الصق صفوفاً أولاً'); return; }
+    var cnt = document.getElementById('imp-count');
+    if (cnt) cnt.textContent = IMP.rows.length + ' صف';
+    try {
+      var r = await sb.rpc('rpc_import_master_data', { p_kind: IMP.kind, p_rows: IMP.rows, p_dry_run: !!dry });
+      if (r.error) throw r.error;
+      impRender(r.data, dry);
+      if (!dry) { await loadAll(); buildData(); applyLists(); }
+    } catch (e) { toast(arErr(e, 'مقدرتش أتحقق من البيانات، جرّب تاني')); }
+  }
+  function wireImport() {
+    var pg = (typeof PAGES !== 'undefined') ? PAGES['import'] : null;
+    if (!pg || pg.__imp) return;
+    pg.html = function () {
+      setTimeout(function () {
+        var f = document.getElementById('imp-file');
+        if (f) f.onchange = function () {
+          var file = f.files && f.files[0];
+          if (!file) return;
+          var fr = new FileReader();
+          fr.onload = function () { var t = document.getElementById('imp-text'); if (t) t.value = String(fr.result || ''); };
+          fr.readAsText(file);
+        };
+        var c = document.getElementById('imp-check');
+        if (c) c.onclick = function () { impCall(true); };
+        var run = document.getElementById('imp-run');
+        if (run) run.onclick = function () {
+          if (!confirm('استيراد ' + IMP.rows.length + ' صف فعلياً؟')) return;
+          impCall(false);
+        };
+      }, 30);
+      return impHtml();
+    };
+    pg.__imp = 1;
   }
 
   function wirePeriod() {
