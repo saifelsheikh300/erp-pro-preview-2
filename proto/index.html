@@ -469,7 +469,7 @@ document.fonts.ready.then(draw);
 
 <script>
 (async function () {
-  const c = window.supabaseClient; if (!c) return;
+  const c = (typeof supabaseClient !== 'undefined') ? supabaseClient : window.supabaseClient; if (!c) { console.warn('mz: no supabase client'); return; }
   const zeros = n => Array.from({length:n},()=>0);
   const sum = a => a.reduce((x,y)=>x+(Number(y)||0),0);
   const one = async (t, sel) => { try { const r = await c.from(t).select(sel||'*'); return r.error ? [] : (r.data||[]); } catch(e){ return []; } };
