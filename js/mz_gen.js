@@ -32,6 +32,19 @@
       cols: [['name', 'مركز التكلفة', 'text']],
       search: ['name'], sum: null, dateCol: null,
       empty: 'لا توجد مراكز تكلفة مسجّلة في قاعدة البيانات بعد.'
+    },
+    pricelists: {
+      title: 'قوائم الأسعار', table: 'price_lists', order: 'sort_order',
+      cols: [['code', 'الكود', 'text'], ['name', 'قائمة الأسعار', 'text'], ['is_default', 'افتراضية', 'flag'], ['is_active', 'نشطة', 'flag'], ['created_at', 'تاريخ الإنشاء', 'date']],
+      search: ['code', 'name'], sum: null, dateCol: 'created_at',
+      extra: [['is_default', 'قوائم افتراضية'], ['is_active', 'قوائم نشطة']],
+      empty: 'لا توجد قوائم أسعار مسجّلة في قاعدة البيانات بعد.'
+    },
+    partners: {
+      title: 'المستفيدون', table: 'partners', order: 'name',
+      cols: [['name', 'المستفيد', 'text']],
+      search: ['name'], sum: null, dateCol: null,
+      empty: 'لا يوجد مستفيدون مسجّلون في قاعدة البيانات بعد.'
     }
   };
 
@@ -91,6 +104,10 @@
       var head = '<div class="mz-inv-head"><div class="rh"><h1>' + esc(cfg.title) + '</h1><span class="cnt">' + all.length + '</span><span class="ic">' + ic + '</span></div><div class="lh"></div></div>';
       var kpis = '<div class="mz-inv-kpis">' + kpi('عدد السجلات', num(all.length), 'rgba(124,58,237,.12)');
       if (tot !== null) kpis += kpi('إجمالي القيمة', num(tot) + ' ج.م.', 'rgba(22,163,74,.12)');
+      if (cfg.extra) cfg.extra.forEach(function (ex) {
+        var n = all.filter(function (r) { return !!r[ex[0]]; }).length;
+        kpis += kpi(ex[1], num(n), 'rgba(22,163,74,.12)');
+      });
       if (cfg.dateCol) kpis += kpi('آخر تاريخ', last ? dateAr(last) : '—', 'rgba(234,138,0,.12)');
       kpis += '</div>';
 
@@ -101,6 +118,7 @@
           var out;
           if (kind === 'money') out = num(v) + ' ج.م.';
           else if (kind === 'date') out = dateAr(v);
+          else if (kind === 'flag') out = (v === true || v === 'true') ? '<span class="mz-chip" style="color:#15803d;border-color:#15803d">نعم</span>' : '<span class="mz-chip" style="color:#98a2b3;border-color:#e4e7ec">لا</span>';
           else out = (v == null || v === '') ? '—' : esc(v);
           var style = cc === cfg.cols[0] ? ' style="font-weight:600"' : '';
           return '<td' + style + '>' + out + '</td>';
