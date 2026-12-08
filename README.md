@@ -1,17 +1,17 @@
-# ERP Pro — معاينة الواجهة
+# ERP Pro — الواجهة
 
-نسخة معاينة لواجهة ERP Pro (شكل + وظائف) تعمل كلها على بيانات محلية في المتصفح (localStorage)، بدون أي كتابة على قاعدة البيانات.
+الواجهة القديمة اتشالت بالكامل من `main` يوم 2026-12-08. الصفحة الوحيدة `index.html` فاضية عن قصد، لحد ما يوصل ملف التصميم الجديد.
 
-## حفظ الشكل القديم (ERPNext skin)
-
-الشكل القديم المبني على ERPNext v15 محفوظ بالكامل على برانش **`erpnext-skin`**، والرجوع له ممكن في أي وقت:
+الحالة الكاملة قبل المسح محفوظة على برانش:
 
 ```
-git checkout erpnext-skin
+archive/frontend-before-wipe-20261208
 ```
 
-البرانش ده هو نقطة الرجوع قبل تحويل الشكل إلى «منظومة». `main` هو الشكل الحالي/الجديد.
+الرجوع ليها في أي وقت:
 
-## التشغيل
+```
+git checkout archive/frontend-before-wipe-20261208
+```
 
-افتح `index.html` من GitHub Pages: https://saifelsheikh300.github.io/erp-pro-preview/
+اللينك: https://saifelsheikh300.github.io/erp-pro-preview-2/
