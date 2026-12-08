@@ -2870,20 +2870,9 @@
 
   /* ---------- القائمة الجانبية: منع قطع أي صف نصفي ---------- */
   function navSnap() {
-    var nav = document.getElementById('nav');
-    if (!nav) return;
-    var items = [].slice.call(nav.querySelectorAll('.item'));
-    if (!items.length) return;
-    var nr = nav.getBoundingClientRect();
-    var cutTop = null;
-    for (var i = 0; i < items.length; i++) {
-      var r = items[i].getBoundingClientRect();
-      if (r.top < nr.top - 1 && r.bottom > nr.top + 1) { cutTop = r.top; break; }
-    }
-    if (cutTop === null) return;
-    var delta = nr.top - cutTop;
-    if (Math.abs(delta) < 1) return;
-    nav.scrollTop = nav.scrollTop + delta;
+    /* القائمة الجانبية بتتحاذي بـscroll-snap في CSS — مفيش snap بجافاسكريبت هنا
+       عشان مايحصلش شدّ للقائمة أثناء السكرول. */
+    return;
   }
   function wireNavSnap() {
     if (wired.navsnap) return; wired.navsnap = true;
