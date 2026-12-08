@@ -12,7 +12,7 @@
     'قيد الاستخدام': 'green', 'موقوف': 'orange', 'مباع': 'blue', 'مشطوب': 'red',
     'بانتظار': 'orange', 'مفتوح': 'blue', 'مغلق': 'green', 'جديد': 'blue', 'مؤهل': 'green', 'مرفوض': 'red',
     'نشط': 'green', 'غير نشط': 'red', 'مفعّل': 'green', 'معطّل': 'red', 'مكتمل': 'green',
-    'مسودة': 'blue', 'مسجل': 'violet', 'مدفوع': 'green'
+    'مسودة': 'blue', 'مسجل': 'violet', 'مدفوع': 'green', 'معتمد': 'green', 'ملغي': 'red'
   };
 
   var PROJECT_STATUS = ['مخطط', 'قيد التنفيذ', 'متوقف', 'منتهي', 'ملغي'];
@@ -94,7 +94,7 @@
       ['baseSalary', 'الراتب الأساسي', 'money'], ['phone', 'الهاتف'], ['hiredAt', 'تاريخ التعيين'], ['status', 'الحالة', 'tag']],
       totals: [['employees', 'إجمالي الموظفين'], ['active', 'الموظفون النشطون'], ['base_salary_total', 'إجمالي الرواتب', 'money']],
       status: ['نشط', 'موقوف'],
-      links: [['الأقسام', 'hr-departments'], ['الدرجات', 'hr-grades']],
+      links: [['الأقسام', 'hr-departments'], ['الدرجات', 'hr-grades'], ['الطلبات', 'hr-requests']],
       addLabel: 'موظف جديد',
       save: {
         rpc: 'rpc_employee_save', idArg: 'p_id',
@@ -147,6 +147,28 @@
       emptyT: 'لا توجد مرتجعات', emptyD: 'مفيش مرتجعات مبيعات مسجلة في الفترة دي.',
       dynamicCols: true, listKey: 'returns', limitOffset: true, dates: true,
       links: [['فواتير المبيعات', 'route:invoices']]
+    },
+    'hr-requests': {
+      rpc: 'rpc_hr_requests_list', t: 'طلبات الموظفين', icon: 'inbox', noSearch: true, dates: true,
+      emptyT: 'لا توجد طلبات', emptyD: 'مفيش طلبات موظفين مسجلة في الفترة دي.',
+      cols: [['requestNo', 'رقم الطلب'], ['employeeName', 'الموظف'], ['jobTitle', 'المسمى'],
+      ['departmentName', 'القسم'], ['kind', 'النوع'], ['status', 'الحالة', 'tag'],
+      ['fromDate', 'من'], ['toDate', 'إلى'], ['days', 'الأيام', 'int'], ['amount', 'المبلغ', 'money']],
+      totals: [['requests', 'الطلبات'], ['pending', 'بانتظار القرار'], ['amount_total', 'إجمالي المبالغ', 'money']],
+      addLabel: 'طلب جديد',
+      links: [['الموظفون', 'employees'], ['مسيرات الرواتب', 'payroll-entries']],
+      rowOps: [
+        { name: 'decide', icon: 'check', label: 'قرار', title: 'قرار على الطلب', rpc: 'rpc_hr_request_decide', idArg: 'p_request_id',
+          fields: [['p_decision', 'القرار', 'select:hrDecision', 'req'], ['p_notes', 'ملاحظات', 'area']] },
+        { name: 'cancel', icon: 'circle-x', label: 'إلغاء', title: 'إلغاء الطلب', rpc: 'rpc_hr_request_cancel', idArg: 'p_request_id',
+          fields: [['p_notes', 'سبب الإلغاء', 'area']] }
+      ],
+      save: {
+        rpc: 'rpc_hr_request_create',
+        fields: [['p_employee_id', 'الموظف', 'select:employees', 'req'], ['p_kind', 'نوع الطلب', 'text', 'req'],
+        ['p_from_date', 'من تاريخ', 'date'], ['p_to_date', 'إلى تاريخ', 'date'],
+        ['p_amount', 'المبلغ', 'num'], ['p_reason', 'السبب', 'area']]
+      }
     },
     'payroll-structures': { paged: false,
       rpc: 'rpc_salary_structures_list', t: 'هياكل الرواتب', icon: 'calculator',
@@ -266,7 +288,7 @@
   };
 
   var OPTS = { projectStatus: PROJECT_STATUS, assetStatus: ASSET_STATUS, leadType: ['عميل', 'شركة', 'فرد'], leadStatus: ['جديد', 'مؤهل', 'مرفوض'],
-    depMethod: ['شهري', 'دفعة نهائية'], compType: ['استحقاق', 'استقطاع'], empStatus: ['نشط', 'موقوف'] };
+    depMethod: ['شهري', 'دفعة نهائية'], compType: ['استحقاق', 'استقطاع'], empStatus: ['نشط', 'موقوف'], hrDecision: ['اعتماد', 'رفض'] };
   var CACHE = { customers: null, assetCats: null };
 
   var ST = {};
@@ -364,8 +386,8 @@
     return '<div class="phead"><div class="ptitle"><h2>' + esc(m.t) + '</h2><span class="count">' + s.total + '</span></div>' +
       '<div class="acts">' + add + top + links + btn('تحديث', 'rotate-ccw', 'g', 'data-m219="reload"') + '</div></div>' +
       '<div id="m219stats">' + statCards(key) + '</div>' +
-      '<div class="bar2"><div class="sbox">' + icon('search', 14) +
-      '<input id="m219q" placeholder="بحث..." aria-label="بحث" value="' + esc(s.search) + '"></div></div>' +
+      (m.noSearch ? '' : '<div class="bar2"><div class="sbox">' + icon('search', 14) +
+      '<input id="m219q" placeholder="بحث..." aria-label="بحث" value="' + esc(s.search) + '"></div></div>') +
       (m.dates ? '<div class="bar2" style="margin-top:-4px"><div style="display:flex;gap:8px;align-items:center;font-size:11.5px">' +
         '<span class="mut">من</span><input class="ctl" type="date" id="m219from" value="' + esc(s.from || '') + '" style="height:30px">' +
         '<span class="mut">إلى</span><input class="ctl" type="date" id="m219to" value="' + esc(s.to || '') + '" style="height:30px">' +
@@ -420,7 +442,7 @@
       else {
         s.err = null;
         s.rows = (r.data && (r.data.rows || (m.listKey && r.data[m.listKey]))) || [];
-        s.total = (r.data && r.data.total) || 0;
+        s.total = (r.data && r.data.total) || s.rows.length || 0;
         s.totals = (r.data && r.data.totals) || {};
       }
     } catch (e) { s.err = (e && e.message) || String(e); s.rows = []; s.total = 0; }
@@ -764,6 +786,7 @@
     'الموظفون': 'employees',
     'مسيرات الرواتب': 'payroll-structures',
     'الجودة': 'qm-inspections', 'الجودة*': 'qm-inspections',
+    'طلبات الموظفين': 'hr-requests',
     'العملاء المحتملون': 'crm-leads',
     'قيود اليومية': 'journals'
   };
@@ -1074,6 +1097,7 @@
         if (!op) return;
         if (op.fields) {
           var ex = {}; ex[op.idArg] = rid;
+          if (op.extra) Object.keys(op.extra).forEach(function (k) { ex[k] = op.extra[k]; });
           simpleForm(op.title, op.fields, ex, op.rpc, function () { load(k2); });
         } else {
           if (op.confirm && !window.confirm(op.confirm)) return;
