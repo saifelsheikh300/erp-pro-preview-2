@@ -26,6 +26,7 @@
     var clip = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M15 7v9a4 4 0 0 1-8 0V6a2.5 2.5 0 0 1 5 0v9.5a1.2 1.2 0 0 1-2.4 0V8"/></svg>';
     var up = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>';
     var cal = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="5" width="17" height="15.5" rx="2.4"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>';
+    var trash = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg>';
     var search = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>';
 
     var head = '<div class="mz-invf-head"><button class="mz-invf-back" data-act="back">' + back + '</button>'
@@ -75,15 +76,15 @@
       + '<th class="c-item">الصنف</th><th class="c-uom">وحدة القياس</th><th class="c-qty">الكمية</th>'
       + '<th class="c-rate">السعر</th><th class="c-amt">المبلغ</th><th class="c-act"></th>'
       + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
-      + '<div class="mz-invf-itemsfoot"><button class="mz-invf-b green">مسح</button>'
-      + '<button class="mz-invf-b purple">+ إضافة صنف</button></div></div>';
+      + '<div class="mz-invf-itemsfoot"><button class="mz-invf-b green">' + trash + 'مسح</button>'
+      + '<button class="mz-invf-b purple">' + plus + 'إضافة صنف</button></div></div>';
 
     var totCard = '<div class="mz-card mz-invf-totcard"><div class="mz-invf-tot">'
       + '<div><span>الإجمالي الفرعي</span><b>' + num(sub) + ' ج.م.</b></div>'
       + '<div><span>الضريبة (14%)</span><b>' + num(tax) + ' ج.م.</b></div>'
       + '<div class="tot"><span>الإجمالي</span><b>' + num(sub + tax) + ' ج.م.</b></div></div></div>';
 
-    app.innerHTML = '<div class="e15-page mz-page mz-invf">' + head + actions + upload + fcard + itemsCard + '</div>';
+    app.innerHTML = '<div class="e15-page mz-page mz-invf">' + head + actions + upload + fcard + segbar + itemsCard + totCard + '</div>';
     app.querySelectorAll('[data-act=back]').forEach(function (b) {
       b.addEventListener('click', function () { if (E.mzInvoices) E.mzInvoices(); });
     });
