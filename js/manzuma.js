@@ -138,16 +138,33 @@
       + '<button class="mz-plus" title="سجل جديد">' + svg(IC.plus) + '</button></div>';
   }
 
+  /* One source for the tenant name: the companies record in the database. The app name
+     (ERP Pro) is never used as a company name, and «الشركة» is the schema's placeholder. */
   function coName_() {
     try {
+      var db = window.MZCO && window.MZCO.name;
+      if (db && String(db).trim() && String(db).trim() !== 'الشركة') return String(db).trim();
       var c = E.CO || {};
       var v2 = c.name || c.nameEn;
       if (v2 && String(v2).trim() && String(v2).trim() !== 'الشركة') return String(v2).trim();
-      if (c.brand && String(c.brand).trim()) return String(c.brand).trim();
-      if (E.companyName) { var v = E.companyName(); if (v && String(v).trim()) return String(v).trim(); }
     } catch (e) {}
     return 'شركتي';
   }
+  (function bootCompany_() {
+    window.MZSideRender = function () { try { render(); } catch (e) {} };
+    try {
+      if (typeof supabaseClient === 'undefined') return;
+      supabaseClient.from('companies').select('name').limit(1).then(function (r) {
+        if (!r || r.error || !r.data || !r.data[0]) return;
+        var v = r.data[0].name && String(r.data[0].name).trim();
+        window.MZCO = { name: (v && v !== 'الشركة') ? v : '' };
+        try {
+          var shown = (document.querySelector('.mz-tenant .nm') || {}).innerText || '';
+          if (document.getElementById('mzSide') && shown !== coName_()) render();
+        } catch (e) {}
+      }).catch(function () {});
+    } catch (e) {}
+  })();
   function esc_(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 
   function render() {
