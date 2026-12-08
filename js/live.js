@@ -2629,11 +2629,10 @@
         '<td>' + txt(x.uom || '—') + '</td>' +
         '<td><b>' + num2(x.price) + '</b></td>' +
         '<td>' + (qty > 0 ? tg(num2(qty), 'green') : tg('0', 'red')) + '</td>' +
-        '<td>' + txt(x.warehouseName || 'غير مسند') + '</td>' +
-        '<td>' + txt(x.categoryName || '—') + '</td></tr>';
+        '<td>' + txt(x.warehouseName || 'غير مسند') + '</td></tr>';
     }).join('');
-    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1180px;width:100%"><thead><tr>' +
-      '<th style="min-width:300px">الصنف</th><th>الكود</th><th>الباركود</th><th>الوحدة</th><th>السعر</th><th>الكمية</th><th style="min-width:110px">المخزن</th><th style="min-width:130px">الفئة</th>' +
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1040px;width:100%"><thead><tr>' +
+      '<th style="min-width:290px">الصنف</th><th>الكود</th><th>الباركود</th><th>الوحدة</th><th>السعر</th><th>الكمية</th><th style="min-width:105px">المخزن</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
@@ -2681,12 +2680,11 @@
         '<td>' + num2(x.openingBalance) + '</td>' +
         '<td>' + num2(x.cashSales) + '</td>' +
         '<td>' + num2(x.creditSales) + '</td>' +
-        '<td>' + num2(x.expectedCash) + '</td>' +
         '<td>' + (Number(x.difference || 0) === 0 ? num2(0) : tg(num2(x.difference), 'red')) + '</td>' +
         '<td>' + num2(x.invoicesCount) + '</td></tr>';
     }).join('');
-    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1280px;width:100%"><thead><tr>' +
-      '<th>الوردية</th><th>الجهاز</th><th>المستخدم</th><th>الحالة</th><th>الفتح</th><th>الإقفال</th><th>رصيد افتتاحي</th><th>كاش</th><th>آجل</th><th>المتوقع</th><th>الفرق</th><th>فواتير</th>' +
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1150px;width:100%"><thead><tr>' +
+      '<th>الوردية</th><th>الجهاز</th><th>المستخدم</th><th>الحالة</th><th style="min-width:105px">الفتح</th><th style="min-width:105px">الإقفال</th><th>رصيد افتتاحي</th><th>كاش</th><th>آجل</th><th>الفرق</th><th>فواتير</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
     var selRaw = window.select;
