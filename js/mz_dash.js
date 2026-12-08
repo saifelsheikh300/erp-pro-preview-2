@@ -1,4 +1,4 @@
-/* mz_dash.js — dashboard rebuilt on Saif's prototype. Real store data only. */
+/* mz_dash.js v3 — dashboard rebuilt on Saif's prototype, figures read live from Supabase (read-only). */
 (function () {
   var E = window.ERP15 || window.E; if (!E) return;
   var P = 'this_month';
@@ -16,52 +16,86 @@
     up: '<path d="M7 17 17 7M9 7h8v8"/>',
     down: '<path d="M7 7l10 10M15 17H7V9"/>',
     pct: '<path d="M19 5 5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',
-    wallet: '<path d="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M16 12h2"/>'
+    wallet: '<path d="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M16 12h2"/>',
+    db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'
   };
   function ic(n, s) { return '<svg width="' + (s || 14) + '" height="' + (s || 14) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (ICON[n] || '') + '</svg>'; }
 
-  function inPeriod(d) {
-    if (!d) return false;
-    var t = new Date(d), now = new Date();
-    if (P === 'this_week') { var w = new Date(now); w.setDate(now.getDate() - 7); return t >= w; }
-    if (P === 'this_month') return t.getMonth() === now.getMonth() && t.getFullYear() === now.getFullYear();
-    if (P === 'this_year') return t.getFullYear() === now.getFullYear();
-    return true;
+  function periodStart() {
+    var now = new Date(), d = new Date(now);
+    if (P === 'this_week') { d.setDate(now.getDate() - 7); return d; }
+    if (P === 'this_month') return new Date(now.getFullYear(), now.getMonth(), 1);
+    if (P === 'this_year') return new Date(now.getFullYear(), 0, 1);
+    return null;
+  }
+  function inPeriod(iso) {
+    var st = periodStart(); if (!st) return true;
+    if (!iso) return false;
+    return new Date(iso) >= st;
   }
   function daysOver(due) { var d = new Date(due), n = new Date(); return Math.max(0, Math.round((n - d) / 86400000)); }
 
-  function data() {
-    var S = E.store || {};
-    var inv = (S.invoices || []).filter(function (r) { return r.status !== 'draft' && inPeriod(r.date); });
-    var amt = function (r) { return E.total ? E.total(r) : (r.items || []).reduce(function (s, i) { return s + (Number(i.q) || 0) * (Number(i.r) || 0); }, 0); };
-    var sales = inv.reduce(function (s, r) { return s + amt(r); }, 0);
-    var open = inv.filter(function (r) { return r.status !== 'paid'; });
-    var recv = open.reduce(function (s, r) { return s + amt(r); }, 0);
-    var exp = (S.expenses || []).filter(function (r) { return inPeriod(r.date); });
-    var opex = exp.reduce(function (s, r) { return s + (Number(r.amount || r.total || 0)); }, 0);
-    var po = (S.purchaseOrders || []).filter(function (r) { return inPeriod(r.date); });
-    var pay = po.reduce(function (s, r) { return s + amt(r); }, 0);
-    var custs = S.customers || [], items = S.items || [];
-    var overdueSales = open.filter(function (r) { return r.due && new Date(r.due) < new Date(); })
-      .map(function (r) { return [r.customer || r.company || '—', amt(r), daysOver(r.due)]; })
-      .sort(function (a, b) { return b[1] - a[1]; }).slice(0, 5);
-    var overdueBuy = po.filter(function (r) { return r.due && new Date(r.due) < new Date() && !/مستلم|مكتمل/.test(String(r.status)) })
-      .map(function (r) { return [r.supplier || '—', amt(r), daysOver(r.due)]; }).slice(0, 5);
+  function sb() { return (typeof supabaseClient !== 'undefined') ? supabaseClient : null; }
+
+  async function loadLive() {
+    var c = sb();
+    if (!c || typeof api === 'undefined') return { err: 'لا توجد طبقة اتصال بقاعدة البيانات في هذه الصفحة.' };
+    var s = await c.auth.getSession();
+    if (!s || !s.data || !s.data.session) return { noAuth: true };
+
+    var dash = await api.getDashboardData();
+    var invRes = await c.from('invoices').select('*').order('invoice_date', { ascending: false });
+    if (invRes.error) throw invRes.error;
+    var inv = invRes.data || [];
+    var items = await api.getItemsList();
+    var custs = await api.listCustomers();
+    var sups = await api.getSuppliers();
+    var exps = await api.getExpenses();
+    var pos = await api.listPurchaseOrders();
+
+    var itemsTotal = (items && items.total != null) ? items.total : ((items && items.rows) ? items.rows.length : 0);
+    var posted = inv.filter(function (r) { return String(r.doc_status || '') !== 'draft'; });
+    var drafts = inv.filter(function (r) { return String(r.doc_status || '') === 'draft'; });
+    var inP = inv.filter(function (r) { return inPeriod(r.invoice_date); });
+    var postedP = inP.filter(function (r) { return String(r.doc_status || '') !== 'draft'; });
+    var sum = function (arr, f) { return arr.reduce(function (s, r) { return s + (Number(f(r)) || 0); }, 0); };
+
+    var revenue = sum(postedP, function (r) { return r.total; });
+    var openInv = inv.filter(function (r) { return Number(r.remaining) > 0 || String(r.status || '') !== 'مدفوعة'; });
+    var paidInv = inv.filter(function (r) { return String(r.status || '') === 'مدفوعة' || (Number(r.total) > 0 && Number(r.remaining) === 0); });
+    var overdueInv = inv.filter(function (r) { return r.due_date && new Date(r.due_date) < new Date() && Number(r.remaining) > 0; });
+    var recv = sum(inv, function (r) { return r.remaining; });
+
     var months = [], series = [];
     for (var k = 5; k >= 0; k--) {
       var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k);
-      var key = d.getFullYear() + '-' + (d.getMonth() + 1);
+      var key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
       months.push(d.toLocaleString('ar-EG', { month: 'short' }));
-      series.push((S.invoices || []).filter(function (r) { return r.status !== 'draft' && String(r.date || '').slice(0, 7) === key; })
-        .reduce(function (s, r) { return s + amt(r); }, 0));
+      series.push(sum(posted.filter(function (r) { return String(r.invoice_date || '').slice(0, 7) === key; }), function (r) { return r.total; }));
     }
-    var hasCost = false, hasExp = exp.length > 0;
-    var paid = inv.filter(function (r) { return r.status === 'paid'; }).length;
-    var over = open.filter(function (r) { return r.due && new Date(r.due) < new Date(); }).length;
-    return { hasCost: hasCost, hasExp: hasExp, paid: paid, overdueN: over, inv: inv, sales: sales, recv: recv, opex: opex, pay: pay, custs: custs, items: items, po: po,
-      overdueSales: overdueSales, overdueBuy: overdueBuy, months: months, series: series,
-      draftSales: (S.invoices || []).filter(function (r) { return r.status === 'draft'; }).length,
-      openOrders: (S.orders || []).filter(function (o) { return !/مسلم|مكتمل/.test(String(o.status || '')); }).length };
+
+    var overdueSales = overdueInv.map(function (r) {
+      return [r.customer_name || '—', Number(r.remaining) || 0, daysOver(r.due_date)];
+    }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 5);
+
+    var lowStock = (dash.lowStockAlerts || []).slice(0, 5).map(function (a) {
+      return [a.productName, Number(a.quantity) || 0, Number(a.reorderPoint) || 0];
+    });
+
+    return {
+      at: new Date(),
+      revenue: revenue, cogs: Number(dash.expenses && dash.expenses.cogs) || 0,
+      gross: Number(dash.profit && dash.profit.grossProfit) || 0,
+      opex: Number(dash.expenses && dash.expenses.total) || 0,
+      net: Number(dash.profit && dash.profit.netProfit) || 0,
+      receivables: Number(dash.receivables) || 0, payables: Number(dash.payables) || 0,
+      invAll: inv.length, postedN: posted.length, draftN: drafts.length,
+      openN: openInv.length, paidN: paidInv.length, overdueN: overdueInv.length,
+      itemsTotal: itemsTotal, custN: (custs || []).length, supN: (sups || []).length,
+      expN: (exps || []).length, poN: (pos || []).length,
+      lowStockCount: Number(dash.lowStockCount) || 0,
+      overdueSales: overdueSales, lowStock: lowStock, months: months, series: series
+    };
   }
 
   function lineChart(el, labels, vals) {
@@ -77,19 +111,6 @@
       '<path d="' + d + '" fill="none" stroke="var(--chart)" stroke-width="2"/>' +
       pts.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="2.6" fill="var(--chart)"/>'; }).join('') + xl + '</svg>';
   }
-  function barChart(el, items) {
-    var w = el.clientWidth || 300, h = el.clientHeight || 200, pad = 26;
-    var max = Math.max.apply(null, items.map(function (i) { return i[1]; }).concat([1]));
-    var step = (w - pad * 2) / items.length, bw = Math.min(26, step * 0.5);
-    var out = '';
-    for (var g = 0; g <= 3; g++) { var y = pad + (h - pad * 2) * g / 3; out += '<line x1="' + pad + '" y1="' + y + '" x2="' + (w - pad) + '" y2="' + y + '" stroke="#eeedf3"/>'; }
-    items.forEach(function (it, i) {
-      var bh = (it[1] / max) * (h - pad * 2), cx = pad + step * (i + 0.5);
-      out += '<rect x="' + (cx - bw / 2) + '" y="' + (h - pad - bh) + '" width="' + bw + '" height="' + Math.max(1, bh) + '" rx="3" fill="var(--chart)"/>';
-      out += '<text x="' + cx + '" y="' + (h - 8) + '" text-anchor="middle">' + it[0] + '</text>';
-    });
-    el.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' + out + '</svg>';
-  }
   function donut(el, items) {
     var w = el.clientWidth || 300, h = el.clientHeight || 200, tot = items.reduce(function (s, i) { return s + i[1]; }, 0) || 1;
     var r = Math.min(w, h) / 2 - 26, len = 2 * Math.PI * r, off = 0, out = '';
@@ -102,25 +123,42 @@
     el.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '">' + out + '</svg>';
   }
 
-  E.mzDashboard = function () {
-    var app = document.getElementById('app'); if (!app) return;
-    var D = data();
-    var net = D.sales - D.opex;
-    var h = new Date().getHours(), greet = h < 12 ? 'صباح الخير' : 'مساء الخير';
+  function shell(inner) {
+    var app = document.getElementById('app'); if (!app) return null;
+    app.innerHTML = inner;
+    document.body.classList.remove('ex-noside');
+    return app;
+  }
+
+  function renderState(title, body, tone) {
+    return shell('<div class="mz-dash"><div class="card" style="padding:28px;text-align:center">'
+      + '<div style="margin-bottom:10px;color:' + (tone || '#7c3aed') + '">' + ic('db', 22) + '</div>'
+      + '<h3 style="margin:0 0 6px;font-size:16px">' + title + '</h3>'
+      + '<p class="mut" style="margin:0;font-size:12.5px;line-height:1.9">' + body + '</p></div></div>');
+  }
+
+  function render(D) {
+    var greet = new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير';
     var name = 'سيف';
     var company = (E.companyName && E.companyName()) || 'اسم الشركة';
     var head = function (k, t, d) { return '<div class="head"><div><p class="kicker">' + k + '</p><h3>' + t + '</h3></div><p>' + (d || '') + '</p></div>'; };
     var kpi = function (l, v, s) { return '<div class="card kpi"><span>' + l + '</span><b>' + v + '</b><small>' + (s || '') + '</small></div>'; };
-    var list = function (t, rows, empty) {
+    var list = function (t, rows, empty, sub) {
       return '<div class="card list"><header><b>' + t + '</b><button data-go="invoices">عرض الكل ←</button></header>' +
-        (rows.length ? rows.map(function (r) { return '<div class="row"><div>' + esc(r[0]) + '<small>متأخرة ' + r[2] + ' يوم</small></div><b>' + M(r[1]) + '</b></div>'; }).join('') : '<div class="row"><div>' + empty + '</div></div>') + '</div>';
+        (rows.length ? rows.map(function (r) {
+          return '<div class="row"><div>' + esc(r[0]) + '<small>' + (sub ? sub(r) : ('متأخرة ' + r[2] + ' يوم')) + '</small></div><b>' + M(r[1]) + '</b></div>';
+        }).join('') : '<div class="row"><div>' + empty + '</div></div>') + '</div>';
     };
     var quick = [['doc', 'فاتورة جديدة', 'إنشاء فاتورة مبيعات'], ['chart', 'عرض سعر جديد', 'إنشاء عرض سعر'], ['wallet', 'سند جديد', 'تسجيل سند'], ['cart', 'أمر شراء جديد', 'أمر شراء'], ['users', 'العملاء', 'عرض العملاء']];
-
     var MODS = [['overview', 'نظرة عامة'], ['sales', 'المبيعات'], ['purchases', 'المشتريات'], ['finance', 'المالية'], ['inventory', 'المخزون']];
     var mods = '<div class="mz-mods">' + MODS.map(function (m, i) {
       return '<button class="mz-mtab' + (i === 0 ? ' on' : '') + '" data-mod="' + m[0] + '"><span class="ic">' + ic(i === 0 ? 'chart' : (i === 1 ? 'up' : (i === 2 ? 'cart' : (i === 3 ? 'wallet' : 'box'))), 13) + '</span>' + m[1] + '</button>';
     }).join('') + '</div>';
+
+    var noPosted = D.postedN === 0;
+    var note = function (t) { return '<div class="under"><em>' + t + '</em></div>'; };
+    var liveBadge = '<span class="pill" style="display:inline-flex;align-items:center;gap:5px">' + ic('db', 11) + 'بيانات مباشرة من قاعدة البيانات · ' + D.at.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + '</span>';
+
     var html = '<div class="mz-dash">'
       + '<div class="hello"><div><p class="kicker">مركز إدارة الأعمال</p><h2>' + greet + '، ' + name + '</h2>'
       + '<p class="mut">' + esc(company) + ' — ملخص مالي وتشغيلي مباشر</p></div>'
@@ -131,52 +169,68 @@
       + '<div class="card hero"><div><p class="kicker">ابدأ من هنا</p><h3>أنشئ أعمالك اليومية</h3><p class="mut">افتح أكثر السجلات استخداماً دون مغادرة ملخص الأعمال.</p></div>'
       + quick.map(function (q) { return '<button class="quick"><span class="chip">' + ic(q[0], 13) + '</span><span><b>' + q[1] + '</b><small>' + q[2] + '</small></span></button>'; }).join('') + '</div>'
       + '<div class="grid g6">'
-      + kpi('طلبات المورد', (E.store.purchaseRequests || []).length ? N(E.store.purchaseRequests.length) : '—', (E.store.purchaseRequests || []).length ? 'طلب تشغيلي' : 'لا توجد سجلات بعد')
-      + kpi('مردودات المشتريات', (E.store.purchaseReturns || []).length ? N(E.store.purchaseReturns.length) : '—', (E.store.purchaseReturns || []).length ? 'مرتجع مسجل' : 'لا توجد سجلات بعد')
-      + kpi('مردودات المبيعات', (E.store.salesReturns || []).length ? N(E.store.salesReturns.length) : '—', (E.store.salesReturns || []).length ? 'مرتجع مسجل' : 'لا توجد سجلات بعد')
-      + kpi('الأصناف النشطة', D.items.length ? N(D.items.length) : '—', D.items.length ? 'متاحة للمعاملات' : 'لا توجد سجلات بعد')
-      + kpi('العملاء', N(D.custs.length), 'سجلات أساسية')
-      + kpi('المبيعات', M(D.sales), 'خلال الفترة')
+      + kpi('الأصناف النشطة', N(D.itemsTotal), D.itemsTotal ? 'مسجلة في المخزون' : 'لا توجد أصناف بعد')
+      + kpi('العملاء', N(D.custN), D.custN ? 'سجلات أساسية' : 'لا يوجد عملاء بعد')
+      + kpi('الموردون', N(D.supN), D.supN ? 'سجلات أساسية' : 'لا يوجد موردون بعد')
+      + kpi('فواتير مفتوحة', N(D.openN), D.openN ? 'تحتاج تحصيل' : 'لا توجد فواتير مفتوحة')
+      + kpi('أصناف تحت حد الطلب', N(D.lowStockCount), D.lowStockCount ? 'تحتاج إعادة شراء' : 'المخزون فوق الحد')
+      + kpi('أوامر شراء', N(D.poN), D.poN ? 'أوامر مسجلة' : 'لا توجد أوامر بعد')
       + '</div>'
-      + '<div class="card"><div class="cardhead">' + ic('chart', 16) + 'الملخص المالي لمالك الشركة<span class="pill">دورة الأرباح والخسائر الذكية</span></div>'
+      + '<div class="card"><div class="cardhead">' + ic('chart', 16) + 'الملخص المالي لمالك الشركة' + liveBadge + '</div>'
       + '<div class="flow">'
-      + '<div class="card fin"><div class="top"><span>إجمالي المبيعات</span><span class="chip">' + ic('up', 13) + '</span></div><div class="val">' + M(D.sales) + '</div></div>'
-      + '<div class="card fin"><div class="top"><span>تكلفة البضاعة المباعة</span><span class="chip">' + ic('down', 13) + '</span></div><div class="val">—</div><div class="under"><em>لا توجد بيانات تكلفة بعد</em></div></div>'
-      + '<div class="card fin"><div class="top"><span>مجمل الربح</span><span class="chip">' + ic('pct', 13) + '</span></div><div class="val">—</div><div class="under"><em>يحتاج بيانات التكلفة</em></div></div>'
-      + '<div class="card fin"><div class="top"><span>المصروفات التشغيلية</span><span class="chip">' + ic('wallet', 13) + '</span></div><div class="val">' + (D.hasExp ? M(D.opex) : '—') + '</div>' + (D.hasExp ? '' : '<div class="under"><em>لا توجد بيانات مصروفات بعد</em></div>') + '</div>'
+      + '<div class="card fin"><div class="top"><span>إجمالي المبيعات</span><span class="chip">' + ic('up', 13) + '</span></div><div class="val">' + M(D.revenue) + '</div>'
+        + (noPosted ? note('لا توجد فواتير مُرحّلة بعد (' + D.draftN + ' مسودة)') : '') + '</div>'
+      + '<div class="card fin"><div class="top"><span>تكلفة البضاعة المباعة</span><span class="chip">' + ic('down', 13) + '</span></div><div class="val">' + M(D.cogs) + '</div>'
+        + (D.cogs ? '' : note('لا توجد مبيعات مُرحّلة بعد')) + '</div>'
+      + '<div class="card fin"><div class="top"><span>مجمل الربح</span><span class="chip">' + ic('pct', 13) + '</span></div><div class="val">' + M(D.gross) + '</div>'
+        + (D.gross ? '' : note('لا توجد مبيعات مُرحّلة بعد')) + '</div>'
+      + '<div class="card fin"><div class="top"><span>المصروفات التشغيلية</span><span class="chip">' + ic('wallet', 13) + '</span></div><div class="val">' + M(D.opex) + '</div>'
+        + (D.expN ? '' : note('لا توجد مصروفات مسجلة بعد')) + '</div>'
       + '</div>'
-      + '<div class="card net"><span class="mut">صافي الربح</span><b class="nosrc">— <span style="font-size:10px">يحتاج بيانات التكلفة والمصروفات</span></b></div></div>'
+      + '<div class="card net"><span class="mut">صافي الربح</span><b>' + M(D.net) + '</b></div></div>'
       + '<div class="grid g4">'
-      + kpi('الإيرادات', M(D.sales), 'خلال الفترة')
-      + kpi('المصروفات', D.hasExp ? M(D.opex) : '—', D.hasExp ? '' : 'لا توجد بيانات بعد')
-      + kpi('صافي الدخل', '—', 'يحتاج التكلفة والمصروفات')
-      + kpi('فواتير مفتوحة', N(D.inv.length - D.paid), 'تحتاج تحصيل')
-      + kpi('فواتير مسددة', N(D.paid), 'خلال الفترة')
+      + kpi('الإيرادات', M(D.revenue), 'فواتير مُرحّلة')
+      + kpi('المصروفات', M(D.opex), D.expN ? 'خلال الفترة' : 'لا توجد مصروفات مسجلة')
+      + kpi('صافي الدخل', M(D.net), 'من قاعدة البيانات')
+      + kpi('فواتير مفتوحة', N(D.openN), 'تحتاج تحصيل')
+      + kpi('فواتير مسددة', N(D.paidN), 'مسددة بالكامل')
       + kpi('فواتير متأخرة', N(D.overdueN), 'تجاوزت الاستحقاق')
-      + kpi('المستحقات القائمة', M(D.recv), 'غير محصلة')
-      + kpi('أوامر شراء', N(D.po.length), 'خلال الفترة')
+      + kpi('المستحقات القائمة', M(D.receivables), 'غير محصلة')
+      + kpi('أوامر شراء', N(D.poN), 'خلال الفترة')
       + '</div>'
       + head('ذكاء الأعمال', 'تقارير الأداء', 'اتجاهات ومقارنات من فواتيرك خلال آخر ستة أشهر.')
       + '<div class="grid g2">'
-      + '<div class="card chart"><span class="tag">الاتجاه</span><h4>اتجاه الأعمال</h4><p class="desc">إجمالي المبيعات الشهرية.</p><div class="plot" data-chart="line"></div><div class="legend"><span><i style="background:var(--chart)"></i>المبيعات</span></div></div>'
-      + '<div class="card chart"><span class="tag">التوزيع</span><h4>حالة الفواتير</h4><p class="desc">توزيع فواتير الفترة على المسدد والمتأخر والمفتوح.</p><div class="plot" data-chart="donut"></div><div class="legend"><span><i style="background:var(--chart)"></i>مسدد</span><span><i style="background:var(--chart2)"></i>مفتوح</span></div></div>'
+      + '<div class="card chart"><span class="tag">الاتجاه</span><h4>اتجاه الأعمال</h4><p class="desc">إجمالي المبيعات الشهرية من الفواتير المُرحّلة.</p><div class="plot" data-chart="line"></div><div class="legend"><span><i style="background:var(--chart)"></i>المبيعات</span></div></div>'
+      + '<div class="card chart"><span class="tag">التوزيع</span><h4>حالة الفواتير</h4><p class="desc">توزيع فواتير الفترة على المسدد والمفتوح.</p><div class="plot" data-chart="donut"></div><div class="legend"><span><i style="background:var(--chart)"></i>مسدد</span><span><i style="background:var(--chart2)"></i>مفتوح</span></div></div>'
       + '</div>'
       + '<div class="grid g2">'
       + list('مبيعات متأخرة', D.overdueSales, 'لا توجد مبيعات متأخرة في الفترة')
-      + list('مشتريات متأخرة', D.overdueBuy, 'لا توجد مشتريات متأخرة في الفترة')
+      + list('أصناف تحت حد الطلب', D.lowStock, 'كل الأصناف فوق حد الطلب', function (r) { return 'المتاح ' + N(r[1]) + ' — حد الطلب ' + N(r[2]); })
       + '</div>'
       + '</div>';
 
-    app.innerHTML = html;
+    var app = shell(html); if (!app) return;
     var lc = app.querySelector('[data-chart=line]'); if (lc) lineChart(lc, D.months, D.series);
-    var dc = app.querySelector('[data-chart=donut]'); if (dc) donut(dc, [['مسدد', D.paid], ['مفتوح', Math.max(0, D.inv.length - D.paid)]]);
+    var dc = app.querySelector('[data-chart=donut]'); if (dc) donut(dc, [['مسدد', D.paidN], ['مفتوح', D.openN]]);
     app.querySelectorAll('[data-period]').forEach(function (b) {
       b.addEventListener('click', function () { P = b.getAttribute('data-period'); E.mzDashboard(); });
     });
     app.querySelectorAll('[data-go]').forEach(function (b) {
       b.addEventListener('click', function () { if (E.mzInvoices) E.mzInvoices(); });
     });
-    document.body.classList.remove('ex-noside');
+  }
+
+  E.mzDashboard = function () {
+    var app = renderState('جارٍ تحميل بيانات شركتك…', 'يتم قراءة الأرقام من قاعدة البيانات مباشرة.', '#7c3aed');
+    if (!app) return;
+    loadLive().then(function (D) {
+      if (D.noAuth) return renderState('سجّل الدخول لعرض بيانات شركتك',
+        'هذه الشاشة تعرض أرقام قاعدة البيانات الحقيقية فقط. من غير تسجيل الدخول لا يوجد ما يُعرض — ولن نعرض أرقاماً تجريبية بدلاً منها.', '#b45309');
+      if (D.err) return renderState('تعذّر الاتصال بقاعدة البيانات', esc(D.err), '#b91c1c');
+      render(D);
+    }).catch(function (e) {
+      renderState('تعذّر تحميل بيانات اللوحة', esc((e && e.message) || e), '#b91c1c');
+    });
   };
   E.dashboard = E.mzDashboard;
 })();
