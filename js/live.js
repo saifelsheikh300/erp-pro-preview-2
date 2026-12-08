@@ -370,6 +370,7 @@
         });
       });
     try { wireExtras(); } catch (e) { console.warn('extras', e); }
+    try { wireExpenses(); } catch (e) { console.warn('expenses', e); }
   }
 
 
@@ -397,6 +398,80 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name;
     document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  /* ---------- شاشة المصروفات النقدية: جدول حقيقي من rpc_expenses_list ---------- */
+  var EXP = { from: '', to: '', q: '', cat: '', rows: [], total: 0, page: 1, size: 50 };
+  function expListHtml() {
+    return '<div class="card" style="margin-top:14px" id="exp-card">' +
+      '<div class="cardhead">' + icon('wallet', 14) + 'المصروفات المسجلة</div>' +
+      '<div style="padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+      '<label class="field2" style="min-width:150px"><span>من تاريخ</span><input class="ctl" type="date" id="exp-from"></label>' +
+      '<label class="field2" style="min-width:150px"><span>إلى تاريخ</span><input class="ctl" type="date" id="exp-to"></label>' +
+      '<label class="field2" style="min-width:180px"><span>بحث في المسمى</span><input class="ctl" id="exp-q" placeholder="اسم أو وصف المصروف"></label>' +
+      '<label class="field2" style="min-width:150px"><span>الفئة</span><select class="ctl" id="exp-cat"><option value="">كل الفئات</option></select></label>' +
+      '<button class="b p" id="exp-go">' + icon('search', 13) + 'تطبيق</button></div>' +
+      '<div style="padding:0 16px 12px"><b id="exp-amount">0.00</b> <span class="mut">إجمالي المصروفات (من السيرفر)</span></div>' +
+      '<div class="tw" style="margin:0"><table style="min-width:700px"><thead><tr><th>التاريخ</th><th>المسمى</th><th>الفئة</th><th>الحساب</th><th>المبلغ</th></tr></thead>' +
+      '<tbody id="exp-rows"><tr><td colspan="5"><div style="padding:16px;text-align:center;color:var(--mut)">جارٍ التحميل…</div></td></tr></tbody></table></div></div>';
+  }
+  function expMoney(v) { return (Number(v || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  async function loadExpenses() {
+    var body = document.getElementById('exp-rows');
+    if (!body) return;
+    var prm = { p_page: 1, p_size: EXP.size };
+    if (EXP.from) prm.p_from = EXP.from;
+    if (EXP.to) prm.p_to = EXP.to;
+    if (EXP.q) prm.p_search = EXP.q;
+    if (EXP.cat) prm.p_main_category = EXP.cat;
+    var res;
+    try { res = await sb.rpc('rpc_expenses_list', prm); }
+    catch (e) { body.innerHTML = '<tr><td colspan="5"><div style="padding:16px;text-align:center">' + arErr(e, 'مقدرتش أحمّل المصروفات، جرّب تاني') + '</div></td></tr>'; return; }
+    if (res.error) { body.innerHTML = '<tr><td colspan="5"><div style="padding:16px;text-align:center">' + arErr(res.error, 'مقدرتش أحمّل المصروفات، جرّب تاني') + '</div></td></tr>'; return; }
+    var dd = res.data || {};
+    var rows = dd.rows || [];
+    EXP.rows = rows; EXP.total = dd.total || rows.length;
+    var amtEl = document.getElementById('exp-amount');
+    if (amtEl) amtEl.textContent = expMoney((dd.totals && (dd.totals.amount != null ? dd.totals.amount : dd.totals.total)) || 0) + ' ج.م';
+    var catSel = document.getElementById('exp-cat');
+    if (catSel && catSel.options.length <= 1) {
+      var cats = {};
+      rows.forEach(function (r) { var c = pk(r, ['main_category', 'category', 'account_name']); if (c) cats[c] = 1; });
+      Object.keys(cats).forEach(function (c) {
+        var o = document.createElement('option'); o.value = c; o.textContent = c; catSel.appendChild(o);
+      });
+    }
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="5"><div style="padding:16px;text-align:center;color:var(--mut)">لا توجد مصروفات مسجلة</div></td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(function (r) {
+      return '<tr><td>' + d(pk(r, ['expense_date', 'date', 'created_at'])) + '</td><td>' + txt(pk(r, ['description', 'notes', 'name', 'title']) || '—') +
+        '</td><td>' + txt(pk(r, ['main_category', 'category']) || '—') + '</td><td>' + txt(pk(r, ['account_name', 'payment_account', 'account']) || '—') +
+        '</td><td><bdi dir="ltr">' + expMoney(pk(r, ['amount', 'total', 'value'])) + '</bdi></td></tr>';
+    }).join('');
+  }
+  function wireExpenses() {
+    var ce = (typeof PAGES !== 'undefined') ? PAGES['cash-expense'] : null;
+    if (!ce || ce.__wired) return;
+    var orig = ce.html;
+    ce.html = function () {
+      var out = '';
+      try { out = orig(); } catch (e) { out = ''; }
+      setTimeout(function () {
+        var go = document.getElementById('exp-go');
+        if (go) go.onclick = function () {
+          EXP.from = (document.getElementById('exp-from') || {}).value || '';
+          EXP.to = (document.getElementById('exp-to') || {}).value || '';
+          EXP.q = (document.getElementById('exp-q') || {}).value || '';
+          EXP.cat = (document.getElementById('exp-cat') || {}).value || '';
+          loadExpenses();
+        };
+        loadExpenses();
+      }, 30);
+      return out + expListHtml();
+    };
+    ce.__wired = 1;
   }
 
   function wirePeriod() {
