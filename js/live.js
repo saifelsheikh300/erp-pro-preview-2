@@ -273,6 +273,11 @@
       D.stock.out = Number(live.stockTotals.out_count || 0);
     }
     if (window.__recalc) window.__recalc();
+    /* الأرقام دي بتيجي بعد الرسم، فلازم نعيد رسم لوحة التحكم لو هي المعروضة */
+    try {
+      var hm = document.getElementById('home');
+      if (hm && !hm.hidden) { var on = document.querySelector('.tab.on'); if (on) on.click(); }
+    } catch (e) {}
   }
 
   function buildData() {
