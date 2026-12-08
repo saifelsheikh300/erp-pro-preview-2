@@ -38,3 +38,8 @@ body.mz .mz-invf-totcard .mz-invf-tot{ padding:0; }
 body.mz .mz-invf-b{ display:inline-flex; align-items:center; gap:6px; padding:0 14px; }
 body.mz .mz-invf-b svg{ width:16px; height:16px; }
 body.mz .mz-invf-tbl tbody td{ height:auto; }
+
+/* v93: items fine tune — th 41, row 60, toggle 125 */
+body.mz .mz-invf-tbl thead th{ line-height:20px; }
+body.mz .mz-invf-tbl tbody td input{ height:42px; }
+body.mz .mz-invf-toggle{ padding:0 12px; gap:6px; }
