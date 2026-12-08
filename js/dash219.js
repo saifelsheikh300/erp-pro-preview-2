@@ -1,8 +1,8 @@
 /* ============================================================
    dash219.js — لوحة التحكم على دوال الداتابيز الحقيقية:
-   rpc_cash_accounts · rpc_stock_levels · rpc_aging_report ·
-   rpc_customers_list / rpc_suppliers_list / rpc_items_list (عدادات) ·
-   rpc_expenses_list. أي بانل مالوش دالة = «لسه مش موصولة» مش أرقام.
+   rpc_dashboard_summary · rpc_income_statement · rpc_cash_accounts ·
+   rpc_aging_report. كل رقم من السيرفر؛ وأي بانل مالوش دالة مكتوب عليه
+   «لسه مش موصولة» بدل أي رقم وهمي.
    ============================================================ */
 (function () {
   'use strict';
@@ -15,93 +15,123 @@
   }
   function n2(v) { var n = Number(v || 0); return '<bdi dir="ltr">' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '</bdi>'; }
   function egp(v) { return n2(v) + ' <span class="mut" style="font-size:11px">ج.م</span>'; }
+  function tx(v) { return (v === null || v === undefined || v === '') ? '—' : String(v); }
   function stat(i, c, v, l) { return '<div class="card stat"><span class="chip ' + c + '">' + ic(i, 13) + '</span><b>' + v + '</b><span class="l">' + l + '</span></div>'; }
   function head(t, s, a) { return '<div class="phead"><div class="ptitle"><div><h2>' + t + '</h2><small>' + s + '</small></div></div><div class="acts">' + (a || '') + '</div></div>'; }
+  function card(title, iconName, body, src) {
+    return '<div class="card"><div class="cardhead">' + ic(iconName, 14) + title +
+      (src ? '<span class="mut" style="margin-inline-start:auto;font-weight:400;font-size:11px">' + src + '</span>' : '') + '</div>' + body + '</div>';
+  }
   function off(title, why) {
-    return '<div class="card" style="padding:0"><div class="cardhead">' + ic('plug-zap', 14) + title +
+    return '<div class="card"><div class="cardhead">' + ic('plug-zap', 14) + title +
       '<span class="tag2 orange" style="margin-inline-start:auto">لسه مش موصولة</span></div>' +
-      '<div class="empty2" style="padding:26px 18px"><span class="chip">' + ic('plug-zap', 18) + '</span>' +
-      '<b>البانل ده لسه مش موصول بالداتابيز</b>' + why + '</div></div>';
+      '<div class="empty2" style="padding:22px 18px"><span class="chip">' + ic('plug-zap', 18) + '</span><b>البانل ده لسه مش موصول</b>' + why + '</div></div>';
   }
-  function card(title, iconName, body, extra) {
-    return '<div class="card"><div class="cardhead">' + ic(iconName, 14) + title + (extra || '') + '</div>' + body + '</div>';
+  function emptyBlock(t, d) {
+    return '<div class="empty2" style="padding:22px 18px"><span class="chip">' + ic('inbox', 18) + '</span><b>' + t + '</b>' + d + '</div>';
   }
-  function kv(rows) {
-    return '<div class="tw" style="margin:0"><table style="width:100%"><tbody>' + rows.map(function (r) {
-      return '<tr><td style="width:55%">' + r[0] + '</td><td>' + r[1] + '</td></tr>';
-    }).join('') + '</tbody></table></div>';
-  }
-  function agingRows(t) {
-    t = t || {};
-    return [['غير متأخر', egp(t.not_due)], ['1–30 يوم', egp(t.d1_30)], ['31–60 يوم', egp(t.d31_60)],
-      ['61–90 يوم', egp(t.d61_90)], ['أكثر من 90 يوم', egp(t.over_90)]];
+  function table(cols, rows) {
+    if (!rows || !rows.length) return '';
+    return '<div class="tw"><table style="width:100%"><thead><tr>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + rows.map(function (r) {
+        return '<tr>' + cols.map(function (c) { return '<td>' + c[1](r) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>';
   }
 
-  var K = { cash: null, stock: null, aging: null, counts: null, exp: null, errors: [] };
+  var S = null, IS = null, CASH = null, AGING = null, ERR = [];
 
   function html() {
     setTimeout(load, 30);
     return head('لوحة التحكم', 'كل الأرقام من دوال الداتابيز — واللي مش موصول مكتوب عليه كده', bt('تحديث', 'rotate-ccw', 'g', 'data-d219="refresh"')) +
       '<div class="stats" id="d219-kpi" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px"><div class="card stat"><span class="chip violet">' + ic('activity', 13) + '</span><b>—</b><span class="l">جارٍ التحميل</span></div></div>' +
-      '<div class="grid" id="d219-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start"></div>' +
-      '<div id="d219-rest" style="display:grid;gap:12px;margin-top:12px"></div>';
+      '<div id="d219-a" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin-top:12px"></div>' +
+      '<div id="d219-b" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin-top:12px"></div>' +
+      '<div id="d219-c" style="display:grid;gap:12px;margin-top:12px"></div>';
+  }
+
+  function monthRange() {
+    var t = new Date();
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return { from: t.getFullYear() + '-' + p(t.getMonth() + 1) + '-01', to: t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate()) };
   }
 
   async function load() {
     var kpi = document.getElementById('d219-kpi');
-    var grid = document.getElementById('d219-grid');
-    var rest = document.getElementById('d219-rest');
     if (!kpi) return;
-    K.errors = [];
+    var a = document.getElementById('d219-a'), b = document.getElementById('d219-b'), c = document.getElementById('d219-c');
+    var r = monthRange();
+    ERR = [];
     var res = await Promise.all([
+      sb().rpc('rpc_dashboard_summary', { p_from: r.from, p_to: r.to }),
+      sb().rpc('rpc_income_statement', { p_start: r.from, p_end: r.to }),
       sb().rpc('rpc_cash_accounts'),
-      sb().rpc('rpc_stock_levels'),
-      sb().rpc('rpc_aging_report'),
-      sb().rpc('rpc_customers_list'),
-      sb().rpc('rpc_suppliers_list'),
-      sb().rpc('rpc_items_list'),
-      sb().rpc('rpc_expenses_list')
+      sb().rpc('rpc_aging_report')
     ]);
-    var g = function (i) { if (res[i].error) { K.errors.push(res[i].error.message || 'خطأ'); return null; } return res[i].data || {}; };
-    K.cash = (g(0) || {}).totals || null;
-    K.stock = (g(1) || {}).totals || null;
-    K.aging = g(2);
-    var cu = (g(3) || {}).total, su = (g(4) || {}).total, it = (g(5) || {}).total;
-    K.exp = (g(6) || {}).totals || null;
+    var g = function (i) { if (res[i].error) { ERR.push(String(res[i].error.message || res[i].error).slice(0, 90)); return null; } return res[i].data || null; };
+    S = g(0); IS = g(1); CASH = (g(2) || {}).totals || null; AGING = g(3);
 
-    var errHtml = K.errors.length
-      ? '<div class="card" style="border-color:#f5c2c2"><div class="cardhead" style="color:var(--red)">' + ic('triangle-alert', 14) + 'دوال رجّعت خطأ</div><div style="padding:12px 18px;color:var(--red);font-size:12px">' + K.errors.slice(0, 3).map(function (m) { return String(m); }).join('<br>') + '</div></div>'
-      : '';
+    var sales = (S && S.sales) || {}, inv = (S && S.invoices_by_status) || {}, cnt = (S && S.counts) || {};
 
     kpi.innerHTML =
-      stat('wallet', 'violet', K.cash ? egp(K.cash.total_balance) : '—', 'الخزينة والبنك') +
-      stat('landmark', 'blue', K.cash ? egp(K.cash.bank_balance) : '—', 'البنك') +
-      stat('banknote', 'green', K.cash ? egp(K.cash.cash_balance) : '—', 'الكاش') +
-      stat('users', 'orange', n2(cu === null ? 0 : cu), 'العملاء') +
-      stat('truck', 'violet', n2(su === null ? 0 : su), 'الموردين') +
-      stat('package', 'blue', n2(it === null ? 0 : it), 'الأصناف');
+      stat('shopping-cart', 'violet', egp(sales.total), 'المبيعات (الشهر)') +
+      stat('trending-up', 'green', egp(S ? S.net_profit : 0), 'صافي الربح') +
+      stat('wallet', 'blue', egp(S ? S.receivables : 0), 'مستحق لنا') +
+      stat('credit-card', 'orange', egp(S ? S.payables : 0), 'مستحق علينا') +
+      stat('landmark', 'green', egp(S ? S.cash_total : (CASH ? CASH.total_balance : 0)), 'الخزينة والبنك') +
+      stat('receipt', 'violet', egp((S && S.expenses || {}).total), 'المصروفات');
 
-    grid.innerHTML =
-      card('المخزون', 'package', kv([
-        ['عدد الأصناف', n2(K.stock ? K.stock.items : 0)],
-        ['كمية ناقصة (صفر)', n2(K.stock ? K.stock.out_count : 0)],
-        ['تحت الحد الأدنى', n2(K.stock ? K.stock.low_count : 0)],
-        ['قيمة المخزون', K.stock ? egp(K.stock.value_total) : '—']
-      ]), '<span class="mut" style="margin-inline-start:auto;font-weight:400;font-size:11px">rpc_stock_levels</span>') +
-      card('المتأخرات', 'clock', '<div class="tw" style="margin:0"><table style="width:100%"><thead><tr><th>الفترة</th><th>عملاء (مدين)</th><th>موردين (دائن)</th></tr></thead><tbody>' +
-        ['not_due', 'd1_30', 'd31_60', 'd61_90', 'over_90'].map(function (k, i) {
-          var lbl = ['غير متأخر', '1–30 يوم', '31–60 يوم', '61–90 يوم', 'أكثر من 90 يوم'][i];
-          var c = (K.aging && K.aging.customers_totals) || {}, s = (K.aging && K.aging.suppliers_totals) || {};
-          return '<tr><td>' + lbl + '</td><td>' + egp(c[k]) + '</td><td>' + egp(s[k]) + '</td></tr>';
-        }).join('') + '<tr><td><b>الإجمالي</b></td><td><b>' + egp((K.aging && K.aging.customers_totals || {}).total) + '</b></td><td><b>' + egp((K.aging && K.aging.suppliers_totals || {}).total) + '</b></td></tr>' +
-        '</tbody></table></div>', '<span class="mut" style="margin-inline-start:auto;font-weight:400;font-size:11px">rpc_aging_report</span>');
+    a.innerHTML =
+      card('حالة الفواتير', 'file-chart-column',
+        '<div class="stats" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 14px">' +
+        stat('clock', 'orange', n2(inv.unpaid), 'غير مسددة') + stat('circle-half', 'blue', n2(inv.partial), 'مسددة جزئياً') +
+        stat('circle-check', 'green', n2(inv.paid), 'مدفوعة') + stat('ban', 'red', n2(inv.voided), 'ملغاة') + '</div>', 'rpc_dashboard_summary') +
+      card('قائمة الدخل (الشهر)', 'scale',
+        '<div class="tw" style="margin:0"><table style="width:100%"><tbody>' + [
+          ['إجمالي المبيعات', egp(IS ? IS.totalSales : 0)],
+          ['تكلفة المبيعات', egp(IS ? IS.cogs : 0)],
+          ['مجمل الربح', egp(IS ? IS.grossProfit : 0)],
+          ['المصروفات التشغيلية', egp(IS ? IS.operatingExpenses : 0)],
+          ['صافي الربح قبل الضريبة', egp(IS ? IS.netProfitBeforeTax : 0)],
+          ['الضريبة', IS && IS.taxEnabled ? egp(IS.tax) : 'غير مفعّلة'],
+          ['صافي الربح بعد الضريبة', egp(IS ? IS.netProfitAfterTax : 0)]
+        ].map(function (x) { return '<tr><td style="width:55%">' + x[0] + '</td><td>' + x[1] + '</td></tr>'; }).join('') +
+        '</tbody></table></div>', 'rpc_income_statement');
 
-    rest.innerHTML = errHtml +
-      card('المصروفات', 'receipt', kv([['إجمالي المصروفات المسجلة', K.exp ? egp(K.exp.amount) : '—']]),
-        '<span class="mut" style="margin-inline-start:auto;font-weight:400;font-size:11px">rpc_expenses_list</span>') +
-      off('المبيعات الشهرية ويومي', 'محتاج دالة ملخص (شهري/يومي) عشان الأرقام تيجي من الداتابيز.') +
-      off('أفضل الأصناف والعملاء والموردين', 'محتاج دوال top_customers_period و top_suppliers.') +
-      off('حالة الفواتير', 'محتاج دالة تجميع لحالات الفواتير.');
+    var series = (S && S.series) || [];
+    b.innerHTML =
+      card('المبيعات والمشتريات والمصروفات', 'chart-line',
+        series.length ? table([['الفترة', function (x) { return tx(x.period); }], ['مبيعات', function (x) { return egp(x.sales); }],
+          ['مشتريات', function (x) { return egp(x.purchases); }], ['مصروفات', function (x) { return egp(x.expenses); }]], series)
+          : emptyBlock('لا توجد حركة', 'مفيش مبيعات ولا مشتريات في الفترة دي.'), 'rpc_dashboard_summary') +
+      card('أفضل الأصناف', 'package',
+        (S && S.top_products && S.top_products.length) ? table([
+          ['الكود', function (x) { return tx(x.product_code); }], ['الصنف', function (x) { return tx(x.product_name); }],
+          ['الكمية', function (x) { return n2(x.qty); }], ['الإجمالي', function (x) { return egp(x.total); }]], S.top_products)
+          : emptyBlock('لا توجد مبيعات أصناف', 'مفيش صنف اتباع في الفترة دي.'), 'rpc_dashboard_summary');
+
+    var overdueS = (S && S.overdue_sales) || [], overdueP = (S && S.overdue_purchase) || [];
+    var lowStock = (S && S.low_stock) || [];
+    c.innerHTML =
+      card('المتأخرات — عملاء', 'clock',
+        overdueS.length ? table([['المستند', function (x) { return tx(x.doc_number); }], ['العميل', function (x) { return tx(x.party_name); }],
+          ['المتبقي', function (x) { return egp(x.remaining); }], ['أيام التأخير', function (x) { return n2(x.days_late); }]], overdueS)
+          : emptyBlock('لا توجد متأخرات عملاء', 'مفيش فواتير متأخرة على العملاء.'), 'rpc_dashboard_summary') +
+      card('المتأخرات — موردين', 'truck',
+        overdueP.length ? table([['المستند', function (x) { return tx(x.doc_number); }], ['المورد', function (x) { return tx(x.party_name); }],
+          ['المتبقي', function (x) { return egp(x.remaining); }], ['أيام التأخير', function (x) { return n2(x.days_late); }]], overdueP)
+          : emptyBlock('لا توجد متأخرات موردين', 'مفيش فواتير متأخرة علينا.'), 'rpc_dashboard_summary') +
+      card('الأصناف الناقصة', 'triangle-alert',
+        lowStock.length ? table([['المتغير', function (x) { return tx(x.variant_code); }], ['الصنف', function (x) { return tx(x.product_name); }],
+          ['الرصيد', function (x) { return n2(x.stock_qty); }], ['الحد الأدنى', function (x) { return n2(x.threshold); }]], lowStock.slice(0, 12))
+          : emptyBlock('لا توجد أصناف ناقصة', 'كل الأصناف فوق الحد الأدنى.'), 'rpc_dashboard_summary') +
+      card('العدادات', 'list',
+        '<div class="stats" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 14px">' +
+        stat('users', 'violet', n2(cnt.customers), 'عملاء') + stat('truck', 'blue', n2(cnt.suppliers), 'موردين') +
+        stat('package', 'green', n2(cnt.products), 'أصناف') + stat('boxes', 'orange', n2(cnt.variants), 'متغيرات') +
+        stat('file-text', 'blue', n2(cnt.open_invoices), 'فواتير مفتوحة') + stat('clipboard-list', 'orange', n2(cnt.open_orders), 'أوامر مفتوحة') +
+        stat('pen-line', 'violet', n2(cnt.draft_sales), 'مسودات بيع') + stat('pen-line', 'green', n2(cnt.draft_purchase), 'مسودات شراء') +
+        '</div>', 'rpc_dashboard_summary') +
+      (ERR.length ? '<div class="card" style="border-color:#f5c2c2"><div class="cardhead" style="color:var(--red)">' + ic('triangle-alert', 14) + 'دوال رجّعت خطأ</div><div style="padding:12px 18px;color:var(--red);font-size:12px">' + ERR.join('<br>') + '</div></div>' : '');
   }
 
   function apply() {
