@@ -11,7 +11,7 @@
   function ic(n, s) { try { return (typeof window.icon === 'function') ? window.icon(n, s) : ''; } catch (e) { return ''; } }
   function bt(label, iconName, cls, attr) {
     try { if (typeof window.btn === 'function') return window.btn(label, iconName, cls, attr); } catch (e) { }
-    return '<button class="btn ' + (cls || '') + '" ' + (attr || '') + '>' + (label || '') + '</button>';
+    return '<button class="b ' + (cls || '') + '" ' + (attr || '') + '>' + (label || '') + '</button>';
   }
   function n2(v) { var n = Number(v || 0); return '<bdi dir="ltr">' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '</bdi>'; }
   function tx(v) { return (v === null || v === undefined || v === '') ? '—' : String(v); }
@@ -139,7 +139,7 @@
         '<div style="display:flex;gap:8px;padding:0 18px 12px;flex-wrap:wrap">' +
           '<input class="in" id="p219-sale-q" placeholder="ابحث بالاسم أو الكود" style="flex:1;min-width:200px" />' +
           '<input class="in" id="p219-sale-bc" placeholder="امسح الباركود" style="width:190px" dir="ltr" />' +
-          '<button class="btn g" data-p219="search">' + ic('search', 14) + 'بحث</button>' +
+          '<button class="b g" data-p219="search">' + ic('search', 14) + 'بحث</button>' +
         '</div>' +
         '<div id="p219-sale-list"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>' +
       '<div class="card"><div class="cardhead">' + ic('shopping-bag', 14) + 'السلة<span class="mut" id="p219-cart-cnt" style="margin-inline-start:auto;font-weight:400"></span></div>' +
@@ -149,7 +149,7 @@
           '<div style="flex:0 0 116px"><div class="mut" style="font-size:11px;margin-bottom:4px">طريقة الدفع</div><select class="in" id="p219-pay" style="width:100%"><option value="كاش">كاش</option><option value="آجل">آجل</option></select></div>' +
           '<div style="flex:1 1 170px;min-width:150px"><div class="mut" style="font-size:11px;margin-bottom:4px">اسم العميل (اختياري)</div><input class="in" id="p219-cust" placeholder="عميل نقدي" style="width:100%" /></div>' +
           '<div style="flex:1 1 190px;min-width:150px"><div class="mut" style="font-size:11px;margin-bottom:4px">ملاحظات (اختياري)</div><input class="in" id="p219-notes" placeholder="ملاحظة تتحفظ مع البيعة" style="width:100%" /></div>' +
-          '<button class="btn" data-p219="submit" style="height:34px;min-width:138px;padding:0 16px;white-space:nowrap;flex:0 0 auto">' + ic('circle-check', 14) + 'إتمام البيع</button>' +
+          '<button class="b p" data-p219="submit" style="height:34px;min-width:138px;padding:0 16px;white-space:nowrap;flex:0 0 auto">' + ic('circle-check', 14) + 'إتمام البيع</button>' +
         '</div>' +
         '<div id="p219-sale-msg" style="padding:0 18px 14px"></div></div>';
   }
@@ -172,7 +172,7 @@
         '<td><b>' + n2(x.price) + '</b></td>' +
         '<td>' + (Number(x.quantity || 0) > 0 ? tg(n2(x.quantity), 'green') : tg('0', 'red')) + '</td>' +
         '<td>' + tx(x.uom) + '</td>' +
-        '<td><button class="btn g" data-p219="add" data-i="' + i + '" style="height:26px;padding:0 10px">' + ic('plus', 12) + 'ضيف</button></td></tr>';
+        '<td><button class="b g" data-p219="add" data-i="' + i + '" style="height:26px;padding:0 10px">' + ic('plus', 12) + 'ضيف</button></td></tr>';
     }).join('');
     box.innerHTML = '<div class="tw" style="margin:0;max-height:320px"><table style="min-width:800px;width:100%"><thead><tr>' +
       '<th style="min-width:250px">الصنف</th><th>الكود</th><th>السعر</th><th>المتاح</th><th>الوحدة</th><th></th>' +
@@ -196,7 +196,7 @@
         '<td><input class="in" data-p219-qty="' + i + '" value="' + x.qty + '" dir="ltr" style="width:70px" /></td>' +
         '<td>' + n2(x.price) + '</td>' +
         '<td><b>' + n2(Number(x.qty || 0) * Number(x.price || 0)) + '</b></td>' +
-        '<td><button class="btn g" data-p219="del" data-i="' + i + '" style="height:26px;padding:0 10px">' + ic('trash-2', 12) + 'حذف</button></td></tr>';
+        '<td><button class="b d" data-p219="del" data-i="' + i + '" style="height:26px;padding:0 10px">' + ic('trash-2', 12) + 'حذف</button></td></tr>';
     }).join('');
     box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:800px;width:100%"><thead><tr>' +
       '<th style="min-width:240px">الصنف</th><th>الكود</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th>' +
