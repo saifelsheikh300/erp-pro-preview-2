@@ -26,9 +26,10 @@
       + 'body.mz .mz-pu-gap .n{font-size:11.5px;color:#667085}'
       + '</style>';
     app.innerHTML = fix + '<div class="e15-page mz-page mz-inv" data-mzpage="purchases">' + head + card + panel + '</div>';
-    var c = window.supabaseClient;
+    var c = (typeof supabaseClient !== 'undefined') ? supabaseClient : window.supabaseClient;
     var vEl = app.querySelector('#mzGap'), nEl = app.querySelector('#mzGapNote');
-    if (!c || !vEl) return;
+    if (!vEl) return;
+    if (!c) { vEl.textContent = '—'; if (nEl) nEl.textContent = 'مفيش اتصال بقاعدة البيانات.'; return; }
     (async function () {
       try {
         var name = 'بضاعة مستلمة غير مفوّترة';
