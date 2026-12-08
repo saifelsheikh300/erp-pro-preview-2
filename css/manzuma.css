@@ -1477,3 +1477,7 @@ body.mz .mz-pop .pi:hover{ background:#f8f9fb; }
 body.mz .mz-pop .pi.on{ background:#f3efff; color:#7c3aed; font-weight:600; }
 body.mz .mz-inv-tbl th .sa{ font-style:normal; font-size:9px; color:#7c3aed; margin-inline-start:4px; }
 body.mz .mz-inv-tbl th{ cursor:pointer; }
+/* v85: block spacing to their absolute y values (banner-free): tools 238.7, tabs 290.7, table 337.9 */
+body.mz .mz-inv .mz-inv-tools{ margin-top:10.2px; }
+body.mz .mz-inv .mz-inv-tabs{ margin-top:11.8px; }
+body.mz .mz-inv .mz-tblwrap{ margin-top:11.2px; }
