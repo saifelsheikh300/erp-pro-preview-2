@@ -239,6 +239,37 @@
     return SETTINGS || {};
   }
 
+
+  /* ---------------- إعدادات نقاط البيع ---------------- */
+  function setHtml() {
+    setTimeout(setLoad, 30);
+    return head('إعدادات نقاط البيع', 'الإعدادات المحفوظة في الداتابيز — للعرض فقط', bt('تحديث', 'rotate-ccw', 'g', 'data-p219="set"')) +
+      '<div class="card"><div class="cardhead">' + ic('store', 14) + 'الإعدادات<span class="mut" style="margin-inline-start:auto;font-weight:400">من rpc_pos_settings</span></div>' +
+      '<div id="p219-set-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function setLoad() {
+    var box = document.getElementById('p219-set-body'); if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    SETTINGS = null;
+    var cfg = await settingsGet();
+    if (!cfg || !Object.keys(cfg).length) {
+      box.innerHTML = empty('store', 'لا توجد سجلات', 'مقدرتش أقرأ إعدادات نقاط البيع من الداتابيز.');
+      return;
+    }
+    var yes = function (v) { return String(v) === 'true' || v === true; };
+    var wh = cfg.defaultWarehouseId || cfg.pos_default_warehouse_id;
+    var rows = [
+      ['العملة', tx(cfg.currency || cfg.pos_currency)],
+      ['بادئة فاتورة نقاط البيع', '<bdi dir="ltr">' + tx(cfg.invoicePrefix || cfg.pos_invoice_prefix) + '</bdi>'],
+      ['تقريب الكاش', n2(cfg.cashRounding || cfg.pos_cash_rounding)],
+      ['طباعة الإيصال', yes(cfg.printReceipt || cfg.pos_print_receipt) ? tg('مفعّلة', 'green') : tg('موقوفة', '')],
+      ['السماح بالبيع الآجل', yes(cfg.allowCreditSales || cfg.pos_allow_credit_sales) ? tg('مسموح', 'green') : tg('ممنوع', 'red')],
+      ['المخزن الافتراضي', wh ? '<bdi dir="ltr">' + tx(wh) + '</bdi>' : 'غير مسند']
+    ].map(function (r) { return '<tr><td style="width:45%">' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="width:100%"><thead><tr><th>الإعداد</th><th>القيمة</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="note" style="margin:0;border-radius:0">التعديل من الشاشة محتاج دالة حفظ في الداتابيز — الشاشة دي عرض بس.</div>';
+  }
+
   /* ---------------- ملاحظات الفاتورة في شاشة البيع ---------------- */
   var rpcWrapped = false;
   function wrapRpc() {
@@ -270,6 +301,7 @@
     try {
       if (typeof PAGES === 'undefined' || !PAGES) return;
       PAGES['pos-sale'] = { t: 'شاشة البيع', sec: 'نقاط البيع', html: saleHtml };
+      PAGES['pos-settings'] = { t: 'إعدادات نقاط البيع', sec: 'نقاط البيع', html: setHtml };
       PAGES['pos-invoices'] = { t: 'فواتير نقاط البيع', sec: 'نقاط البيع', html: invHtml };
       PAGES['pos-merges'] = { t: 'سجل دمج الفواتير', sec: 'نقاط البيع', html: mrgHtml };
       window.__pos219 = true;
@@ -289,6 +321,7 @@
       else if (act === 'add') cartAdd(Number(b.getAttribute('data-i')));
       else if (act === 'del') { CART.splice(Number(b.getAttribute('data-i')), 1); cartRender(); }
       else if (act === 'cartclear') { CART = []; cartRender(); }
+      else if (act === 'set') setLoad();
       return;
     }
   }, true);
