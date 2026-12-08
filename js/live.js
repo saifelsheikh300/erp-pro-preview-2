@@ -2530,6 +2530,9 @@
           var sub = b.closest && b.closest('.sub');
           var nm = ((b.querySelector('span') || b).textContent || '').trim();
           if (sub && ACC_ROUTES[nm]) accOpen(ACC_ROUTES[nm]);
+          var gk = GEN_ROUTES[nm];
+          var sec = (sub && sub.previousElementSibling) ? sub.previousElementSibling.textContent.trim() : '';
+          if (gk && (nm !== 'العملاء' || sec === 'المبيعات')) accOpen(gk);
         } catch (e) { console.warn('acc nav', e); }
       };
     }
@@ -2890,6 +2893,130 @@
     var cv = t.closest('[data-acc-csv]');
     if (cv) { e.preventDefault(); e.stopPropagation(); accExport(cv.getAttribute('data-acc-csv')); }
   }, true);
+
+  /* ================= شاشات القوايم العامة (بنمط الأصناف): بحث + ترقيم + إحصاءات من الداتابيز ================= */
+  var GEN_LABELS = {
+    doc_number: 'الرقم', number: 'الرقم', code: 'الكود', name: 'الاسم', customer_name: 'العميل',
+    supplier_name: 'المورد', team_name: 'الفرقة', rep_name: 'المندوب', date: 'التاريخ', doc_date: 'التاريخ',
+    due_date: 'الاستحقاق', status: 'الحالة', doc_status: 'الحالة', total: 'الإجمالي', subtotal: 'قبل الضريبة',
+    total_net: 'الصافي', total_tax: 'الضريبة', discount: 'الخصم', deposit_amount: 'العربون',
+    amount_paid: 'المدفوع', remaining: 'المتبقي', remaining_qty: 'الكمية المتبقية', items_count: 'عدد الأصناف',
+    phone: 'الهاتف', mobile: 'الموبايل', email: 'البريد', address: 'العنوان', city: 'المدينة',
+    target_amount: 'المستهدف', is_active: 'مفعّل', active: 'مفعّل', created_at: 'تاريخ الإنشاء',
+    warehouse_name: 'المستودع', notes: 'ملاحظات', currency: 'العملة', exchange_rate: 'سعر الصرف',
+    customer_code: 'كود العميل', supplier_code: 'كود المورد', sales_rep_name: 'المندوب', type: 'النوع'
+  };
+  var GEN = {
+    customers: { rpc: 'rpc_customers_list', arr: 'rows', title: 'العملاء', sub: 'كل العملاء وأرصدتهم من الداتابيز',
+      stats: [['users', 'violet', 'count', 'عدد العملاء'], ['shopping-cart', 'green', 'with_orders', 'عملاء عندهم أوردرات'], ['user', 'orange', 'without_orders', 'بدون أوردرات']],
+      empty: ['users', 'مفيش عملاء لسه', 'أول عميل يتضاف يظهر هنا بكوده وهاتفه ورصيده.'] },
+    quotations: { rpc: 'rpc_quotations_list', arr: 'rows', title: 'عروض الأسعار', sub: 'كل عروض الأسعار وحالتها',
+      stats: [['file-text', 'violet', 'count', 'عدد العروض'], ['banknote', 'blue', 'total_net', 'إجمالي الصافي'], ['percent', 'orange', 'total_tax', 'إجمالي الضريبة'], ['circle-check', 'green', 'total', 'الإجمالي']],
+      empty: ['file-text', 'مفيش عروض أسعار لسه', 'أول عرض سعر يتعمل يظهر هنا بحالته وإجماليه.'] },
+    salesOrders: { rpc: 'rpc_sales_orders_list', arr: 'orders', title: 'أوامر البيع', sub: 'أوامر البيع وحالة كل أمر',
+      stats: [['shopping-cart', 'violet', 'count', 'عدد الأوامر'], ['banknote', 'blue', 'total', 'إجمالي الأوامر'], ['circle-dollar-sign', 'green', 'deposit_amount', 'إجمالي العربون']],
+      empty: ['shopping-cart', 'مفيش أوامر بيع لسه', 'أول أمر بيع يتسجل يظهر هنا بحالته وإجماليه.'] },
+    deliveryNotes: { rpc: 'rpc_delivery_notes_list', arr: 'notes', title: 'إذونات التسليم', sub: 'إذونات التسليم والكميات المتبقية',
+      stats: [['truck', 'violet', 'count', 'عدد الإذونات'], ['box', 'blue', 'items_count', 'عدد الأصناف'], ['package', 'orange', 'remaining_qty', 'كمية متبقية']],
+      empty: ['truck', 'مفيش إذونات تسليم لسه', 'أول إذن تسليم يظهر هنا بالكميات المتبقية منه.'] },
+    creditNotes: { rpc: 'rpc_credit_notes_list', arr: 'rows', title: 'إشعارات دائنة', sub: 'الإشعارات الدائنة على العملاء',
+      stats: [['receipt', 'violet', 'count', 'عدد الإشعارات'], ['banknote', 'blue', 'total_net', 'إجمالي الصافي'], ['percent', 'orange', 'total_tax', 'إجمالي الضريبة']],
+      empty: ['receipt', 'مفيش إشعارات دائنة لسه', 'أول إشعار دائم يتسجل يظهر هنا بقيمته.'] },
+    salesTeams: { rpc: 'rpc_sales_teams_list', arr: 'rows', title: 'فرق المبيعات', sub: 'فرق المبيعات ومستهدفاتها',
+      stats: [['users', 'violet', 'count', 'عدد الفرق'], ['target', 'green', 'target_amount', 'إجمالي المستهدف']],
+      empty: ['users', 'مفيش فرق مبيعات لسه', 'أول فرقة تتضاف تظهر هنا مع مستهدفها.'] },
+    purchaseOrders: { rpc: 'rpc_purchase_orders_list', arr: 'rows', title: 'أوامر الشراء', sub: 'أوامر الشراء والمتبقي منها',
+      stats: [['shopping-bag', 'violet', 'count', 'عدد الأوامر'], ['banknote', 'blue', 'total', 'إجمالي الأوامر'], ['circle-dollar-sign', 'green', 'amount_paid', 'المدفوع'], ['clock', 'orange', 'remaining', 'المتبقي']],
+      empty: ['shopping-bag', 'مفيش أوامر شراء لسه', 'أول أمر شراء يتسجل يظهر هنا بحالته والمتبقي منه.'] },
+    purchaseInvoices: { rpc: 'rpc_purchase_invoices_list', arr: 'rows', title: 'فواتير المشتريات', sub: 'فواتير المشتريات وضريبتها',
+      stats: [['receipt', 'violet', 'count', 'عدد الفواتير'], ['banknote', 'blue', 'total_net', 'إجمالي الصافي'], ['percent', 'orange', 'total_tax', 'إجمالي الضريبة'], ['circle-dollar-sign', 'green', 'total_base', 'الإجمالي قبل الضريبة']],
+      empty: ['receipt', 'مفيش فواتير مشتريات لسه', 'أول فاتورة شراء تظهر هنا بقيمتها وضريبتها.'] }
+  };
+  var GEN_ROUTES = {
+    'العملاء': 'customers', 'عروض الأسعار': 'quotations', 'أوامر البيع': 'salesOrders',
+    'إذونات التسليم': 'deliveryNotes', 'إشعارات دائنة': 'creditNotes', 'فرق المبيعات': 'salesTeams',
+    'أوامر الشراء': 'purchaseOrders', 'فواتير المشتريات': 'purchaseInvoices'
+  };
+
+  function genStatCards(key) {
+    var c = GEN[key], d = GEN[key].data || {}, t = d.totals || {};
+    var h = '';
+    for (var i = 0; i < c.stats.length; i++) {
+      var s = c.stats[i];
+      var v = t[s[2]];
+      var show;
+      if (v === undefined || v === null) show = '—';
+      else if (/count|qty|orders/i.test(s[2])) show = String(v);
+      else show = accMoney(v);
+      h += accStat(s[0], s[1], show, s[3]);
+    }
+    return h;
+  }
+  function genScreen(key) {
+    var c = GEN[key];
+    setTimeout(function () { genLoad(key); }, 30);
+    return accHead(c.title, c.sub, btn('تحديث', 'rotate-ccw', 'g', 'data-gen-refresh="' + key + '"')) +
+      '<div class="stats" id="gen-stats-' + key + '">' + genStatCards(key) + '</div>' +
+      '<div class="card"><div class="cardhead">' + icon('table', 14) + c.title +
+      '<span class="mut" id="gen-count-' + key + '" style="margin-inline-start:auto;font-weight:400"></span></div>' +
+      '<div id="gen-body-' + key + '"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function genLoad(key) {
+    var c = GEN[key];
+    var body = document.getElementById('gen-body-' + key);
+    if (!body) return;
+    body.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var r = await sb.rpc(c.rpc, { p_page: 1, p_size: 200 });
+    if (r.error) {
+      body.innerHTML = accFail(r.error, 'مقدرتش أحمّل ' + c.title + '، جرّب تاني');
+      return;
+    }
+    var d = r.data || {};
+    c.data = d;
+    var rows = d[c.arr] || d.rows || [];
+    var stats = document.getElementById('gen-stats-' + key);
+    if (stats) stats.innerHTML = genStatCards(key);
+    var cnt = document.getElementById('gen-count-' + key);
+    if (cnt) cnt.textContent = (d.total !== undefined ? d.total : rows.length) + ' سجل';
+    if (!rows.length) {
+      body.innerHTML = accEmpty(c.empty[0], c.empty[1], c.empty[2]);
+      return;
+    }
+    var keys = Object.keys(rows[0]);
+    var head = '', cols = [];
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (k === 'id' || k === 'company_id' || k === 'branch_id') continue;
+      cols.push(k);
+      head += '<th>' + txt(GEN_LABELS[k] || k) + '</th>';
+    }
+    var bodyRows = '';
+    for (var j = 0; j < rows.length; j++) {
+      var row = rows[j], tds = '';
+      for (var m = 0; m < cols.length; m++) {
+        var val = row[cols[m]];
+        var isNum = typeof val === 'number';
+        tds += '<td' + (m === 0 ? ' class="k"' : '') + '>' + (isNum ? num2(val) : txt(val)) + '</td>';
+      }
+      bodyRows += '<tr>' + tds + '</tr>';
+    }
+    body.innerHTML = '<div class="tw" style="margin:0"><table style="width:100%"><thead><tr>' + head +
+      '</tr></thead><tbody>' + bodyRows + '</tbody></table></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var rf = t.closest('[data-gen-refresh]');
+    if (rf) { e.preventDefault(); e.stopPropagation(); genLoad(rf.getAttribute('data-gen-refresh')); }
+  }, true);
+
+  (function () {
+    for (var k in GEN) {
+      if (!Object.prototype.hasOwnProperty.call(GEN, k)) continue;
+      PAGES[k] = { t: GEN[k].title, sec: (k.indexOf('purchase') === 0 ? 'المشتريات' : 'المبيعات'),
+        html: (function (key) { return function () { return genScreen(key); }; })(k) };
+    }
+  })();
 
   window.__live = live;
   window.__gate = gate;
