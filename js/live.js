@@ -2675,15 +2675,15 @@
         '<td>' + txt(x.terminalName || '—') + '</td>' +
         '<td>' + txt(x.userName || x.username || '—') + '</td>' +
         '<td>' + (open ? tg('مفتوحة', 'green') : tg(txt(x.status || 'مقفولة'), '')) + '</td>' +
-        '<td>' + txt(posDT(x.openedAt)) + '</td>' +
-        '<td>' + txt(x.closedAt ? posDT(x.closedAt) : '—') + '</td>' +
+        '<td style="white-space:normal;height:auto;line-height:1.4;padding:6px 14px">' + txt(posDT(x.openedAt)) + '</td>' +
+        '<td style="white-space:normal;height:auto;line-height:1.4;padding:6px 14px">' + txt(x.closedAt ? posDT(x.closedAt) : '—') + '</td>' +
         '<td>' + num2(x.openingBalance) + '</td>' +
         '<td>' + num2(x.cashSales) + '</td>' +
         '<td>' + num2(x.creditSales) + '</td>' +
         '<td>' + (Number(x.difference || 0) === 0 ? num2(0) : tg(num2(x.difference), 'red')) + '</td>' +
         '<td>' + num2(x.invoicesCount) + '</td></tr>';
     }).join('');
-    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1150px;width:100%"><thead><tr>' +
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1040px;width:100%"><thead><tr>' +
       '<th>الوردية</th><th>الجهاز</th><th>المستخدم</th><th>الحالة</th><th style="min-width:105px">الفتح</th><th style="min-width:105px">الإقفال</th><th>رصيد افتتاحي</th><th>كاش</th><th>آجل</th><th>الفرق</th><th>فواتير</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
