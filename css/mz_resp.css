@@ -83,3 +83,12 @@ body.drawer-open #mzOverlay{display:block !important; opacity:1 !important; poin
   body.mz .mz-dash .g6, body.mz .mz-dash .g4{grid-template-columns:minmax(0,1fr) !important}
   body.mz .mz-dash .hero .quick{flex:0 0 100% !important; width:100% !important}
 }
+
+/* v8 — nothing may push the page wider than the screen */
+@media (max-width:1100px){
+  html.mz-html, body.mz{ overflow-x:hidden !important; max-width:100% !important }
+  body.mz #mzTop{ width:100% !important; max-width:100% !important; left:0 !important; right:0 !important; box-sizing:border-box !important }
+  body.mz .mz-top-in{ width:100% !important; max-width:100% !important; box-sizing:border-box !important }
+  body.mz #app, body.mz .mz-main, body.mz .mz-dash{ width:100% !important; max-width:100% !important; box-sizing:border-box !important }
+  body.mz #mzSide{ contain:paint }
+}
