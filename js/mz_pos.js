@@ -58,7 +58,8 @@
       var pts = (s.points || []).map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('');
       app.innerHTML = '<style>'
         + 'body.mz .mz-pos-stub{max-width:760px;margin:34px auto;background:#fff;border:1px solid #e4e7ec;border-radius:16px;padding:26px 28px;font-size:13.5px;color:#344054}'
-        + 'body.mz .mz-pos-stub h1{font-size:19px;margin:0 0 6px;display:flex;align-items:center;gap:10px;color:#101828}'
+        + 'body.mz .mz-pos-stub h1{font-size:19px;margin:0 0 8px;color:#101828}'
+        + 'body.mz .mz-pos-stub .sub{margin:0 0 6px}'
         + 'body.mz .mz-pos-stub .badge{display:inline-block;background:#fff7ed;color:#b54708;border:1px solid #fed7aa;border-radius:999px;padding:3px 12px;font-size:11.5px;font-weight:600}'
         + 'body.mz .mz-pos-stub p{line-height:1.9;margin:14px 0}'
         + 'body.mz .mz-pos-stub ul{margin:12px 0 0;padding-inline-start:20px;line-height:2}'
@@ -66,7 +67,8 @@
         + '</style>'
         + '<div class="e15-page mz-page mz-inv" data-mzpage="' + esc(key) + '">'
         + '<div class="mz-pos-stub" dir="rtl">'
-        + '<h1>' + esc(s.icon) + ' ' + esc(s.title) + ' <span class="badge">قيد البناء</span></h1>'
+        + '<h1>' + esc(s.icon) + ' ' + esc(s.title) + '</h1>'
+        + '<div class="sub"><span class="badge">قيد البناء</span></div>'
         + '<p>' + esc(s.what) + '</p>'
         + (pts ? '<ul>' + pts + '</ul>' : '')
         + '<div class="on">الدالة: ' + esc(s.on) + '</div>'
