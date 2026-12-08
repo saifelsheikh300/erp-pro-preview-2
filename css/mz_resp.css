@@ -131,3 +131,9 @@ body.drawer-open #mzOverlay{display:block !important; opacity:1 !important; poin
 @media (max-width:1100px){
   body.mz .mz-dash .hero > div:first-child{ flex:0 0 100% !important; width:100% !important; height:auto !important; min-height:0 !important }
 }
+
+/* v14 — tablet: two quick actions per row without a 2px wrap */
+@media (max-width:1100px){
+  body.mz .mz-dash .hero{ gap:10px !important }
+  body.mz .mz-dash .hero .quick{ flex:0 0 calc(50% - 6px) !important; width:calc(50% - 6px) !important; min-width:0 !important }
+}
