@@ -180,21 +180,6 @@
     if (PERIOD.to && d > PERIOD.to) return false;
     return true;
   }
-  function ledgerIn(type, codePrefix) {
-    var ids = {};
-    (live.accounts || []).forEach(function (a) {
-      if (a.type !== type) return;
-      if (codePrefix && String(a.code || '').indexOf(codePrefix) !== 0) return;
-      ids[a.id] = true;
-    });
-    var dr = 0, cr = 0;
-    (live.jl || []).forEach(function (l) {
-      if (!ids[l.account_id]) return;
-      if (!inRange(live.headerDate[l.header_id])) return;
-      dr += Number(l.debit || 0); cr += Number(l.credit || 0);
-    });
-    return { dr: dr, cr: cr };
-  }
 
   /* ---------- الداشبورد من الدالة (مفيش حساب في المتصفح) ---------- */
   var DASH_SEQ = 0;
