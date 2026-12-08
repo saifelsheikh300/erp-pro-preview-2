@@ -1109,13 +1109,15 @@
       var header = d.header || d.quotation || d.order || d.purchase_order || (Array.isArray(d) ? d[0] : d);
       var items = d.items || d.lines || (header && (header.items || header.lines)) || [];
       EDIT = { kind: kind, id: id, header: header || {}, items: items || [] };
+      window.__EDIT = { kind: EDIT.kind, id: EDIT.id, items: EDIT.items.length };
       if (openRouteRaw) openRouteRaw('__edit'); else openRoute('__edit');
       setTimeout(recalcInv, 60);
     } catch (e) { toast(arErr(e, 'مقدرتش أفتح المستند للتعديل، جرّب تاني')); }
   }
   async function saveEdit() {
+    window.__EDIT = { kind: EDIT.kind, id: EDIT.id, items: (EDIT.items || []).length };
     var c = EDIT_CFG[EDIT.kind];
-    if (!c) return;
+    if (!c) { try { console.warn('[ERP] no edit cfg for ' + EDIT.kind); } catch (e) {} return; }
     var val = function (k) { var el = document.querySelector('#screen [data-f="' + k + '"]'); return el ? String(el.value || '').trim() : ''; };
     var rows = [].slice.call(document.querySelectorAll('#inv-lines tr'));
     var lines = [];
