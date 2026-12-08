@@ -2492,13 +2492,15 @@
       accStat('shield-check', 'blue', accMoney(sum(bsd.equity)), 'حقوق الملكية') +
       accStat('circle-check', 'green', accMoney(bsd.retainedEarnings), 'الأرباح المحتجزة');
     var diff = Math.round((aT - (lT + eT)) * 100) / 100;
-    box.innerHTML = '<div class="grid g2">' +
+    box.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start">' +
       bsTable('الأصول', 'landmark', bsd.assets, aT, 'إجمالي الأصول') +
       '<div style="display:flex;flex-direction:column;gap:14px;min-width:0">' +
         bsTable('الخصوم', 'banknote', bsd.liabilities, lT, 'إجمالي الخصوم') +
-        bsTable('حقوق الملكية', 'shield-check', bsd.equity, eT, 'إجمالي حقوق الملكية') +
+        bsTable('حقوق الملكية', 'shield-check', bsd.equity, sum(bsd.equity), 'إجمالي حقوق الملكية') +
         '<div class="card sec" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px">' +
           '<span style="font-weight:700">الأرباح المحتجزة</span><b>' + num2(bsd.retainedEarnings) + '</b></div>' +
+        '<div class="card sec" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-color:#cbb8fb">' +
+          '<span style="font-weight:700">إجمالي حقوق الملكية والأرباح المحتجزة</span><b>' + num2(eT) + '</b></div>' +
       '</div></div>' +
       '<div class="note" style="display:flex;justify-content:space-between;align-items:center;gap:10px">' +
         '<span>الأصول مقابل الخصوم + حقوق الملكية</span>' +
