@@ -2872,28 +2872,32 @@
   function navSnap() {
     var nav = document.getElementById('nav');
     if (!nav) return;
-    var items = [].slice.call(nav.querySelectorAll('.item'));
-    if (!items.length) return;
-    var nr = nav.getBoundingClientRect();
-    var cutTop = null, cutBottom = null;
-    for (var i = 0; i < items.length; i++) {
-      var r = items[i].getBoundingClientRect();
-      if (r.top < nr.top - 1 && r.bottom > nr.top + 1) { cutTop = r.top; cutBottom = r.bottom; break; }
+    for (var pass = 0; pass < 6; pass++) {
+      var items = [].slice.call(nav.querySelectorAll('.item'));
+      if (!items.length) return;
+      var nr = nav.getBoundingClientRect();
+      var cutTop = null, cutBottom = null;
+      for (var i = 0; i < items.length; i++) {
+        var r = items[i].getBoundingClientRect();
+        if (r.top < nr.top - 1 && r.bottom > nr.top + 1) { cutTop = r.top; cutBottom = r.bottom; break; }
+      }
+      if (cutTop === null) return;
+      var maxTop = nav.scrollHeight - nav.clientHeight;
+      var target = nav.scrollTop + (nr.top - cutTop);
+      if (target > maxTop) target = nav.scrollTop - (cutBottom - nr.top);
+      if (target < 0) target = 0;
+      if (Math.abs(target - nav.scrollTop) < 1) return;
+      nav.scrollTop = target;
     }
-    if (cutTop === null) return;
-    var maxTop = nav.scrollHeight - nav.clientHeight;
-    var target = nav.scrollTop + (nr.top - cutTop);
-    if (target > maxTop) target = nav.scrollTop - (cutBottom - nr.top);
-    if (target < 0) target = 0;
-    if (Math.abs(target - nav.scrollTop) < 1) return;
-    nav.scrollTop = target;
   }
   function wireNavSnap() {
-    if (wired.navsnap) return; wired.navsnap = true;
+    if (wired.navsnap) return;
     var nav = document.getElementById('nav');
-    if (!nav) return;
+    if (!nav) { setTimeout(wireNavSnap, 250); return; }
+    wired.navsnap = true;
     var t = null;
-    nav.addEventListener('scroll', function () { clearTimeout(t); t = setTimeout(navSnap, 140); }, { passive: true });
+    nav.addEventListener('scroll', function () { clearTimeout(t); t = setTimeout(navSnap, 120); }, { passive: true });
+    setTimeout(navSnap, 400);
   }
 
   document.addEventListener('click', function (e) {
