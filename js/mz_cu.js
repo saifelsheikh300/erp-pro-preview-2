@@ -127,7 +127,11 @@
 
     var colsPop = state.pop === 'cols' ? '<div class="mz-pop" style="right:auto;left:0;top:44px"><div style="padding:8px 12px;font-size:11.5px;color:#98a2b3">كل الأعمدة ظاهرة</div></div>' : '';
 
-    var fix = '<style>body.mz .mz-cu-tbl th, body.mz .mz-cu-tbl td{ width:auto !important; white-space:nowrap }</style>';
+    var fix = '<style>'
+      + 'body.mz .mz-inv .mz-cu-tbl{ width:100% !important; min-width:0 !important; table-layout:auto !important }'
+      + 'body.mz .mz-inv .mz-cu-tbl th:nth-child(n), body.mz .mz-inv .mz-cu-tbl td:nth-child(n){ width:auto !important; white-space:nowrap }'
+      + 'body.mz .mz-inv .mz-cu-tbl th:nth-child(1){ width:34% !important }'
+      + '</style>';
     app.innerHTML = fix + '<div class="e15-page mz-page mz-inv" data-mzpage="customers">' + head + kpis + tools + colsPop + table + '</div>';
 
     var inp = app.querySelector('.mz-isearch input');
