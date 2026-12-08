@@ -486,17 +486,11 @@
     var sel = ceField('تم الدفع من');
     if (!sel || sel.tagName !== 'SELECT' || sel.dataset.live) return;
     try {
-      var r = await sb.from('accounts').select('id,code,name,type');
-      var accs = (r.data || []).filter(function (a) {
-        var code = String(a.code || '');
-        var nm = String(a.name || '');
-        var isTreasury = /نقد|بنك|صندوق|خزينة/.test(nm);
-        var notTreasury = /العملاء|مدينون|المخزون|العهدة|موردون|دائنون/.test(nm);
-        return isTreasury && !notTreasury && /^1\./.test(code);
-      });
+      var r = await sb.from('treasury_accounts').select('id,name,type,current_balance,active');
+      var accs = (r.data || []).filter(function (a) { return a.active !== false; });
       if (!accs.length) return;
       sel.innerHTML = '<option value="">اختر الحساب...</option>' + accs.map(function (a) {
-        return '<option value="' + a.id + '">' + txt((a.code ? a.code + ' — ' : '') + (a.name || '')) + '</option>';
+        return '<option value="' + a.id + '">' + txt((a.name || '') + (a.type ? ' — ' + a.type : '')) + '</option>';
       }).join('');
       sel.dataset.live = '1';
     } catch (e) { try { console.error('[ERP] treasury: ' + (e && e.message ? e.message : e)); } catch (_) {} }
