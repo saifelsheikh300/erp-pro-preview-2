@@ -2875,15 +2875,18 @@
     var items = [].slice.call(nav.querySelectorAll('.item'));
     if (!items.length) return;
     var nr = nav.getBoundingClientRect();
-    var cutTop = null;
+    var cutTop = null, cutBottom = null;
     for (var i = 0; i < items.length; i++) {
       var r = items[i].getBoundingClientRect();
-      if (r.top < nr.top - 1 && r.bottom > nr.top + 1) { cutTop = r.top; break; }
+      if (r.top < nr.top - 1 && r.bottom > nr.top + 1) { cutTop = r.top; cutBottom = r.bottom; break; }
     }
     if (cutTop === null) return;
-    var delta = nr.top - cutTop;
-    if (Math.abs(delta) < 1) return;
-    nav.scrollTop = nav.scrollTop + delta;
+    var maxTop = nav.scrollHeight - nav.clientHeight;
+    var target = nav.scrollTop + (nr.top - cutTop);
+    if (target > maxTop) target = nav.scrollTop - (cutBottom - nr.top);
+    if (target < 0) target = 0;
+    if (Math.abs(target - nav.scrollTop) < 1) return;
+    nav.scrollTop = target;
   }
   function wireNavSnap() {
     if (wired.navsnap) return; wired.navsnap = true;
