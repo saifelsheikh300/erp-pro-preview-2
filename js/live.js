@@ -495,7 +495,8 @@
     var key = DETAIL.key, r = DETAIL.rec || {};
     var f = DFIELDS[key] || [];
     var no = docNo(key, r);
-    var title = (DLABEL[key] ? DLABEL[key] + ' ' : '') + (no ? '<bdi dir="ltr">' + no + '</bdi>' : '');
+    var isDoc = !!GETTERS[key];
+    var title = (isDoc && DLABEL[key] ? DLABEL[key] + ' ' : '') + (no ? '<bdi dir="ltr">' + no + '</bdi>' : '');
     var cells = f.filter(function (x) { return r[x[0]] !== undefined; }).map(function (x) {
       return '<div class="field2"><label>' + x[1] + '</label><div style="font-size:12.5px;font-weight:600;padding-top:2px">' + dval(r[x[0]], x[2]) + '</div></div>';
     }).join('');
@@ -513,7 +514,7 @@
     return formHead(title, '', '') + stats +
       '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('file-text', 14) + 'بيانات السجل</div>' +
       '<div style="padding:16px"><div class="grid g3">' + (cells || '<div class="mut">لا توجد حقول معروضة</div>') + '</div></div></div>' +
-      entries + itemsTable(FULL && FULL.key === key && FULL.id === r.id ? FULL.items : null);
+      entries + (isDoc ? itemsTable(FULL && FULL.key === key && FULL.id === r.id ? FULL.items : null) : '');
   }
   function relatedEntries(no) {
     if (!no) return '';
