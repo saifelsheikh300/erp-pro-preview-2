@@ -64,6 +64,7 @@
       var company = '';
       (st.data || []).forEach(function (r) { if (/^(companyName|company_name|brandName|company)$/.test(r.key)) company = r.value; });
       window.LIVE.user = { name: (p.data && p.data.full_name) || '', company: company || '' };
+      window.__authEmail = (u.data && u.data.user && u.data.user.email) || '';
       window.__profile = p.data || null; window.__userErr = (p.error && p.error.message) || null;
     } catch (e) { console.warn('user', e); }
   }
@@ -1343,17 +1344,23 @@
   /* ---------- بوابة الدخول ---------- */
   function gate(msg) {
     if ($('#live-gate')) return;
+    var app = document.getElementById('app');
+    if (app) app.style.display = 'none';
     var el = document.createElement('div');
     el.id = 'live-gate';
     el.setAttribute('dir', 'rtl');
-    el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(15,17,26,.45);backdrop-filter:blur(2px)';
-    el.innerHTML = '<div class="card" style="width:min(380px,92vw);padding:22px;display:flex;flex-direction:column;gap:12px">' +
-      '<h3 style="margin:0">تسجيل الدخول</h3>' +
-      '<p class="mut" style="margin:0;font-size:12px">' + (msg || 'البيانات بتقرأ من حسابك. سجّل الدخول لعرضها.') + '</p>' +
-      '<label class="field"><span>اسم المستخدم</span><input id="lg-u" autocomplete="username"></label>' +
-      '<label class="field"><span>كلمة المرور</span><input id="lg-p" type="password" autocomplete="current-password"></label>' +
-      '<div id="lg-err" style="color:var(--red);font-size:12px;min-height:14px"></div>' +
-      '<button class="b p" id="lg-go">دخول</button></div>';
+    el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--side,#f7f6fb);padding:20px';
+    el.innerHTML = '<div class="card" style="width:min(392px,100%);padding:26px 24px;display:flex;flex-direction:column;gap:14px">' +
+      '<div style="display:flex;align-items:center;gap:11px">' +
+        '<span style="width:40px;height:40px;border-radius:12px;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none">ERP</span>' +
+        '<div><div style="font-size:15px;font-weight:700">تسجيل الدخول</div>' +
+        '<div class="mut" style="font-size:11px">' + (msg || 'ادخل ببيانات حسابك لعرض بيانات شركتك.') + '</div></div>' +
+      '</div>' +
+      '<label class="field2"><span>اسم المستخدم</span><input id="lg-u" autocomplete="username" placeholder="saif"></label>' +
+      '<label class="field2"><span>كلمة المرور</span><input id="lg-p" type="password" autocomplete="current-password" placeholder="••••••••"></label>' +
+      '<div id="lg-err" style="color:var(--red);font-size:11px;min-height:14px"></div>' +
+      '<button class="b p" id="lg-go" style="height:36px">دخول</button>' +
+      '<div class="mut" style="font-size:10px;text-align:center">البيانات بتقرأ من حسابك على السيرفر</div></div>';
     document.body.appendChild(el);
     $('#lg-go').onclick = async function () {
       var u = $('#lg-u').value.trim(), p = $('#lg-p').value;
@@ -1366,7 +1373,9 @@
         if (!lk.error && lk.data) r = await sb.auth.signInWithPassword({ email: lk.data, password: p });
       }
       if (r.error) { $('#lg-err').textContent = 'اليوزر أو كلمة المرور غلط'; $('#lg-go').disabled = false; return; }
-      el.remove(); boot();
+      el.remove();
+      if (app) app.style.display = '';
+      boot();
     };
     $('#lg-p').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#lg-go').click(); });
   }
@@ -1382,6 +1391,7 @@
       buildData();
       applyLists();
       wireActions();
+      wireAccount();
       wirePeriod();
       rerender();
       window.__liveOk = true;
@@ -2240,6 +2250,77 @@
     e.preventDefault(); e.stopPropagation();
     openRoute(c.getAttribute('data-empty-cta'));
   }, true);
+
+  /* ---------- منيو الحساب ---------- */
+  function initialsOf(name) {
+    var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '؟';
+    var a = parts[0].charAt(0), b = parts.length > 1 ? parts[parts.length - 1].charAt(0) : '';
+    return a + b;
+  }
+  function accAvatar(size) {
+    var prof = window.__profile || {};
+    var nm = prof.full_name || (window.LIVE && window.LIVE.user && window.LIVE.user.name) || '';
+    var sz = size || 23;
+    return '<span style="width:' + sz + 'px;height:' + sz + 'px;border-radius:50%;background:var(--on);color:var(--pri);display:inline-flex;align-items:center;justify-content:center;font-size:' + Math.round(sz * 0.42) + 'px;font-weight:700;flex:none">' + initialsOf(nm) + '</span>';
+  }
+  function closeAcc() { var e = document.getElementById('accpop'); if (e) e.remove(); }
+  function accMenu(anchor) {
+    var open = document.getElementById('accpop');
+    closeAcc();
+    if (open) return;
+    var prof = window.__profile || {};
+    var nm = prof.full_name || (window.LIVE && window.LIVE.user && window.LIVE.user.name) || 'مستخدم';
+    var email = window.__authEmail || (prof.username ? prof.username + '@erp-pro.local' : '');
+    var el = document.createElement('div');
+    el.id = 'accpop';
+    el.setAttribute('dir', 'rtl');
+    el.style.cssText = 'position:fixed;z-index:40;background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:0 12px 32px #1a1b2e24;padding:6px;min-width:238px';
+    el.innerHTML =
+      '<div style="display:flex;align-items:center;gap:10px;padding:9px 11px 11px">' +
+        accAvatar(34) +
+        '<div style="min-width:0"><div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + nm + '</div>' +
+        '<div class="mut" dir="ltr" style="font-size:10px;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + email + '</div></div>' +
+      '</div>' +
+      '<div class="mut" style="padding:0 11px 9px;font-size:10px">' + (prof.role ? 'الدور: ' + prof.role : '') + '</div>' +
+      '<button id="acc-out" style="display:flex;width:100%;align-items:center;gap:9px;padding:0 11px;height:32px;border-radius:7px;text-align:start;cursor:pointer;color:var(--red);font-size:11px;font-weight:600">' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>' +
+        'تسجيل الخروج</button>';
+    document.body.appendChild(el);
+    var r = anchor.getBoundingClientRect();
+    el.style.left = Math.max(8, Math.min(r.left, innerWidth - el.offsetWidth - 8)) + 'px';
+    el.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - el.offsetHeight - 8)) + 'px';
+    document.getElementById('acc-out').addEventListener('click', async function (e) {
+      e.preventDefault(); e.stopPropagation();
+      closeAcc();
+      try { await sb.auth.signOut(); } catch (_) {}
+      location.reload();
+    });
+  }
+  function wireAccount() {
+    var b = document.querySelector('header .ico[aria-label="الحساب"]');
+    if (!b || b.dataset.acc) return;
+    b.dataset.acc = '1';
+    var prof = window.__profile || {};
+    var nm = prof.full_name || (window.LIVE && window.LIVE.user && window.LIVE.user.name) || '';
+    if (nm) {
+      b.removeAttribute('data-icon');
+      b.innerHTML = accAvatar(23);
+      b.style.padding = '0';
+    }
+    b.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      accMenu(b);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var p = document.getElementById('accpop');
+    if (!p) return;
+    if (p.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('[aria-label="الحساب"]')) return;
+    closeAcc();
+  }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAcc(); });
 
   window.__live = live;
   window.__gate = gate;
