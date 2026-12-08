@@ -1123,10 +1123,12 @@
       var sel = tr.querySelector('[data-item]');
       var v = sel ? sel.value : '';
       if (!v) return;
+      var pr = Number((tr.querySelector('input[data-price]') || {}).value || 0);
       lines.push({
         variant_id: v,
         qty: Number((tr.querySelector('input[data-qty]') || {}).value || 0),
-        unit_price: Number((tr.querySelector('input[data-price]') || {}).value || 0),
+        price: pr,
+        unit_price: pr,
         discount: 0
       });
     });
