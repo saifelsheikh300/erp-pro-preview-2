@@ -76,10 +76,13 @@
       q('purchase_receipts', { order: 'id' }),
       q('products', { order: 'id', limit: 5000 }),
       q('accounts', { order: 'code', asc: true, limit: 500 }),
-      q('journal_lines', { order: 'id', limit: 5000 })
+      q('journal_lines', { order: 'id', limit: 5000 }),
+      q('journal_headers', { order: 'entry_date', limit: 5000 })
     ]);
     live.customers = res[0]; live.suppliers = res[1]; live.invoices = res[2]; live.pos = res[3];
-    live.pinv = res[4]; live.receipts = res[5]; live.products = res[6]; live.accounts = res[7]; live.jl = res[8];
+    live.pinv = res[4]; live.receipts = res[5]; live.products = res[6]; live.accounts = res[7]; live.jl = res[8]; live.jh = res[9] || [];
+    live.headerDate = {};
+    live.jh.forEach(function (h) { live.headerDate[h.id] = h.entry_date; });
     live.suppliersById = {};
     try {
       var all = await sb.from('suppliers').select('id,name');
@@ -95,10 +98,46 @@
     return { dr: dr, cr: cr };
   }
 
+
+  var PERIOD = { kind: 'year', label: 'هذا العام', from: null, to: null };
+  function rangeFor(kind) {
+    var now = new Date(), y = now.getFullYear();
+    if (kind === 'month') return { from: new Date(y, now.getMonth(), 1), to: new Date(y, now.getMonth() + 1, 0, 23, 59, 59) };
+    if (kind === 'quarter') { var q = Math.floor(now.getMonth() / 3); return { from: new Date(y, q * 3, 1), to: new Date(y, q * 3 + 3, 0, 23, 59, 59) }; }
+    if (kind === 'year') return { from: new Date(y, 0, 1), to: new Date(y, 11, 31, 23, 59, 59) };
+    return { from: null, to: null };
+  }
+  function inRange(ds) {
+    if (!ds) return true;
+    var d = new Date(ds);
+    if (isNaN(d)) return true;
+    if (PERIOD.from && d < PERIOD.from) return false;
+    if (PERIOD.to && d > PERIOD.to) return false;
+    return true;
+  }
+  function ledgerIn(type, codePrefix) {
+    var ids = {};
+    (live.accounts || []).forEach(function (a) {
+      if (a.type !== type) return;
+      if (codePrefix && String(a.code || '').indexOf(codePrefix) !== 0) return;
+      ids[a.id] = true;
+    });
+    var dr = 0, cr = 0;
+    (live.jl || []).forEach(function (l) {
+      if (!ids[l.account_id]) return;
+      if (!inRange(live.headerDate[l.header_id])) return;
+      dr += Number(l.debit || 0); cr += Number(l.credit || 0);
+    });
+    return { dr: dr, cr: cr };
+  }
+
   function buildData() {
     var D = window.LIVE;
-    var rev = ledgerBy('إيرادات'), exp = ledgerBy('مصروفات');
-    var revenue = rev.cr - rev.dr, expenses = exp.dr - exp.cr;
+    var rev = ledgerIn('إيرادات'), cogsL = ledgerIn('مصروفات', '5.001'), expAll = ledgerIn('مصروفات');
+    var revenue = rev.cr - rev.dr;
+    var cogs = cogsL.dr - cogsL.cr;
+    var expenses = (expAll.dr - expAll.cr) - cogs;
+    if (expenses < 0) expenses = 0;
     var today = new Date(); today.setHours(0, 0, 0, 0);
     var openInv = live.invoices.filter(function (i) { return (i.doc_status || '') !== 'voided'; });
     var receivables = openInv.reduce(function (s, i) { return s + Math.max(0, Number(i.remaining || 0)); }, 0);
@@ -114,9 +153,9 @@
     var draftBuy = live.pos.filter(function (p) { return p.doc_status === 'draft'; }).length;
 
     Object.assign(D, {
-      sales: series(openInv, 'invoice_date', 'total'),
-      purchases: series(live.pinv, 'invoice_date', 'total_base'),
-      fin: { sales: Math.round(revenue), cogs: 0, opex: Math.round(expenses) },
+      sales: series(openInv.filter(function (i) { return inRange(i.invoice_date); }), 'invoice_date', 'total'),
+      purchases: series(live.pinv.filter(function (p) { return inRange(p.invoice_date); }), 'invoice_date', 'total_base'),
+      fin: { sales: Math.round(revenue), cogs: Math.round(cogs), opex: Math.round(expenses) },
       counts: {
         customers: live.customers.length, suppliers: live.suppliers.length,
         items: live.products.length, draftSales: draftSales, draftBuy: draftBuy,
@@ -256,6 +295,39 @@
     document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
+
+  function wirePeriod() {
+    var seg = document.getElementById('seg');
+    if (!seg || seg.dataset.wired) return;
+    seg.dataset.wired = '1';
+    [].slice.call(seg.querySelectorAll('button')).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = (b.textContent || '').trim();
+        var kind = t.indexOf('شهر') >= 0 ? 'month' : t.indexOf('ربع') >= 0 ? 'quarter' : t.indexOf('عام') >= 0 ? 'year' : 'custom';
+        if (kind === 'custom') { askCustom(b); return; }
+        var r = rangeFor(kind);
+        PERIOD = { kind: kind, label: t, from: r.from, to: r.to };
+        buildData(); rerender();
+        toast('الفترة: ' + t);
+      });
+    });
+  }
+  function askCustom(b) {
+    var html = '<div class="ttl">فترة مخصصة</div>' +
+      '<label class="field"><span>من تاريخ</span><input type="date" id="pf-from"></label>' +
+      '<label class="field"><span>إلى تاريخ</span><input type="date" id="pf-to"></label>' +
+      '<button class="b p" id="pf-go" style="width:100%">تطبيق</button>';
+    popover(b, html);
+    var go = document.getElementById('pf-go');
+    if (go) go.onclick = function () {
+      var f = document.getElementById('pf-from').value, t = document.getElementById('pf-to').value;
+      if (!f || !t) { toast('اختار التاريخين'); return; }
+      PERIOD = { kind: 'custom', label: 'مخصص', from: new Date(f + 'T00:00:00'), to: new Date(t + 'T23:59:59') };
+      buildData(); rerender();
+      toast('الفترة: من ' + f + ' إلى ' + t);
+    };
+  }
+
   function wireActions() {
     if (typeof ACT === 'undefined') return;
     ACT.export = function () {
@@ -341,6 +413,7 @@
       buildData();
       applyLists();
       wireActions();
+      wirePeriod();
       rerender();
       window.__liveOk = true;
     } catch (e) {
