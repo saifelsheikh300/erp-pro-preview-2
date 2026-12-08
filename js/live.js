@@ -2308,6 +2308,12 @@
     closeAcc();
   }, true);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAcc(); });
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (!t || !t.getAttribute) return;
+    var q = t.getAttribute('data-pos-qty');
+    if (q !== null) { var i = Number(q); if (POS.cart[i]) { POS.cart[i].qty = Number(t.value || 0) || 0; posCartRender(); } return; }
+    if (t.id === 'sale-disc') posCartRender();
+  }, true);
 
   /* ================= شاشات المحاسبة: ميزان المراجعة / قائمة الدخل / الميزانية العمومية ================= */
   var ACC = { tb: null, is: null, bs: null };
@@ -2525,7 +2531,114 @@
     PAGES['pos-terminals'] = { t: 'أجهزة نقاط البيع', sec: 'نقاط البيع', html: posTermHtml };
     PAGES['pos-products'] = { t: 'أصناف نقاط البيع', sec: 'نقاط البيع', html: posProdHtml };
     PAGES['pos-sessions'] = { t: 'ورديات الكاشير', sec: 'نقاط البيع', html: posSessHtml };
+    PAGES['pos-sale'] = { t: 'شاشة البيع', sec: 'نقاط البيع', html: posSaleHtml };
     PAGES['pos-invoices'] = { t: 'فواتير نقاط البيع', sec: 'نقاط البيع', html: posInvHtml };
+
+  /* ---------- شاشة البيع بالكارت ---------- */
+  POS.cart = [];
+  function posSaleHtml() {
+    setTimeout(function () { posSaleSearch(); }, 30);
+    return accHead('شاشة البيع', 'ابحث بالاسم أو امسح الباركود، ضيف للسلة، واقفل الفاتورة',
+        btn('تفريغ السلة', 'rotate-ccw', 'g', 'data-pos-cart="clear"')) +
+      '<div class="stats" id="sale-stats">' +
+        accStat('boxes', 'violet', '0', 'أصناف في السلة') +
+        accStat('banknote', 'green', '0', 'الإجمالي') +
+        accStat('circle-check', 'blue', '0', 'الصافي') +
+      '</div>' +
+      '<div class="card"><div class="cardhead">' + icon('search', 14) + 'الأصناف<span class="mut" id="sale-cnt" style="margin-inline-start:auto;font-weight:400"></span></div>' +
+        '<div style="display:flex;gap:8px;padding:0 18px 12px;flex-wrap:wrap">' +
+          '<input class="in" id="sale-q" placeholder="ابحث بالاسم أو الكود" style="flex:1;min-width:200px" />' +
+          '<input class="in" id="sale-bc" placeholder="امسح الباركود" style="width:190px" dir="ltr" />' +
+          '<button class="btn g" data-pos-sale="search">' + icon('search', 14) + 'بحث</button>' +
+        '</div>' +
+        '<div id="sale-list"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>' +
+      '<div class="card"><div class="cardhead">' + icon('shopping-bag', 14) + 'السلة<span class="mut" id="cart-cnt" style="margin-inline-start:auto;font-weight:400"></span></div>' +
+        '<div id="cart-body"><div style="padding:18px;color:var(--mut)">السلة فاضية — ضيف صنف من فوق.</div></div>' +
+        '<div style="display:flex;gap:10px;padding:14px 18px;flex-wrap:wrap;align-items:end;border-top:1px solid var(--line)">' +
+          '<div style="min-width:130px"><div class="mut" style="font-size:11px;margin-bottom:4px">الخصم</div><input class="in" id="sale-disc" value="0" dir="ltr" style="width:130px" /></div>' +
+          '<div style="min-width:150px"><div class="mut" style="font-size:11px;margin-bottom:4px">طريقة الدفع</div><select class="in" id="sale-pay" style="width:150px"><option value="كاش">كاش</option><option value="آجل">آجل</option></select></div>' +
+          '<div style="min-width:180px;flex:1"><div class="mut" style="font-size:11px;margin-bottom:4px">اسم العميل (اختياري)</div><input class="in" id="sale-cust" placeholder="عميل نقدي" style="width:100%" /></div>' +
+          '<button class="btn" data-pos-sale="submit" style="height:32px">' + icon('circle-check', 14) + 'إتمام البيع</button>' +
+        '</div>' +
+        '<div id="sale-msg" style="padding:0 18px 14px"></div></div>';
+  }
+  async function posSaleSearch() {
+    var box = document.getElementById('sale-list'); if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var q = (document.getElementById('sale-q') || {}).value || '';
+    var bc = (document.getElementById('sale-bc') || {}).value || '';
+    var res;
+    try { res = await posCtx().rpc('rpc_pos_products_list', { p_search: q || null, p_barcode: bc || null, p_page: 1, p_size: 100 }); }
+    catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل الأصناف، جرّب تاني'); return; }
+    if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل الأصناف، جرّب تاني'); return; }
+    var rows = (res.data && res.data.rows) || [];
+    var cnt = document.getElementById('sale-cnt'); if (cnt) cnt.textContent = rows.length + ' صنف';
+    if (!rows.length) { box.innerHTML = accEmpty('boxes', 'لا توجد سجلات', 'مفيش أصناف مطابقة للبحث.'); return; }
+    var body = rows.map(function (x, i) {
+      return '<tr><td style="white-space:normal;height:auto;line-height:1.45;padding:6px 14px"><b>' + txt(x.name) + '</b>' + (x.label ? '<div class="mut" style="font-size:12px">' + txt(x.label) + '</div>' : '') + '</td>' +
+        '<td class="k"><bdi dir="ltr">' + txt(x.variantCode || x.productCode || '—') + '</bdi></td>' +
+        '<td><b>' + num2(x.price) + '</b></td>' +
+        '<td>' + (Number(x.quantity || 0) > 0 ? tg(num2(x.quantity), 'green') : tg('0', 'red')) + '</td>' +
+        '<td>' + txt(x.uom || '—') + '</td>' +
+        '<td><button class="btn g" data-pos-add="' + i + '" style="height:26px;padding:0 10px">' + icon('plus', 12) + 'ضيف</button></td></tr>';
+    }).join('');
+    POS.prod = rows;
+    box.innerHTML = '<div class="tw" style="margin:0;max-height:300px"><table style="min-width:820px;width:100%"><thead><tr>' +
+      '<th style="min-width:260px">الصنف</th><th>الكود</th><th>السعر</th><th>المتاح</th><th>الوحدة</th><th></th>' +
+      '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+  function posCartRender() {
+    var box = document.getElementById('cart-body'); if (!box) return;
+    var sub = POS.cart.reduce(function (a, x) { return a + (Number(x.qty || 0) * Number(x.price || 0)); }, 0);
+    var discEl = document.getElementById('sale-disc');
+    var disc = Number((discEl && discEl.value) || 0) || 0;
+    var net = sub - disc;
+    var st = document.getElementById('sale-stats');
+    if (st) st.innerHTML =
+      accStat('boxes', 'violet', String(POS.cart.length), 'أصناف في السلة') +
+      accStat('banknote', 'green', num2(sub), 'الإجمالي') +
+      accStat('circle-check', 'blue', num2(net), 'الصافي');
+    var cc = document.getElementById('cart-cnt'); if (cc) cc.textContent = POS.cart.length + ' صنف';
+    if (!POS.cart.length) { box.innerHTML = '<div style="padding:18px;color:var(--mut)">السلة فاضية — ضيف صنف من فوق.</div>'; return; }
+    var body = POS.cart.map(function (x, i) {
+      return '<tr><td style="white-space:normal;height:auto;line-height:1.45;padding:6px 14px"><b>' + txt(x.name) + '</b></td>' +
+        '<td class="k"><bdi dir="ltr">' + txt(x.variant_code) + '</bdi></td>' +
+        '<td><input class="in" data-pos-qty="' + i + '" value="' + x.qty + '" dir="ltr" style="width:70px" /></td>' +
+        '<td>' + num2(x.price) + '</td>' +
+        '<td><b>' + num2(Number(x.qty || 0) * Number(x.price || 0)) + '</b></td>' +
+        '<td><button class="btn g" data-pos-del="' + i + '" style="height:26px;padding:0 10px">' + icon('trash-2', 12) + 'حذف</button></td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:820px;width:100%"><thead><tr>' +
+      '<th style="min-width:240px">الصنف</th><th>الكود</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th><th></th>' +
+      '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+  function posCartAdd(i) {
+    var p = (POS.prod || [])[i]; if (!p) return;
+    var code = p.variantCode || p.productCode;
+    var hit = POS.cart.filter(function (x) { return x.variant_code === code; })[0];
+    if (hit) hit.qty = Number(hit.qty || 0) + 1;
+    else POS.cart.push({ variant_code: code, name: p.name, price: Number(p.price || 0), qty: 1, uom: p.uom || null });
+    posCartRender();
+  }
+  async function posSubmit() {
+    var msg = document.getElementById('sale-msg');
+    if (!POS.cart.length) { if (msg) msg.innerHTML = '<div style="color:var(--red);font-size:12px">السلة فاضية — ضيف صنف الأول.</div>'; return; }
+    var items = POS.cart.map(function (x) { return { variant_code: x.variant_code, qty: Number(x.qty || 0), price: Number(x.price || 0), uom: x.uom }; });
+    var disc = Number((document.getElementById('sale-disc') || {}).value || 0) || 0;
+    var pay = (document.getElementById('sale-pay') || {}).value || 'كاش';
+    var cust = (document.getElementById('sale-cust') || {}).value || null;
+    var cfg = await posSettingsGet();
+    var prm = { p_items: items, p_payment_method: pay, p_discount: disc, p_customer_name: cust,
+      p_customer_phone: null, p_customer_id: null, p_warehouse_id: cfg.defaultWarehouseId || cfg.pos_default_warehouse_id || null, p_sale_date: null };
+    if (msg) msg.innerHTML = '<div class="mut" style="font-size:12px">جارٍ الحفظ…</div>';
+    var res;
+    try { res = await posCtx().rpc('rpc_pos_sale', prm); }
+    catch (e) { if (msg) msg.innerHTML = '<div style="color:var(--red);font-size:12px">' + arErr(e, 'فشل حفظ الفاتورة') + '</div>'; return; }
+    if (res.error) { if (msg) msg.innerHTML = '<div style="color:var(--red);font-size:12px">' + arErr(res.error, 'فشل حفظ الفاتورة') + '</div>'; return; }
+    var d = res.data || {};
+    if (msg) msg.innerHTML = '<div style="color:var(--green,#15803d);font-size:13px">تم حفظ الفاتورة <b>' + txt(d.saleNumber) + '</b> — الإجمالي ' + num2(d.total) + ' · وردية ' + txt(d.shiftNo) + '</div>';
+    POS.cart = []; posCartRender();
+  }
     PAGES['pos-merges'] = { t: 'سجل دمج الفواتير', sec: 'نقاط البيع', html: posMergeHtml };
     PAGES['pos-settings'] = { t: 'إعدادات نقاط البيع', sec: 'نقاط البيع', html: posSetHtml };
 
@@ -2542,7 +2655,7 @@
 
   function posInvHtml() {
     setTimeout(posInvLoad, 30);
-    return accHead('فواتير نقاط البيع', 'الفواتير الصادرة من أجهزة نقاط البيع — من الداتابيز مباشرة',
+    return accHead('فواتير نقاط البيع', 'الفواتير الصادرة من نقاط البيع (المصدر: محل) — القايمة عامة ومفلترة في الواجهة',
         btn('تحديث', 'rotate-ccw', 'g', 'data-pos-refresh="inv"')) +
       '<div class="stats" id="inv-stats">' +
         accStat('file-chart-column', 'violet', '—', 'عدد الفواتير') +
@@ -2556,14 +2669,12 @@
   async function posInvLoad() {
     var box = document.getElementById('inv-body'); if (!box) return;
     box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
-    var cfg = await posSettingsGet();
-    var prefix = String(cfg.pos_invoice_prefix || cfg.invoicePrefix || 'POS');
     var res;
-    try { res = await posCtx().rpc('rpc_invoices_list', { p_page: 1, p_size: 200 }); }
+    try { res = await posCtx().rpc('rpc_sales_list', { p_page: 1, p_size: 200 }); }
     catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل فواتير نقاط البيع، جرّب تاني'); return; }
     if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل فواتير نقاط البيع، جرّب تاني'); return; }
     var d = res.data || {}, all = d.rows || [];
-    var rows = all.filter(function (x) { return String(pick(x, ['number', 'invoiceNumber', 'invoice_no', 'doc_no', 'code']) || '').toUpperCase().indexOf(prefix.toUpperCase()) === 0; });
+    var rows = all.filter(function (x) { return String(pick(x, ['source', 'channel', 'origin']) || '').indexOf('محل') >= 0; });
     POS.inv = rows;
     var sum = function (k) { return rows.reduce(function (a, x) { return a + Number(pick(x, k) || 0); }, 0); };
     var tot = sum(['total', 'grandTotal', 'grand_total', 'net_total']);
@@ -2575,9 +2686,9 @@
       accStat('banknote', 'green', num2(tot), 'الإجمالي') +
       accStat('circle-check', 'blue', num2(paid), 'المدفوع') +
       accStat('triangle-alert', 'orange', num2(rem), 'المتبقي');
-    var cnt = document.getElementById('inv-count'); if (cnt) cnt.textContent = rows.length + ' فاتورة · بادئة ' + prefix;
+    var cnt = document.getElementById('inv-count'); if (cnt) cnt.textContent = rows.length + ' فاتورة من ' + all.length + ' (القايمة عامة — مفلترة على المصدر «محل»)';
     if (!rows.length) {
-      box.innerHTML = accEmpty('file-chart-column', 'لا توجد سجلات', 'مفيش فواتير نقاط بيع لسه. أول فاتورة تت باعت من شاشة البيع تظهر هنا.');
+      box.innerHTML = accEmpty('file-chart-column', 'لا توجد سجلات', 'مفيش فواتير نقاط بيع لسه. أول فاتورة تتباع من شاشة البيع تظهر هنا.');
       return;
     }
     var body = rows.map(function (x) {
@@ -2634,7 +2745,7 @@
 
   /* ================= شاشات نقاط البيع: الأجهزة / الأصناف / الورديات ================= */
   var POS = { term: null, prod: null, sess: null };
-  var POS_ROUTES = { 'شاشة البيع': 'pos-products', 'فتح نقطة البيع': 'pos-terminals', 'إقفال نقطة البيع': 'pos-sessions',
+  var POS_ROUTES = { 'شاشة البيع': 'pos-sale', 'فتح نقطة البيع': 'pos-terminals', 'إقفال نقطة البيع': 'pos-sessions',
     'فواتير نقاط البيع': 'pos-invoices', 'سجل دمج الفواتير': 'pos-merges', 'إعدادات نقاط البيع': 'pos-settings' };
 
   function posDT(v) {
@@ -2807,6 +2918,20 @@
     }
     document.addEventListener('click', function (e) {
       var t = e.target;
+      if (t && t.closest) {
+        var sv = t.closest('[data-pos-sale]');
+        if (sv) {
+          e.preventDefault(); e.stopPropagation();
+          if (sv.getAttribute('data-pos-sale') === 'search') posSaleSearch(); else posSubmit();
+          return;
+        }
+        var ad = t.closest('[data-pos-add]');
+        if (ad) { e.preventDefault(); e.stopPropagation(); posCartAdd(Number(ad.getAttribute('data-pos-add'))); return; }
+        var dl = t.closest('[data-pos-del]');
+        if (dl) { e.preventDefault(); e.stopPropagation(); POS.cart.splice(Number(dl.getAttribute('data-pos-del')), 1); posCartRender(); return; }
+        var cl2 = t.closest('[data-pos-cart]');
+        if (cl2) { e.preventDefault(); e.stopPropagation(); POS.cart = []; posCartRender(); return; }
+      }
       if (!t || !t.closest) return;
       var rf = t.closest('[data-acc-refresh]');
       if (rf) {
