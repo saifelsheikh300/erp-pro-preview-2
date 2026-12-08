@@ -1,8 +1,8 @@
-/* mz_dash.js v3 — dashboard rebuilt on Saif's prototype, figures read live from Supabase (read-only). */
+/* mz_dash.js v5 — dashboard rebuilt on Saif's prototype, figures read live from Supabase (read-only). */
 (function () {
   var E = window.ERP15 || window.E; if (!E) return;
   var P = 'this_month';
-  var PERIODS = [['this_month', 'هذا الشهر'], ['this_week', 'هذا الأسبوع'], ['this_year', 'هذا العام'], ['custom', 'مخصص']];
+  var PERIODS = [['this_month', 'هذا الشهر'], ['this_week', 'هذا الأسبوع'], ['this_year', 'هذا العام'], ['all', 'كل الأوقات']];
   var M = function (v) { return (E.money ? E.money(v) : Number(v || 0).toLocaleString('en-US')); };
   var N = function (v) { return Number(v || 0).toLocaleString('en-US'); };
   var esc = E.esc || function (s) { return String(s == null ? '' : s); };
@@ -61,10 +61,10 @@
     var sum = function (arr, f) { return arr.reduce(function (s, r) { return s + (Number(f(r)) || 0); }, 0); };
 
     var revenue = sum(postedP, function (r) { return r.total; });
-    var openInv = inv.filter(function (r) { return Number(r.remaining) > 0 || String(r.status || '') !== 'مدفوعة'; });
-    var paidInv = inv.filter(function (r) { return String(r.status || '') === 'مدفوعة' || (Number(r.total) > 0 && Number(r.remaining) === 0); });
-    var overdueInv = inv.filter(function (r) { return r.due_date && new Date(r.due_date) < new Date() && Number(r.remaining) > 0; });
-    var recv = sum(inv, function (r) { return r.remaining; });
+    var openInv = inP.filter(function (r) { return Number(r.remaining) > 0 || String(r.status || '') !== 'مدفوعة'; });
+    var paidInv = inP.filter(function (r) { return String(r.status || '') === 'مدفوعة' || (Number(r.total) > 0 && Number(r.remaining) === 0); });
+    var overdueInv = inP.filter(function (r) { return r.due_date && new Date(r.due_date) < new Date() && Number(r.remaining) > 0; });
+    var recv = sum(inP, function (r) { return r.remaining; });
 
     var months = [], series = [];
     for (var k = 5; k >= 0; k--) {
@@ -97,7 +97,7 @@
       invAll: inv.length, postedN: posted.length, draftN: drafts.length,
       openN: openInv.length, paidN: paidInv.length, overdueN: overdueInv.length,
       itemsTotal: itemsTotal, custN: (custs || []).length, supN: (sups || []).length,
-      expN: (exps || []).length, poN: (pos || []).length,
+      expN: expsInPeriod.length, poN: (pos || []).filter(function (r) { return inPeriod(r.order_date || r.date || r.created_at); }).length,
       lowStockCount: Number(dash.lowStockCount) || 0,
       overdueSales: overdueSales, lowStock: lowStock, months: months, series: series
     };
