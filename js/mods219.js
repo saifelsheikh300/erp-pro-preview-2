@@ -189,7 +189,7 @@
       }
     },
     'advances': { paged: false,
-      rpc: 'rpc_employee_advances_list', t: 'السلف والأقساط', icon: 'banknote',
+      rpc: 'rpc_employee_advances_list', t: 'السلف والأقساط', icon: 'banknote', openFilter: true,
       emptyT: 'لا توجد سلف', emptyD: 'مفيش سلف مسجلة. السلفة بتتعمل من طلبات الموظفين بنوع «سلفة».',
       cols: [['advanceNo', 'رقم السلفة'], ['employeeName', 'الموظف'], ['departmentName', 'القسم'],
       ['advanceDate', 'التاريخ'], ['amount', 'المبلغ', 'money'], ['settledAmount', 'المسدد', 'money'],
@@ -207,13 +207,16 @@
       totals: [['totalAmount', 'إجمالي الخصومات', 'money']],
       addLabel: 'خصم جديد',
       links: [['السلف والأقساط', 'advances'], ['طلبات الموظفين', 'hr-requests']],
-      rowOps: [{ name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_deduction_delete', idArg: 'p_id', confirm: 'تحذف الخصم ده؟' }],
+      rowOps: [{ name: 'approve', icon: 'check', label: 'اعتماد', kind: 'rowApprove', rpc: 'rpc_hr_deduction_save', idArg: 'p_id',
+        set: { p_status: 'معتمد' }, confirm: 'تعتمد الخصم ده؟ المسير بيحسب المعتمد بس.',
+        map: { p_employee_id: 'employeeId', p_kind: 'kind', p_amount: 'amount', p_deduction_date: 'deductionDate', p_reason: 'reason', p_notes: 'notes' } },
+        { name: 'del', icon: 'circle-x', label: 'حذف', rpc: 'rpc_hr_deduction_delete', idArg: 'p_id', confirm: 'تحذف الخصم ده؟' }],
       save: {
         rpc: 'rpc_hr_deduction_save', idArg: 'p_id',
-        rowMap: { p_employee_id: 'employeeId', p_kind: 'kind', p_amount: 'amount', p_deduction_date: 'deductionDate', p_reason: 'reason', p_notes: 'notes' },
-        fields: [['p_employee_id', 'الموظف', 'select:employees', 'req'], ['p_kind', 'نوع الخصم', 'text', 'req'],
+        rowMap: { p_employee_id: 'employeeId', p_kind: 'kind', p_amount: 'amount', p_deduction_date: 'deductionDate', p_status: 'status', p_reason: 'reason', p_notes: 'notes' },
+        fields: [['p_employee_id', 'الموظف', 'select:employees', 'req'], ['p_kind', 'نوع الخصم', 'select:dedKind', 'req'],
         ['p_amount', 'المبلغ', 'num', 'req'], ['p_deduction_date', 'التاريخ', 'date'],
-        ['p_reason', 'السبب', 'area'], ['p_notes', 'ملاحظات', 'area']]
+        ['p_status', 'الحالة', 'select:dedStatus'], ['p_reason', 'السبب', 'area'], ['p_notes', 'ملاحظات', 'area']]
       }
     },
     'work-schedules': { paged: false,
@@ -444,6 +447,8 @@
   var OPTS = { projectStatus: PROJECT_STATUS, assetStatus: ASSET_STATUS, leadType: ['عميل', 'شركة', 'فرد'], leadStatus: ['جديد', 'مؤهل', 'مرفوض'],
     depMethod: ['شهري', 'دفعة نهائية'], compType: ['استحقاق', 'استقطاع'], empStatus: ['نشط', 'موقوف'], hrDecision: ['اعتماد', 'رفض'], marital: ['أعزب', 'متزوج', 'مطلق', 'أرمل'] };
   OPTS.attStatus = ATT_STATUS;
+  OPTS.dedStatus = ['مسودة', 'معتمد', 'ملغي'];
+  OPTS.dedKind = ['خصم', 'جزاء'];
   var CACHE = { customers: null, assetCats: null };
 
   var ST = {};
@@ -548,6 +553,8 @@
         '<span class="mut">من</span><input class="ctl" type="date" id="m219from" value="' + esc(s.from || '') + '" style="height:30px">' +
         '<span class="mut">إلى</span><input class="ctl" type="date" id="m219to" value="' + esc(s.to || '') + '" style="height:30px">' +
         '</div></div>' : '') +
+      (m.openFilter ? '<div class="bar2" style="margin-top:-4px"><label style="display:flex;gap:6px;align-items:center;font-size:11.5px;cursor:pointer">' +
+        '<input type="checkbox" id="m219open"' + (s.openOnly ? ' checked' : '') + '><span>السلف المفتوحة بس</span></label></div>' : '') +
       (m.yearFilter ? '<div class="bar2" style="margin-top:-4px"><div style="display:flex;gap:8px;align-items:center;font-size:11.5px">' +
         '<span class="mut">السنة</span><select class="ctl" id="m219year" style="height:30px;min-width:120px">' +
         (function () {
@@ -596,6 +603,7 @@
       else args = { p_page: s.page, p_size: s.size };
       if (s.search) args.p_search = s.search;
       if (s.status && s.status !== 'الكل') args[m.filterParam || 'p_status'] = s.status;
+      if (m.openFilter && s.openOnly) args.p_open_only = true;
       if (m.yearFilter) {
         var yv = s.year || String(new Date().getFullYear());
         if (yv !== 'all') args.p_year = Number(yv);
@@ -649,6 +657,8 @@
         s.status = b.getAttribute('data-m219st'); s.page = 1; load(key);
       });
     });
+    var opEl = document.getElementById('m219open');
+    if (opEl) opEl.addEventListener('change', function () { s.openOnly = opEl.checked; s.page = 1; load(key); });
     var yEl = document.getElementById('m219year');
     if (yEl) yEl.addEventListener('change', function () { s.year = yEl.value; load(key); });
     ['from', 'to'].forEach(function (which) {
@@ -1870,6 +1880,14 @@
         } else {
           if (op.confirm && !window.confirm(op.confirm)) return;
           var pl = {}; pl[op.idArg] = rid;
+          if (op.kind === 'rowApprove') {
+            var row = (st(k2).rows || []).filter(function (r) { return String(r.id) === String(rid); })[0] || {};
+            Object.keys(op.map || {}).forEach(function (k) {
+              var v = row[op.map[k]];
+              pl[k] = (v === undefined || v === '') ? null : v;
+            });
+            Object.keys(op.set || {}).forEach(function (k) { pl[k] = op.set[k]; });
+          }
           window.__sb.rpc(op.rpc, pl).then(function (r) {
             if (r.error) { toast(r.error.message); return; }
             toast('تم');
