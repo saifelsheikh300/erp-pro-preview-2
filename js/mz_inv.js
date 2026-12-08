@@ -127,7 +127,7 @@
     var visible = COLS.filter(function (c) { return c.on; });
     function cell(r, k) {
       var s = ST[r.status] || ST.unpaid;
-      if (k === 'customer') return '<td>' + esc(r.customer || '—') + '</td>';
+      if (k === 'customer') return '<td title="' + esc(r.customer || '') + '">' + esc(r.customer || '—') + '</td>';
       if (k === 'status') return '<td><span class="mz-chip" style="color:' + s.c + ';border-color:' + s.c + '">' + s.t + '</span></td>';
       if (k === 'channel') return '<td><span class="mz-chan">يدوي</span></td>';
       if (k === 'date') return '<td>' + dateAr(r.date) + '</td>';
@@ -201,6 +201,13 @@
       });
     })();
 
+    app.querySelectorAll('.mz-inv-tbl tbody tr').forEach(function (tr) {
+      tr.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('.column-resizer')) return;
+        var id = tr.getAttribute('data-id');
+        if (E.mzInvoiceForm) E.mzInvoiceForm(id);
+      });
+    });
     app.querySelectorAll('.mz-ftab').forEach(function (b) {
       b.addEventListener('click', function () { state.tab = state.tab === b.getAttribute('data-tab') ? '' : b.getAttribute('data-tab'); state.pop = ''; E.mzInvoices(); });
     });
