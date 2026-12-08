@@ -82,12 +82,17 @@
       return [a.productName, Number(a.quantity) || 0, Number(a.reorderPoint) || 0];
     });
 
+    var expsInPeriod = (exps || []).filter(function (r) { return inPeriod(r.date || r.expense_date || r.created_at); });
+    var opex = expsInPeriod.reduce(function (s, r) { return s + (Number(r.amount || r.total || 0)); }, 0);
+    var cogs = postedP.length > 0 ? null : 0;          // no cost source per line yet: unknown once invoices post
+    var gross = (cogs === null) ? null : revenue - cogs;
+    var net = (gross === null) ? null : gross - opex;
+
     return {
       at: new Date(),
-      revenue: revenue, cogs: Number(dash.expenses && dash.expenses.cogs) || 0,
-      gross: Number(dash.profit && dash.profit.grossProfit) || 0,
-      opex: Number(dash.expenses && dash.expenses.total) || 0,
-      net: Number(dash.profit && dash.profit.netProfit) || 0,
+      revenue: revenue, cogs: cogs, gross: gross, opex: opex, net: net,
+      allTimeCogs: Number(dash.expenses && dash.expenses.cogs) || 0,
+      allTimeNet: Number(dash.profit && dash.profit.netProfit) || 0,
       receivables: Number(dash.receivables) || 0, payables: Number(dash.payables) || 0,
       invAll: inv.length, postedN: posted.length, draftN: drafts.length,
       openN: openInv.length, paidN: paidInv.length, overdueN: overdueInv.length,
@@ -157,6 +162,7 @@
 
     var noPosted = D.postedN === 0;
     var note = function (t) { return '<div class="under"><em>' + t + '</em></div>'; };
+    var money = function (v) { return (v === null || v === undefined) ? '—' : M(v); };
     var liveBadge = '<span class="pill" style="display:inline-flex;align-items:center;gap:5px">' + ic('db', 11) + 'بيانات مباشرة من قاعدة البيانات · ' + D.at.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + '</span>';
 
     var html = '<div class="mz-dash">'
@@ -176,22 +182,22 @@
       + kpi('أصناف تحت حد الطلب', N(D.lowStockCount), D.lowStockCount ? 'تحتاج إعادة شراء' : 'المخزون فوق الحد')
       + kpi('أوامر شراء', N(D.poN), D.poN ? 'أوامر مسجلة' : 'لا توجد أوامر بعد')
       + '</div>'
-      + '<div class="card"><div class="cardhead">' + ic('chart', 16) + 'الملخص المالي لمالك الشركة' + liveBadge + '</div>'
+      + '<div class="card"><div class="cardhead">' + ic('chart', 16) + 'الملخص المالي لمالك الشركة' + '<span class="pill">' + (P === 'this_month' ? 'هذا الشهر' : (P === 'this_week' ? 'آخر 7 أيام' : (P === 'this_year' ? 'هذا العام' : 'كل الأوقات'))) + '</span>' + liveBadge + '</div>'
       + '<div class="flow">'
       + '<div class="card fin"><div class="top"><span>إجمالي المبيعات</span><span class="chip">' + ic('up', 13) + '</span></div><div class="val">' + M(D.revenue) + '</div>'
         + (noPosted ? note('لا توجد فواتير مُرحّلة بعد (' + D.draftN + ' مسودة)') : '') + '</div>'
-      + '<div class="card fin"><div class="top"><span>تكلفة البضاعة المباعة</span><span class="chip">' + ic('down', 13) + '</span></div><div class="val">' + M(D.cogs) + '</div>'
-        + (D.cogs ? '' : note('لا توجد مبيعات مُرحّلة بعد')) + '</div>'
-      + '<div class="card fin"><div class="top"><span>مجمل الربح</span><span class="chip">' + ic('pct', 13) + '</span></div><div class="val">' + M(D.gross) + '</div>'
-        + (D.gross ? '' : note('لا توجد مبيعات مُرحّلة بعد')) + '</div>'
+      + '<div class="card fin"><div class="top"><span>تكلفة البضاعة المباعة</span><span class="chip">' + ic('down', 13) + '</span></div><div class="val">' + money(D.cogs) + '</div>'
+        + (D.cogs === null ? note('لا تتوفر بيانات تكلفة للفترة') : (D.cogs ? '' : note('لا توجد مبيعات مُرحّلة بعد'))) + '</div>'
+      + '<div class="card fin"><div class="top"><span>مجمل الربح</span><span class="chip">' + ic('pct', 13) + '</span></div><div class="val">' + money(D.gross) + '</div>'
+        + (D.gross === null ? note('يحتاج بيانات تكلفة للفترة') : (D.gross ? '' : note('لا توجد مبيعات مُرحّلة بعد'))) + '</div>'
       + '<div class="card fin"><div class="top"><span>المصروفات التشغيلية</span><span class="chip">' + ic('wallet', 13) + '</span></div><div class="val">' + M(D.opex) + '</div>'
-        + (D.expN ? '' : note('لا توجد مصروفات مسجلة بعد')) + '</div>'
+        + (D.opex ? '' : note('لا توجد مصروفات مسجلة بعد')) + '</div>'
       + '</div>'
-      + '<div class="card net"><span class="mut">صافي الربح</span><b>' + M(D.net) + '</b></div></div>'
+      + '<div class="card net"><span class="mut">صافي الربح</span><b>' + money(D.net) + '</b></div></div>'
       + '<div class="grid g4">'
       + kpi('الإيرادات', M(D.revenue), 'فواتير مُرحّلة')
       + kpi('المصروفات', M(D.opex), D.expN ? 'خلال الفترة' : 'لا توجد مصروفات مسجلة')
-      + kpi('صافي الدخل', M(D.net), 'من قاعدة البيانات')
+      + kpi('صافي الدخل', money(D.net), D.net === null ? 'يحتاج بيانات التكلفة' : 'من قاعدة البيانات')
       + kpi('فواتير مفتوحة', N(D.openN), 'تحتاج تحصيل')
       + kpi('فواتير مسددة', N(D.paidN), 'مسددة بالكامل')
       + kpi('فواتير متأخرة', N(D.overdueN), 'تجاوزت الاستحقاق')
