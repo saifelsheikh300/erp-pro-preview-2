@@ -234,15 +234,6 @@
       tr.addEventListener('click', function (e) {
         if (e.target.closest && e.target.closest('.column-resizer')) return;
         var id = tr.getAttribute('data-id');
-        var isLive = (LIVE || []).some(function (x) { return String(x.id) === String(id); });
-        if (isLive) {
-          var n = document.createElement('div');
-          n.setAttribute('style', 'position:sticky;top:0;z-index:9;margin:0 0 10px;padding:10px 14px;border:1px solid #fcd34d;background:#fffbeb;color:#92400e;border-radius:8px;font-size:12.5px');
-          n.textContent = 'الفاتورة ' + (tr.innerText.split('\t')[1] || '') + ' من قاعدة البيانات. شاشة عرض وتعديل الفاتورة الحية لسه مش متوصّلة — ولن نفتح نموذجاً ببيانات تجريبية بدالها.';
-          var host = document.querySelector('.mz-inv-head');
-          if (host && host.parentNode) host.parentNode.insertBefore(n, host.nextSibling);
-          return;
-        }
         if (E.mzInvoiceForm) E.mzInvoiceForm(id);
       });
     });
