@@ -137,3 +137,13 @@ body.drawer-open #mzOverlay{display:block !important; opacity:1 !important; poin
   body.mz .mz-dash .hero{ gap:10px !important }
   body.mz .mz-dash .hero .quick{ flex:0 0 calc(50% - 6px) !important; width:calc(50% - 6px) !important; min-width:0 !important }
 }
+
+/* v15 — hero as a grid on tablet and phone: two quick actions per row, guaranteed */
+@media (max-width:1100px){
+  body.mz .mz-dash .hero{ display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:10px !important; align-items:stretch !important }
+  body.mz .mz-dash .hero > div:first-child{ grid-column:1 / -1 !important; width:auto !important }
+  body.mz .mz-dash .hero .quick{ width:auto !important; min-width:0 !important; flex:none !important }
+}
+@media (max-width:360px){
+  body.mz .mz-dash .hero{ grid-template-columns:minmax(0,1fr) !important }
+}
