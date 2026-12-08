@@ -220,7 +220,7 @@
       L.invoices.rows = function () {
         return live.invoices.map(function (i) {
           return ['<bdi dir="ltr">' + txt(i.invoice_number) + '</bdi>', nameCell(i.customer_name, i.customer_phone),
-            invStatus(i), '—', d(i.invoice_date), d(i.due_date), m(i.total), m(i.remaining)];
+            invStatus(i), '—', d(i.invoice_date), d(i.due_date), m(i.total), m(i.net_remaining != null ? i.net_remaining : i.remaining)];
         });
       };
       var open = live.invoices.filter(function (i) { return (i.doc_status || '') !== 'voided'; });
@@ -234,6 +234,7 @@
     }
 
     if (L['purchase-orders']) {
+      L['purchase-orders'].addTo = 'purchase-orders/new';
       L['purchase-orders'].rows = function () {
         return live.pos.map(function (p) {
           return ['<bdi dir="ltr">' + txt(p.order_number) + '</bdi>', nameCell(live.suppliersById[p.supplier_id] || '—'),
@@ -380,6 +381,7 @@
           return;
         }
         if (typeof ROUTE !== 'undefined' && ROUTE === 'invoices/new') { await saveInvoice(); return; }
+        if (typeof ROUTE !== 'undefined' && ROUTE === 'purchase-orders/new') { await savePO(); return; }
         toast('حفظ هذه الشاشة لسه مش موصول');
       } catch (e) { toast('تعذر الحفظ: ' + (e.message || e)); }
     };
@@ -508,7 +510,7 @@
       stats = '<div class="stats">' +
         '<div class="card stat"><span class="chip violet">' + icon('banknote', 13) + '</span><b>' + moneyOf(r.total) + '</b><span class="l">الإجمالي</span></div>' +
         '<div class="card stat"><span class="chip green">' + icon('circle-check', 13) + '</span><b>' + moneyOf(r.paid) + '</b><span class="l">المسدد</span></div>' +
-        '<div class="card stat"><span class="chip orange">' + icon('clock', 13) + '</span><b>' + moneyOf(r.remaining) + '</b><span class="l">المتبقي</span></div>' +
+        '<div class="card stat"><span class="chip orange">' + icon('clock', 13) + '</span><b>' + moneyOf(r.net_remaining != null ? r.net_remaining : r.remaining) + '</b><span class="l">المتبقي</span></div>' +
         '<div class="card stat"><span class="chip">' + icon('file-text', 13) + '</span><b>' + dval(r.doc_status, 'status') + '</b><span class="l">الحالة</span></div></div>';
     } else if (key === 'purchase-invoices') {
       stats = '<div class="stats"><div class="card stat"><span class="chip violet">' + icon('banknote', 13) + '</span><b>' + moneyOf(r.total_base) + '</b><span class="l">الإجمالي</span></div></div>';
@@ -592,6 +594,7 @@
     if (wired.detail) return; wired.detail = true;
     PAGES['__detail'] = { t: 'تفاصيل', up: 'invoices', sec: 'المبيعات', html: detailHtml };
     PAGES['invoices/new'] = { t: 'فاتورة مبيعات جديدة', up: 'invoices', sec: 'المبيعات', html: invoiceNewHtml };
+    PAGES['purchase-orders/new'] = { t: 'أمر شراء جديد', up: 'purchase-orders', sec: 'المشتريات', html: poNewHtml };
     openRouteRaw = window.openRoute;
     if (typeof openRouteRaw === 'function') {
       window.openRoute = function (r, t) { openRouteRaw(r, t); try { fixScreen(r); } catch (e) {} };
@@ -743,6 +746,54 @@
       toast('تم حفظ الفاتورة ' + (inv.invoice_number || '') + ' بإجمالي ' + (inv.total != null ? inv.total : ''));
       await loadAll(); await loadDocs(); buildData(); applyLists();
       if (openRouteRaw) openRouteRaw('invoices'); else openRoute('invoices');
+    } catch (e) { toast('تعذر الحفظ: ' + (e.message || e)); }
+  }
+
+  /* ================= شاشة أمر شراء جديد ================= */
+  function poNewHtml() {
+    var today = new Date().toISOString().slice(0, 10);
+    var sups = live.suppliers.map(function (s) { return '<option value="' + s.id + '">' + txt(s.name) + '</option>'; }).join('');
+    return formHead('أمر شراء جديد', btn('حفظ أمر الشراء', 'save', 'p', 'data-act="save"'), 'أمر الشراء مستند طلب: مش بيحرك خزنة ولا يعمل قيد') +
+      '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('shopping-cart', 14) + 'بيانات الأمر</div><div style="padding:16px"><div class="grid g2">' +
+      '<div class="field2" data-req><label>المورد *</label><select class="ctl" data-supplier><option value="">اختر المورد...</option>' + sups + '</select><span class="err">هذا الحقل مطلوب</span></div>' +
+      '<div class="field2" data-req><label>تاريخ الأمر *</label><input class="ctl" type="date" value="' + today + '" data-date><span class="err">هذا الحقل مطلوب</span></div>' +
+      '<div class="field2"><label>تاريخ الاستحقاق</label><input class="ctl" type="date" data-due></div>' +
+      '<div class="field2"><label>ملاحظات</label><input class="ctl" placeholder="ملاحظات على الأمر" data-notes></div>' +
+      '</div></div></div>' +
+      '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('boxes', 14) + 'بنود الأمر</div>' +
+      '<div class="tw" style="margin:0"><table style="min-width:660px"><thead><tr><th style="width:46%">الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>المجموع</th><th></th></tr></thead>' +
+      '<tbody id="inv-lines">' + invLineRow() + '</tbody></table></div>' +
+      '<div style="padding:12px 16px"><button class="b g" data-act="addline">' + icon('plus', 13) + 'إضافة بند</button></div></div>' +
+      '<div class="card" style="margin-top:12px"><div style="padding:16px;display:flex;gap:24px;align-items:center">' +
+      '<span class="mut">الإجمالي التقديري (قبل حساب السيرفر)</span><b id="inv-total" style="font-size:16px"><bdi dir="ltr">0.00</bdi></b></div></div>';
+  }
+  async function savePO() {
+    var sup = (document.querySelector('[data-supplier]') || {}).value || '';
+    if (!sup) { toast('اختر المورد الأول'); return; }
+    var rows = [].slice.call(document.querySelectorAll('#inv-lines tr'));
+    var items = [];
+    rows.forEach(function (tr) {
+      var sel = tr.querySelector('[data-item]');
+      var v = sel ? sel.value : '';
+      if (!v) return;
+      items.push({ variant_id: v, qty: Number((tr.querySelector('[data-qty]') || {}).value || 0), price: Number((tr.querySelector('[data-price]') || {}).value || 0) });
+    });
+    if (!items.length) { toast('أضف بنداً واحداً على الأقل'); return; }
+    var payload = {
+      p_supplier_id: sup,
+      p_entry_date: (document.querySelector('[data-date]') || {}).value || null,
+      p_due_date: (document.querySelector('[data-due]') || {}).value || null,
+      p_items: items,
+      p_notes: (document.querySelector('[data-notes]') || {}).value || null
+    };
+    try {
+      var r = await sb.rpc('rpc_create_purchase_order', payload);
+      if (r.error) throw r.error;
+      var d = r.data || {};
+      var row = Array.isArray(d) ? d[0] : d;
+      toast('تم حفظ أمر الشراء ' + ((row && (row.order_number || row.order_id)) || ''));
+      await loadAll(); buildData(); applyLists();
+      if (openRouteRaw) openRouteRaw('purchase-orders'); else openRoute('purchase-orders');
     } catch (e) { toast('تعذر الحفظ: ' + (e.message || e)); }
   }
 
