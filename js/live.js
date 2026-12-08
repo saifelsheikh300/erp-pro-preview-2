@@ -271,7 +271,7 @@
           if (!name) { toast('اكتب اسم العميل الأول'); return; }
           var phone = fieldVal('رقم الموبايل') || fieldVal('الهاتف');
           var addr = fieldVal('العنوان');
-          var ins = await sb.from('customers').insert({ name: name, phone: phone || null, address: addr || null }).select('id');
+          var ins = await sb.rpc('rpc_add_customer', { p_name: name, p_phone: phone || null, p_address: addr || null, p_credit_limit: 0, p_price_list_id: null });
           if (ins.error) throw ins.error;
           toast('تم حفظ العميل');
           await loadAll(); buildData(); applyLists(); openRoute('customers');
