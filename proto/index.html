@@ -504,6 +504,31 @@ document.fonts.ready.then(draw);
   }
 })();
 </script>
+<style id="mz-theme">
+html[data-mztheme="dark"]{--ink:#e7e8f2;--mut:#9aa0b5;--line:#262a38;--side:#14161f;--pri:#8b5cf6;--brand:#d8c8ff;--chart:#8b7bff;--chart2:#22d3ee}
+html[data-mztheme="dark"] body{background:#0c0e15}
+html[data-mztheme="dark"] .org{background:#151824}
+html[data-mztheme="dark"] .card{background:#151824}
+html[data-mztheme="dark"] .search{background:#1b1f2c}
+html[data-mztheme="dark"] .search kbd{background:#252a3a;color:var(--mut)}
+html[data-mztheme="dark"] .seg{background:#1b1f2c}
+html[data-mztheme="dark"] .seg button.on{background:#252a3a;color:var(--ink)}
+html[data-mztheme="dark"] #tip{background:#1b1f2c;color:var(--ink)}
+</style>
+<script>
+(function(){
+  var KEY='mz_theme', root=document.documentElement;
+  function paint(t){ if(t==='dark') root.setAttribute('data-mztheme','dark'); else root.removeAttribute('data-mztheme'); }
+  try{ paint(localStorage.getItem(KEY)); }catch(e){}
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest ? e.target.closest('button[data-icon="moon"]') : null;
+    if(!b) return;
+    var dark = root.getAttribute('data-mztheme')==='dark';
+    paint(dark ? 'light' : 'dark');
+    try{ localStorage.setItem(KEY, dark ? 'light' : 'dark'); }catch(e){}
+  }, true);
+})();
+</script>
 
 <script>
 (async function () {
