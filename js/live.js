@@ -1929,7 +1929,7 @@
       try {
         var args = {}; args[g[1]] = rec.id;
         var r = await sb.rpc(g[0], args);
-        if (!r.error) { var d = r.data || {}; head = d[g[2]] || d.header || d.invoice || d.order || d.note || d.receipt || null; items = d.items || []; }
+        if (!r.error) { var gd = r.data || {}; head = gd[g[2]] || gd.header || gd.invoice || gd.order || gd.note || gd.receipt || null; items = gd.items || []; }
       } catch (e) { console.warn('print get', e); }
     }
     if (!window.__co) {
