@@ -1480,7 +1480,7 @@
     PAGES['__edit'] = { t: 'تعديل مستند', up: 'invoices', sec: 'المبيعات', html: editHtml };
     openRouteRaw = window.openRoute;
     if (typeof openRouteRaw === 'function') {
-      window.openRoute = function (r, t) { openRouteRaw(r, t); try { fixScreen(r); } catch (e) {} };
+      window.openRoute = function (r, t) { openRouteRaw(r, t); try { fixScreen(r); } catch (e) {} try { if (r === 'items') wireItems(); } catch (e) {} };
     }
     document.addEventListener('click', function (e) {
       var tgt = e.target;
@@ -1965,6 +1965,68 @@
     document.getElementById('ps-close').onclick = function () { wrap.remove(); };
   }
   window.__print = printDoc;
+
+  /* ---------- شاشة الأصناف: rpc_items_list بسيرفر بيدج ---------- */
+  var ITP = { page: 1, size: 20, q: '', status: '', total: 0, rows: [], totals: {} };
+  function itpErr(n, msg) { return '<tr><td colspan="' + n + '"><div style="padding:16px;text-align:center;color:#a12626">' + txt(msg || 'حصل خطأ، جرّب تاني') + '</div></td></tr>'; }
+  function itpNum(v) { var n = Number(v || 0); return '<bdi dir="ltr">' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '</bdi>'; }
+  function itpHtml() {
+    return formHead('الأصناف', '') +
+      '<div class="card" style="margin-top:12px">' +
+      '<div style="padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+      '<label class="field2" style="min-width:240px"><span>بحث</span><input class="ctl" id="it-q" placeholder="اسم الصنف أو الكود"></label>' +
+      '<label class="field2" style="min-width:150px"><span>الحالة</span><select class="ctl" id="it-st"><option value="">الكل</option><option value="active">نشط</option><option value="inactive">موقوف</option></select></label>' +
+      '<button class="b p" id="it-go">' + icon('search', 13) + 'بحث</button></div>' +
+      '<div style="padding:0 16px 10px" id="it-sum"></div>' +
+      '<div class="tw" style="margin:0"><table style="min-width:920px"><thead><tr><th>الكود</th><th>الصنف</th><th>المجموعة</th><th>المورد</th><th>الكمية</th><th>السعر</th><th>قيمة المخزون</th><th>الحالة</th></tr></thead><tbody id="it-rows"></tbody></table></div>' +
+      '<div class="pager" style="margin:10px 16px 14px;display:flex;justify-content:space-between;align-items:center"><span id="it-info"></span><span class="acts" style="display:flex;gap:8px">' + btn('السابق', 'chevron-right', '', 'id="it-prev"') + btn('التالي', 'chevron-left', '', 'id="it-next"') + '</span></div></div>';
+  }
+  async function itpLoad() {
+    var tb = document.getElementById('it-rows');
+    if (!tb) return;
+    tb.innerHTML = '<tr><td colspan="8"><div style="padding:16px;text-align:center;color:var(--mut)">جارٍ التحميل…</div></td></tr>';
+    var prm = { p_page: ITP.page, p_size: ITP.size };
+    if (ITP.q) prm.p_search = ITP.q;
+    if (ITP.status) prm.p_status = ITP.status;
+    var r;
+    try { r = await sb.rpc('rpc_items_list', prm); }
+    catch (e) { tb.innerHTML = itpErr(8, (e && e.message) || ''); return; }
+    if (r.error) { tb.innerHTML = itpErr(8, r.error.message); return; }
+    var d = r.data || {};
+    ITP.rows = d.rows || [];
+    ITP.total = Number(d.total != null ? d.total : ITP.rows.length);
+    ITP.totals = d.totals || {};
+    tb.innerHTML = ITP.rows.length ? ITP.rows.map(function (it) {
+      var code = it.variant_code || it.product_code || '';
+      var nm = txt(it.product_name || '—') + (it.variant_label ? ' <small class="mut">' + txt(it.variant_label) + '</small>' : '');
+      var low = it.is_low_stock ? tg('منخفض', 'red') : tg('متاح', 'green');
+      return '<tr><td><bdi dir="ltr">' + txt(code) + '</bdi></td><td>' + nm + '</td><td>' + txt(it.category_name || '—') +
+        '</td><td>' + txt(it.supplier_name || '—') + '</td><td>' + itpNum(it.quantity) + '</td><td>' + itpNum(it.price) +
+        '</td><td>' + itpNum(it.stock_value) + '</td><td>' + low + '</td></tr>';
+    }).join('') : '<tr><td colspan="8"><div style="padding:16px;text-align:center;color:var(--mut)">لا توجد أصناف مطابقة</div></td></tr>';
+    var t = ITP.totals || {};
+    var sum = document.getElementById('it-sum');
+    if (sum) sum.innerHTML = '<span class="mut">إجمالي الأصناف <b>' + ITP.total + '</b> · إجمالي الكميات <b>' + itpNum(t.quantity || 0) +
+      '</b> · قيمة المخزون <b>' + itpNum(t.stock_value || 0) + '</b> · تحت الحد <b>' + (t.low_stock_count || 0) + '</b></span>';
+    var from = ITP.rows.length ? (ITP.page - 1) * ITP.size + 1 : 0;
+    var to = (ITP.page - 1) * ITP.size + ITP.rows.length;
+    var info = document.getElementById('it-info');
+    if (info) info.innerHTML = 'عرض <bdi dir="ltr">' + from + '–' + to + '</bdi> من ' + ITP.total;
+    var prev = document.getElementById('it-prev'), next = document.getElementById('it-next');
+    if (prev) { prev.disabled = ITP.page <= 1; prev.onclick = function () { if (ITP.page > 1) { ITP.page--; itpLoad(); } }; }
+    if (next) { next.disabled = to >= ITP.total; next.onclick = function () { if (to < ITP.total) { ITP.page++; itpLoad(); } }; }
+  }
+  try { PAGES.items = { t: 'الأصناف', sec: 'المخزون', html: itpHtml }; } catch (e) { console.warn('items page', e); }
+  function wireItems() {
+    var go = document.getElementById('it-go');
+    if (go) go.onclick = function () {
+      ITP.q = String((document.getElementById('it-q') || {}).value || '').trim();
+      ITP.status = String((document.getElementById('it-st') || {}).value || '');
+      ITP.page = 1; itpLoad();
+    };
+    if (document.getElementById('it-rows')) itpLoad();
+  }
+  window.__items = function () { openRoute('items'); setTimeout(wireItems, 30); };
 
   window.__live = live;
   window.__gate = gate;
