@@ -491,7 +491,7 @@
         var nm = String(a.name || '');
         var isTreasury = /نقد|بنك|صندوق|خزينة/.test(nm);
         var notTreasury = /العملاء|مدينون|المخزون|العهدة|موردون|دائنون/.test(nm);
-        return isTreasury && !notTreasury;
+        return isTreasury && !notTreasury && /^1\./.test(code);
       });
       if (!accs.length) return;
       sel.innerHTML = '<option value="">اختر الحساب...</option>' + accs.map(function (a) {
