@@ -94,6 +94,7 @@
       ['baseSalary', 'الراتب الأساسي', 'money'], ['phone', 'الهاتف'], ['hiredAt', 'تاريخ التعيين'], ['status', 'الحالة', 'tag']],
       totals: [['employees', 'إجمالي الموظفين'], ['active', 'الموظفون النشطون'], ['base_salary_total', 'إجمالي الرواتب', 'money']],
       status: ['نشط', 'موقوف'],
+      links: [['الأقسام', 'hr-departments'], ['الدرجات', 'hr-grades']],
       addLabel: 'موظف جديد',
       save: {
         rpc: 'rpc_employee_save', idArg: 'p_id',
@@ -104,6 +105,45 @@
         ['p_department_id', 'القسم', 'select:departments'], ['p_grade_id', 'الدرجة', 'select:grades'],
         ['p_hired_at', 'تاريخ التعيين', 'date'], ['p_status', 'الحالة', 'select:empStatus']]
       }
+    },
+    'hr-departments': {
+      rpc: 'rpc_hr_departments_list', t: 'الأقسام', icon: 'building-2',
+      emptyT: 'لا توجد أقسام', emptyD: 'مفيش أقسام متسجلة لسه. اضغط «قسم جديد» وابدأ.',
+      cols: [['code', 'الكود'], ['name', 'اسم القسم'], ['managerName', 'مدير القسم'],
+      ['employeesCount', 'عدد الموظفين', 'int'], ['notes', 'ملاحظات']],
+      totals: [['departments', 'الأقسام'], ['employees', 'الموظفون']],
+      addLabel: 'قسم جديد',
+      links: [['الموظفون', 'employees'], ['الدرجات', 'hr-grades']],
+      rowOps: [{ name: 'del', icon: 'trash-2', label: 'حذف', title: 'حذف قسم', rpc: 'rpc_hr_department_delete', idArg: 'p_id', confirm: 'حذف القسم؟' }],
+      save: {
+        rpc: 'rpc_hr_department_save', idArg: 'p_id',
+        rowMap: { p_code: 'code', p_name: 'name', p_manager_employee_id: 'managerEmployeeId', p_notes: 'notes' },
+        fields: [['p_code', 'الكود', 'text'], ['p_name', 'اسم القسم', 'text', 'req'],
+        ['p_manager_employee_id', 'مدير القسم', 'select:employees'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'hr-grades': {
+      rpc: 'rpc_hr_grades_list', t: 'الدرجات الوظيفية', icon: 'briefcase',
+      emptyT: 'لا توجد درجات', emptyD: 'مفيش درجات وظيفية متسجلة لسه. اضغط «درجة جديدة» وابدأ.',
+      cols: [['code', 'الكود'], ['name', 'اسم الدرجة'], ['level', 'المستوى', 'int'],
+      ['minSalary', 'أدنى راتب', 'money'], ['maxSalary', 'أعلى راتب', 'money'], ['employeesCount', 'عدد الموظفين', 'int']],
+      totals: [['grades', 'الدرجات'], ['employees', 'الموظفون']],
+      addLabel: 'درجة جديدة',
+      links: [['الموظفون', 'employees'], ['الأقسام', 'hr-departments']],
+      rowOps: [{ name: 'del', icon: 'trash-2', label: 'حذف', title: 'حذف درجة', rpc: 'rpc_hr_grade_delete', idArg: 'p_id', confirm: 'حذف الدرجة؟' }],
+      save: {
+        rpc: 'rpc_hr_grade_save', idArg: 'p_id',
+        rowMap: { p_code: 'code', p_name: 'name', p_level: 'level', p_min_salary: 'minSalary', p_max_salary: 'maxSalary', p_notes: 'notes' },
+        fields: [['p_code', 'الكود', 'text'], ['p_name', 'اسم الدرجة', 'text', 'req'],
+        ['p_level', 'المستوى', 'num'], ['p_min_salary', 'أدنى راتب', 'num'],
+        ['p_max_salary', 'أعلى راتب', 'num'], ['p_notes', 'ملاحظات', 'area']]
+      }
+    },
+    'sales-returns': {
+      rpc: 'rpc_sale_returns_list', t: 'مرتجعات المبيعات', icon: 'rotate-ccw',
+      emptyT: 'لا توجد مرتجعات', emptyD: 'مفيش مرتجعات مبيعات مسجلة في الفترة دي.',
+      dynamicCols: true, listKey: 'returns', limitOffset: true, dates: true,
+      links: [['فواتير المبيعات', 'route:invoices']]
     },
     'payroll-structures': { paged: false,
       rpc: 'rpc_salary_structures_list', t: 'هياكل الرواتب', icon: 'calculator',
@@ -216,7 +256,10 @@
     monthLabel: 'الشهر', month: 'الشهر', status: 'الحالة', slips: 'عدد القسائم', employees: 'الموظفون',
     earnings: 'الاستحقاقات', deductions: 'الاستقطاعات', net: 'الصافي', netTotal: 'الصافي', total: 'الإجمالي',
     entryDate: 'تاريخ القيد', number: 'الرقم', code: 'الكود', name: 'الاسم', notes: 'ملاحظات',
-    createdAt: 'تاريخ الإنشاء', journalId: 'القيد', paidAt: 'تاريخ الصرف'
+    createdAt: 'تاريخ الإنشاء', journalId: 'القيد', paidAt: 'تاريخ الصرف',
+    date: 'التاريخ', customerName: 'العميل',
+    reason: 'السبب', invoiceNumber: 'الفاتورة', itemsCount: 'عدد الأصناف', returnNumber: 'رقم المرتجع',
+    saleNumber: 'فاتورة البيع', isVoided: 'ملغي', voided: 'ملغي'
   };
 
   var OPTS = { projectStatus: PROJECT_STATUS, assetStatus: ASSET_STATUS, leadType: ['عميل', 'شركة', 'فرد'], leadStatus: ['جديد', 'مؤهل', 'مرفوض'],
@@ -359,7 +402,10 @@
     if (s.busy) return;
     s.busy = true;
     try {
-      var args = m.paged === false ? {} : { p_page: s.page, p_size: s.size };
+      var args;
+      if (m.paged === false) args = {};
+      else if (m.limitOffset) args = { p_limit: s.size, p_offset: (s.page - 1) * s.size };
+      else args = { p_page: s.page, p_size: s.size };
       if (s.search) args.p_search = s.search;
       if (s.status && s.status !== 'الكل') args[m.filterParam || 'p_status'] = s.status;
       if (m.dates) {
@@ -370,7 +416,7 @@
       if (r.error) { s.err = r.error.message; s.rows = []; s.total = 0; s.totals = {}; }
       else {
         s.err = null;
-        s.rows = (r.data && r.data.rows) || [];
+        s.rows = (r.data && (r.data.rows || (m.listKey && r.data[m.listKey]))) || [];
         s.total = (r.data && r.data.total) || 0;
         s.totals = (r.data && r.data.totals) || {};
       }
@@ -417,7 +463,11 @@
       });
     });
     scr.querySelectorAll('[data-m219go]').forEach(function (b) {
-      b.addEventListener('click', function () { show(b.getAttribute('data-m219go')); });
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-m219go');
+        if (t.indexOf('route:') === 0 && typeof window.openRoute === 'function') { window.openRoute(t.slice(6)); return; }
+        show(t);
+      });
     });
     load(key);
   }
@@ -425,7 +475,7 @@
   /* ===== نماذج الإضافة/التعديل ===== */
   async function optionsFor(src) {
     if (OPTS[src]) return OPTS[src].map(function (v) { return { v: v, t: v }; });
-    var SRC = { customers: 'rpc_customers_list', assetCats: 'rpc_asset_categories_list', departments: 'rpc_hr_departments_list', grades: 'rpc_hr_grades_list' };
+    var SRC = { customers: 'rpc_customers_list', assetCats: 'rpc_asset_categories_list', departments: 'rpc_hr_departments_list', grades: 'rpc_hr_grades_list', employees: 'rpc_employees_list' };
     if (SRC[src]) {
       if (CACHE[src]) return CACHE[src];
       var r = await window.__sb.rpc(SRC[src], { p_page: 1, p_size: 200 });
