@@ -76,8 +76,8 @@
       + '<th class="c-item">الصنف</th><th class="c-uom">وحدة القياس</th><th class="c-qty">الكمية</th>'
       + '<th class="c-rate">السعر</th><th class="c-amt">المبلغ</th><th class="c-act"></th>'
       + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
-      + '<div class="mz-invf-itemsfoot"><button class="mz-invf-b green">' + trash + 'مسح</button>'
-      + '<button class="mz-invf-b purple">' + plus + 'إضافة صنف</button></div></div>';
+      + '<div class="mz-invf-itemsfoot"><button class="mz-invf-b purple">' + plus + 'إضافة صنف</button>'
+      + '<button class="mz-invf-b green">' + trash + 'مسح</button></div></div>';
 
     var totCard = '<div class="mz-card mz-invf-totcard"><div class="mz-invf-tot">'
       + '<div><span>الإجمالي الفرعي</span><b>' + num(sub) + ' ج.م.</b></div>'
