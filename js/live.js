@@ -1532,10 +1532,37 @@
       '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('boxes', 14) + 'بنود الفاتورة</div>' +
       '<div class="tw" style="margin:0"><table style="min-width:660px"><thead><tr><th style="width:46%">الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>المجموع</th><th></th></tr></thead>' +
       '<tbody id="inv-lines">' + invLineRow() + '</tbody></table></div>' +
+      '<div style="padding:10px 16px 0;display:flex;gap:10px;align-items:flex-end"><label class="field2" style="min-width:280px"><span>بحث في الأصناف (السيرفر)</span><input class="ctl" id="inv-item-q" placeholder="اكتب اسم الصنف أو الكود"></label><span class="mut" id="inv-item-n"></span></div>' +
       '<div style="padding:12px 16px"><button class="b g" data-act="addline">' + icon('plus', 13) + 'إضافة بند</button></div></div>' +
       '<div class="card" style="margin-top:12px"><div style="padding:16px;display:flex;gap:24px;justify-content:flex-start;align-items:center">' +
       '<span class="mut">الإجمالي التقديري (قبل حساب السيرفر)</span><b id="inv-total" style="font-size:16px"><bdi dir="ltr">0.00</bdi></b></div></div>';
   }
+  var PICK_T = null;
+  async function pickerSearch(q) {
+    var r;
+    try { r = await sb.rpc('rpc_items_for_picker', { p_search: q || null, p_limit: 50 }); } catch (e) { return; }
+    if (r.error) return;
+    var rows = (r.data && (r.data.rows || r.data.items || r.data)) || [];
+    ITEMS = rows.map(function (it) {
+      var name = it.product_name || it.name || it.item_name || '—';
+      if (it.variant_name) name += ' — ' + it.variant_name;
+      var label = name + (it.variant_code ? ' (' + it.variant_code + ')' : '');
+      return { v: it.variant_id || it.id, n: name, label: label, p: it.price != null ? it.price : (it.item_price || it.special_price || 0), u: it.uom || '' };
+    }).filter(function (x) { return x.v; });
+    var n = document.getElementById('inv-item-n');
+    if (n) n.textContent = ITEMS.length + ' صنف';
+    [].slice.call(document.querySelectorAll('#inv-lines [data-item]')).forEach(function (sel) {
+      var cur = sel.value;
+      sel.innerHTML = itemOptions();
+      if (cur) sel.value = cur;
+    });
+  }
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t || t.id !== 'inv-item-q') return;
+    clearTimeout(PICK_T);
+    PICK_T = setTimeout(function () { pickerSearch(String(t.value || '').trim()); }, 350);
+  }, true);
   function recalcInv() {
     var rows = [].slice.call(document.querySelectorAll('#inv-lines tr'));
     var sum = 0;
@@ -1639,7 +1666,18 @@
   /* ================= شاشة أمر شراء جديد ================= */
   function poNewHtml() {
     var today = new Date().toISOString().slice(0, 10);
-    var sups = live.suppliers.map(function (s) { return '<option value="' + s.id + '">' + txt(s.name) + '</option>'; }).join('');
+    var sups = (live.supAll || live.suppliers).map(function (s) { return '<option value="' + s.id + '">' + txt(s.name) + '</option>'; }).join('');
+    try { sb.rpc('rpc_suppliers_list', { p_page: 1, p_size: 500 }).then(function (r) {
+      if (r.error || !r.data) return;
+      var rows = r.data.rows || [];
+      live.supAll = rows;
+      var sel = document.querySelector('[data-supplier]');
+      if (sel) {
+        var cur = sel.value;
+        sel.innerHTML = '<option value="">اختر المورد...</option>' + rows.map(function (x) { return '<option value="' + x.id + '">' + txt(x.name) + '</option>'; }).join('');
+        if (cur) sel.value = cur;
+      }
+    }); } catch (e) {}
     return formHead('أمر شراء جديد', btn('حفظ أمر الشراء', 'save', 'p', 'data-act="save"'), 'أمر الشراء مستند طلب: مش بيحرك خزنة ولا يعمل قيد') +
       '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('shopping-cart', 14) + 'بيانات الأمر</div><div style="padding:16px"><div class="grid g2">' +
       '<div class="field2" data-req><label>المورد *</label><select class="ctl" data-supplier><option value="">اختر المورد...</option>' + sups + '</select><span class="err">هذا الحقل مطلوب</span></div>' +
@@ -1650,6 +1688,7 @@
       '<div class="card" style="margin-top:12px"><div class="cardhead">' + icon('boxes', 14) + 'بنود الأمر</div>' +
       '<div class="tw" style="margin:0"><table style="min-width:660px"><thead><tr><th style="width:46%">الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>المجموع</th><th></th></tr></thead>' +
       '<tbody id="inv-lines">' + invLineRow() + '</tbody></table></div>' +
+      '<div style="padding:10px 16px 0;display:flex;gap:10px;align-items:flex-end"><label class="field2" style="min-width:280px"><span>بحث في الأصناف (السيرفر)</span><input class="ctl" id="inv-item-q" placeholder="اكتب اسم الصنف أو الكود"></label><span class="mut" id="inv-item-n"></span></div>' +
       '<div style="padding:12px 16px"><button class="b g" data-act="addline">' + icon('plus', 13) + 'إضافة بند</button></div></div>' +
       '<div class="card" style="margin-top:12px"><div style="padding:16px;display:flex;gap:24px;align-items:center">' +
       '<span class="mut">الإجمالي التقديري (قبل حساب السيرفر)</span><b id="inv-total" style="font-size:16px"><bdi dir="ltr">0.00</bdi></b></div></div>';
@@ -2075,6 +2114,8 @@
     var to = (st.page - 1) * st.size + arr;
     pager.innerHTML = '<span>عرض <bdi dir="ltr">' + from + '–' + to + '</bdi> من ' + st.total + '</span>' +
       '<span class="acts">' + btn('السابق', 'chevron-right', '', 'data-sp="prev"') + btn('التالي', 'chevron-left', '', 'data-sp="next"') + '</span>';
+    var bb = document.getElementById('bulk-bar');
+    if (bb) bb.style.display = arr ? '' : 'none';
     if (!arr) {
       var em = document.querySelector('#tbl .empty2');
       if (em) em.outerHTML = spEmptyHtml(k, !!(st.q || st.status));
