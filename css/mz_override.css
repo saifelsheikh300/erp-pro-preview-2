@@ -33,3 +33,8 @@ body.mz .mz-invf-b{ height:38px; padding:0 16px; border:1px solid #e4e7ec; borde
 body.mz .mz-invf-b.purple{ color:#7c3aed; } body.mz .mz-invf-b.green{ color:#059669; }
 body.mz .mz-invf-totcard{ padding:20px 24px; }
 body.mz .mz-invf-totcard .mz-invf-tot{ padding:0; }
+
+/* v92: items foot buttons + row height */
+body.mz .mz-invf-b{ display:inline-flex; align-items:center; gap:6px; padding:0 14px; }
+body.mz .mz-invf-b svg{ width:16px; height:16px; }
+body.mz .mz-invf-tbl tbody td{ height:auto; }
