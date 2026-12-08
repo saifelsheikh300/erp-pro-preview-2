@@ -2571,7 +2571,7 @@
     }
     var body = rows.map(function (x) {
       return '<tr><td class="k"><bdi dir="ltr">' + txt(x.code) + '</bdi></td>' +
-        '<td><b>' + txt(x.name) + '</b>' + (x.notes ? '<div class="mut" style="font-size:12px">' + txt(x.notes) + '</div>' : '') + '</td>' +
+        '<td style="white-space:normal;height:auto;line-height:1.45;padding:6px 14px"><b>' + txt(x.name) + '</b>' + (x.notes ? '<div class="mut" style="font-size:12px">' + txt(x.notes) + '</div>' : '') + '</td>' +
         '<td>' + txt(x.warehouseName || '—') + '</td>' +
         '<td>' + txt(x.treasuryName || '—') + '</td>' +
         '<td><bdi dir="ltr">' + txt(x.invoicePrefix || '—') + '</bdi></td>' +
@@ -2623,7 +2623,7 @@
     }
     var body = rows.map(function (x) {
       var qty = Number(x.quantity || 0);
-      return '<tr><td><b>' + txt(x.name) + '</b>' + (x.label ? '<div class="mut" style="font-size:12px">' + txt(x.label) + '</div>' : '') + '</td>' +
+      return '<tr><td style="white-space:normal;height:auto;line-height:1.45;padding:6px 14px"><b>' + txt(x.name) + '</b>' + (x.label ? '<div class="mut" style="font-size:12px">' + txt(x.label) + '</div>' : '') + '</td>' +
         '<td class="k"><bdi dir="ltr">' + txt(x.variantCode || x.productCode || '—') + '</bdi></td>' +
         '<td><bdi dir="ltr">' + txt(x.barcode || '—') + '</bdi></td>' +
         '<td>' + txt(x.uom || '—') + '</td>' +
