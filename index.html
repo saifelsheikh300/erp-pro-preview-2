@@ -395,7 +395,7 @@ const PANES={
  overview:['نظرة عامة','chart-column',()=>{
   const c=DATA.counts;
   const quick=[['file-text','فاتورة جديدة','إنشاء فاتورة مبيعات'],['chart-line','عرض سعر جديد','إنشاء عرض سعر'],['receipt','سند جديد','تسجيل سند'],['shopping-cart','أمر شراء جديد','أمر شراء'],['users','العملاء','عرض العملاء']];
-  const ops=[['users','العملاء',c.customers,'سجلات أساسية'],['shopping-cart','الموردون',c.suppliers,'سجلات أساسية'],['box','الأصناف النشطة',c.items,'متاحة للمعاملات'],['file-text','مبيعات مسودة',c.draftSales,'تحتاج مراجعة أو اعتماد'],['shopping-cart','مشتريات مسودة',c.draftBuy,'تحتاج مراجعة أو اعتماد'],['box','طلبات المواد',c.materials,'طلب تشغيلي مفتوح']];
+  const ops=[['users','العملاء',c.customers,'سجلات أساسية'],['shopping-cart','الموردون',c.suppliers,'سجلات أساسية'],['box','الأصناف النشطة',c.items,'متاحة للمعاملات'],['file-text','مسودات بيع',c.draftSales,'تحتاج مراجعة أو اعتماد'],['shopping-cart','مسودات شراء',c.draftBuy,'تحتاج مراجعة أو اعتماد'],['box','طلبات المواد',c.materials,'طلب تشغيلي مفتوح']];
   return `<div class="card hero"><div><p class="kicker">ابدأ من هنا</p><h3>أنشئ أعمالك اليومية</h3><p class="mut">افتح أكثر السجلات استخداماً دون مغادرة ملخص الأعمال.</p></div>${quick.map(([i,a,b])=>`<button class="quick" data-todo><span class="chip">${icon(i,13)}</span><span><b>${a}</b><small>${b}</small></span></button>`).join('')}</div>
   ${head('العمليات اليومية','حركة الأعمال','السجلات الحالية والأعمال التي تنتظر فريقك.')}
   <div class="grid g6">${ops.map(([i,a,v,b])=>`<div class="card op"><div><span class="chip">${icon(i,12)}</span><span>${a}<b>${v}</b></span></div><p>${b}</p></div>`).join('')}</div>
@@ -965,6 +965,6 @@ const BUY_ROUTES={'الموردون':'suppliers','أوامر الشراء':'purc
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="js/live.js?v=52"></script>
+<script src="js/live.js?v=53"></script>
 </body>
-                                                                                                                                                                                                                                                                                                               </html>
+                                                                                                                                                                        </html>
