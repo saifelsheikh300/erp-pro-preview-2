@@ -53,3 +53,33 @@
 @media (max-width:1100px){
   body.mz .mz-dash .hero > div:first-child{flex:0 0 auto !important; flex-basis:auto !important; height:auto !important; min-height:0 !important; width:100% !important}
 }
+
+/* v7 — drawer aliases + phone tier */
+.mz-burger{display:none !important}
+body.drawer-open #mzSide{transform:translateX(0) !important}
+body.drawer-open #mzOverlay{display:block !important; opacity:1 !important; pointer-events:auto !important}
+@media (max-width:640px){
+  body.mz .mz-search, body.mz .mz-ai{display:none !important}
+  body.mz #mzTop{padding:0 8px !important; gap:6px !important}
+  body.mz .mz-top-in{gap:6px !important}
+  body.mz .mz-top-l{gap:6px !important}
+  body.mz .mz-icon-btn, body.mz .mz-menu-btn{width:36px !important; height:36px !important; flex:0 0 36px !important; min-width:36px !important}
+  body.mz .mz-user{width:36px !important; height:36px !important; flex:0 0 36px !important}
+  body.mz .mz-crumb{max-width:120px !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important}
+  body.mz .mz-dash .g6, body.mz .mz-dash .g4{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  body.mz .mz-dash .g6 > *, body.mz .mz-dash .g4 > *{min-width:0 !important}
+  body.mz .mz-dash .g2, body.mz .mz-dash .flow{grid-template-columns:minmax(0,1fr) !important}
+  body.mz .mz-dash .hero{flex-direction:row !important; flex-wrap:wrap !important; gap:8px !important}
+  body.mz .mz-dash .hero > div:first-child{flex:0 0 100% !important; width:100% !important; height:auto !important; min-height:0 !important}
+  body.mz .mz-dash .hero .quick{flex:0 0 calc(50% - 4px) !important; width:calc(50% - 4px) !important; white-space:normal !important; min-width:0 !important}
+  body.mz .mz-dash .hero .quick b{white-space:normal !important}
+  body.mz .mz-dash .hello h2{font-size:19px !important}
+  body.mz .mz-dash .card{padding:12px !important}
+  body.mz .mz-dash .val, body.mz .mz-dash .kpi .v{font-size:20px !important}
+}
+@media (max-width:360px){
+  body.mz #mzDark{display:none !important}
+  body.mz .mz-crumb{max-width:84px !important}
+  body.mz .mz-dash .g6, body.mz .mz-dash .g4{grid-template-columns:minmax(0,1fr) !important}
+  body.mz .mz-dash .hero .quick{flex:0 0 100% !important; width:100% !important}
+}
