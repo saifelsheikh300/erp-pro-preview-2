@@ -1,0 +1,428 @@
+/* ============================================================
+   erp-live.js — يوصّل شيل سيف الأزرق (dashboard_v2_blue) بالداتابيز الحي.
+   مفيش بيانات وهمية هنا: أي شاشة مالهاش دالة، بتقول إنها محتاجة دالة.
+   ============================================================ */
+(function () {
+  'use strict';
+  var SB = 'https://tmeeujfsjslcbddbhgsd.supabase.co';
+  var KEY = 'sb_publishable_6mFEehK4a8_kvJNXs0aNQg_W93K9-0u';
+  var sb = window.supabase.createClient(SB, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  window.__sb = sb;
+
+  var FAILS = [];
+  var $ = function (s) { return document.querySelector(s); };
+  var txt = function (v) { return (v === null || v === undefined || v === '') ? '—' : String(v); };
+  var n2 = function (v) { return '<bdi dir="ltr">' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</bdi>'; };
+  var q2 = function (v) { return '<bdi dir="ltr">' + Number(v || 0).toLocaleString('en-US') + '</bdi>'; };
+  var dt = function (v) {
+    if (!v) return '—';
+    var x = new Date(v); if (isNaN(x)) return '—';
+    return x.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
+  /* قاموس حالة المستند الموحد (قرار سيف: مسودة / معتمد / ملغي / مرحّل) */
+  var DOC = {
+    'مسودة': 'مسودة', 'draft': 'مسودة', 'DRAFT': 'مسودة',
+    'مفتوح': 'معتمد', 'open': 'معتمد', 'مطلوبة': 'معتمد', 'قيد التسليم': 'معتمد', 'قيد الاستلام': 'معتمد',
+    'قيد الفوترة': 'معتمد', 'مفوتر جزئياً': 'معتمد', 'مؤكد': 'معتمد', 'approved': 'معتمد', 'معتمد': 'معتمد',
+    'مكتمل': 'مرحّل', 'مرحّل': 'مرحّل', 'posted': 'مرحّل', 'مدفوعة': 'مرحّل', 'completed': 'مرحّل', 'مقفل': 'مرحّل',
+    'ملغي': 'ملغي', 'cancelled': 'ملغي', 'canceled': 'ملغي', 'void': 'ملغي', 'مرتجع': 'ملغي', 'مرفوض': 'ملغي'
+  };
+  var DOCCOL = { 'مسودة': 'orange', 'معتمد': 'blue', 'مرحّل': 'green', 'ملغي': 'red' };
+  function udoc(v) {
+    var u = DOC[String(v || '').trim()] || 'مسودة';
+    return '<span class="tag2 ' + (DOCCOL[u] || '') + '">' + u + '</span>';
+  }
+
+  function rpc(fn, args, label) {
+    return sb.rpc(fn, args || {}).then(function (r) {
+      if (r.error) { FAILS.push({ fn: fn, label: label || fn, msg: r.error.message || String(r.error) }); return null; }
+      return r.data;
+    }, function (e) {
+      FAILS.push({ fn: fn, label: label || fn, msg: (e && e.message) ? e.message : String(e) });
+      return null;
+    });
+  }
+  function failPanel() {
+    var host = $('#screen'); if (!host) return;
+    var old = document.getElementById('xl-fail'); if (old) old.remove();
+    if (!FAILS.length) return;
+    var box = document.createElement('div'); box.id = 'xl-fail';
+    box.innerHTML = '<div class="card" style="border:1px solid #e0b4b4;background:#fdf4f4;padding:12px 14px;font-size:12px;line-height:1.9">' +
+      '<div style="color:#a12626;font-weight:700;margin-bottom:6px">حاجات مجتش من السيرفر</div>' +
+      FAILS.map(function (f) { return '<div>• <b>' + f.label + '</b>: <span class="mut">' + f.msg + '</span></div>'; }).join('') + '</div>';
+    host.insertBefore(box, host.firstChild);
+    FAILS = [];
+  }
+
+  /* ---------- محتاج دالة في الداتابيز ---------- */
+  function needsDb(title, what, why) {
+    return '<div class="phead"><div class="ptitle"><h2>' + title + '</h2></div></div>' +
+      '<div class="card sec" style="border:1px solid #e5d5b4;background:#fdf9f0">' +
+      '<div style="display:flex;gap:10px;align-items:flex-start"><span class="chip orange">' + icon('database', 14) + '</span>' +
+      '<div><h4 style="margin:0 0 6px">الشاشة دي محتاجة دالة في الداتابيز</h4>' +
+      '<p class="mut" style="margin:0 0 8px">' + what + '</p>' +
+      '<p style="margin:0;font-size:12px">المطلوب: <b>' + why + '</b></p></div></div></div>';
+  }
+
+  /* ---------- تحميل الأصناف ---------- */
+  var ITEMS = [], ITEMS_ERR = '';
+  function loadItems() {
+    return rpc('rpc_items_list', { p_page: 1, p_size: 500, p_status: null }, 'الأصناف').then(function (d) {
+      ITEMS = (d && d.rows) || [];
+      return ITEMS;
+    });
+  }
+  function itemStatus(r) {
+    var q = Number(r.quantity || 0);
+    if (q <= 0) return '<span class="tag2 red">ناقص</span>';
+    if (r.is_low_stock) return '<span class="tag2 orange">قليل</span>';
+    return '<span class="tag2 green">متاح</span>';
+  }
+  function plainStatus(r) {
+    var q = Number(r.quantity || 0);
+    if (q <= 0) return 'ناقص';
+    if (r.is_low_stock) return 'قليل';
+    return 'متاح';
+  }
+  function itemsList() {
+    var low = 0, out = 0, val = 0;
+    ITEMS.forEach(function (r) {
+      if (Number(r.quantity || 0) <= 0) out++;
+      else if (r.is_low_stock) low++;
+      val += Number(r.stock_value || 0);
+    });
+    LISTS['inv-items'] = {
+      t: 'الأصناف', sec: 'المخزون',
+      pills: ['الكل', 'متاح', 'قليل', 'ناقص'], pillCol: 7,
+      stats: [
+        ['box', 'violet', q2(ITEMS.length), 'إجمالي الأصناف'],
+        ['circle-alert', 'orange', q2(low), 'تحت حد الطلب'],
+        ['circle-x', 'red', q2(out), 'ناقص'],
+        ['banknote', 'green', n2(val), 'قيمة المخزون']
+      ],
+      cols: [['رمز الصنف', 150], ['اسم الصنف', 230], ['المجموعة', 130], ['المخزن', 130], ['الكمية', 90], ['سعر البيع', 110], ['التكلفة', 110], ['الحالة', 100]],
+      rows: function () {
+        return ITEMS.map(function (r) {
+          return [
+            '<bdi dir="ltr">' + txt(r.variant_code || r.product_code) + '</bdi>',
+            txt(r.product_name) + (r.variant_label ? ' <small>' + r.variant_label + '</small>' : ''),
+            txt(r.category_name), txt(r.warehouse_name),
+            q2(r.quantity), n2(r.price), n2(r.cost), itemStatus(r)
+          ];
+        });
+      }
+    };
+  }
+
+  /* ---------- الشاشات ---------- */
+  var STK = [], SER = [], REORDER = [], BATCH = null;
+  function buildScreens() {
+    /* الجرد */
+    LISTS['inv-stocktake'] = {
+      t: 'الجرد', sec: 'المخزون',
+      note: 'الجرد بيتفتح على مستودع واحد. عدّ الأصناف وترحيل الفروق بيتم من الشاشة دي.',
+      stats: [['clipboard-list', 'violet', q2(STK.length), 'عمليات جرد']],
+      cols: [['رقم المستند', 160], ['المستودع', 170], ['الحالة', 110], ['التاريخ', 140]],
+      rows: function () {
+        return STK.map(function (r) {
+          return ['<bdi dir="ltr">' + txt(r.doc_no || r.id) + '</bdi>', txt(r.warehouse_name), udoc(r.status), dt(r.created_at || r.started_at)];
+        });
+      },
+      emptyHTML: function () { return '<div class="note">مفيش عمليات جرد على الحي. أول جرد بيتفتح من زر «جرد جديد».</div>'; }
+    };
+    /* تسوية المخزون */
+    LISTS['inv-adjust'] = {
+      t: 'تسوية المخزون', sec: 'المخزون',
+      note: 'التسوية بتكتب الرصيد الفعلي للصنف وبتفرق تلقائيًا عن رصيد الدفاتر.',
+      cols: [['الصنف', 200], ['رصيد الدفاتر', 130], ['رصيد الدفعات', 130], ['الفرق', 110]],
+      rows: function () {
+        return (BATCH && BATCH.mismatch ? BATCH.mismatch : []).map(function (r) {
+          return ['<bdi dir="ltr">' + txt(r.variant_code) + '</bdi>', q2(r.variant_qty), q2(r.ledger_qty), q2(Number(r.variant_qty || 0) - Number(r.ledger_qty || 0))];
+        });
+      },
+      emptyHTML: function () { return '<div class="note">مفيش فروق بين الأرصدة والدفعات. اضغط «فحص الأرصدة» عشان تعيد الفحص.</div>'; }
+    };
+    /* الأذون المخزنية */
+    PAGES['inv-vouchers'] = {
+      t: 'الأذون المخزنية', sec: 'المخزون',
+      html: function () {
+        return formHead('إذن صرف / استلام مخزني', '') +
+          '<div class="grid g2"><div class="card sec"><h4>إذن صرف</h4>' +
+          '<div class="cols">' + field('كود الصنف', input('مثال: ITM-001-1', '', 'id="iss-code"'), 1) + field('الكمية', input('0', '', 'id="iss-qty" inputmode="decimal"'), 1) + '</div>' +
+          field('البيان', input('صرف لأمر تشغيل / تالف / هالك', '', 'id="iss-note"')) +
+          '<div style="margin-top:14px">' + btn('ترحيل إذن الصرف', 'arrow-up-right', 'p', 'data-xl="issue"') + '</div><div id="iss-out" style="margin-top:10px;font-size:12px"></div></div>' +
+          '<div class="card sec"><h4>إذن استلام</h4>' +
+          '<div class="cols">' + field('كود الصنف', input('مثال: ITM-001-1', '', 'id="rec-code"'), 1) + field('الكمية', input('0', '', 'id="rec-qty" inputmode="decimal"'), 1) + field('سعر التكلفة', input('0', '', 'id="rec-rate" inputmode="decimal"'), 1) + '</div>' +
+          field('البيان', input('استلام مشتريات / مرتجع عميل', '', 'id="rec-note"')) +
+          '<div style="margin-top:14px">' + btn('ترحيل إذن الاستلام', 'arrow-down-right', 'p', 'data-xl="receipt"') + '</div><div id="rec-out" style="margin-top:10px;font-size:12px"></div></div></div>' +
+          '<div class="note">الترحيل بيكتب على الحي. مش هيتنفذ غير لما تضغط الزرار بنفسك.</div>';
+      }
+    };
+    /* السيريالات */
+    LISTS['inv-serials'] = {
+      t: 'السيريالات', sec: 'المخزون',
+      stats: [['hash', 'violet', q2(SER.length), 'سيريالات']],
+      cols: [['السيريال', 180], ['الصنف', 200], ['الحالة', 120], ['المستودع', 150]],
+      rows: function () {
+        return SER.map(function (r) {
+          return ['<bdi dir="ltr">' + txt(r.serial || r.serial_no || r.code) + '</bdi>', txt(r.product_name || r.variant_code), '<span class="tag2 blue">' + txt(r.status) + '</span>', txt(r.warehouse_name)];
+        });
+      },
+      emptyHTML: function () { return '<div class="note">مفيش سيريالات مسجّلة على الحي.</div>'; }
+    };
+    /* التشغيلات */
+    PAGES['inv-batches'] = {
+      t: 'التشغيلات', sec: 'المخزون',
+      html: function () {
+        var rows = (BATCH && BATCH.rows) || [];
+        return '<div class="phead"><div class="ptitle"><h2>التشغيلات</h2></div></div>' +
+          '<div class="card sec"><div class="cols">' + field('كود الصنف', input('اكتب كود الصنف واضغط بحث', '', 'id="bt-code"'), 1) +
+          '<div style="display:flex;align-items:flex-end">' + btn('بحث', 'search', 'p', 'data-xl="batch"') + '</div></div></div>' +
+          '<div class="card sec">' + (rows.length ?
+            '<div class="tw"><table style="min-width:620px"><thead><tr><th>الصنف</th><th>المستودع</th><th>تاريخ الاستلام</th><th>الكمية</th><th>المتبقي</th><th>التكلفة</th></tr></thead><tbody>' +
+            rows.map(function (r) { return '<tr><td class="k">' + txt(r.product) + '</td><td>' + txt(r.warehouse) + '</td><td>' + dt(r.received_at) + '</td><td>' + q2(r.quantity_original) + '</td><td>' + q2(r.quantity_remaining) + '</td><td>' + n2(r.unit_cost) + '</td></tr>'; }).join('') +
+            '</tbody></table></div>'
+            : '<div class="note">اكتب كود صنف فوق عشان تشوف تشغيلاته.</div>') + '</div>';
+      }
+    };
+    /* تنبيهات المخزون */
+    LISTS['inv-alerts'] = {
+      t: 'تنبيهات المخزون', sec: 'المخزون',
+      note: 'الأصناف اللي وصلت لحد الطلب أو عدّته، مرتبة بأكبر نقص.',
+      stats: [['circle-alert', 'orange', q2(REORDER.length), 'أصناف تحت حد الطلب']],
+      cols: [['الصنف', 220], ['الكود', 150], ['الرصيد', 90], ['حد الطلب', 100], ['النقص', 90], ['المورد', 160]],
+      rows: function () {
+        return REORDER.map(function (r) {
+          return [txt(r.productName), '<bdi dir="ltr">' + txt(r.variantCode) + '</bdi>', q2(r.quantity), q2(r.reorderPoint), q2(r.shortfall), txt(r.supplierName)];
+        });
+      },
+      emptyHTML: function () { return '<div class="note">مفيش صنف تحت حد الطلب دلوقتي.</div>'; }
+    };
+    /* المستودعات — محتاجة دالة قائمة */
+    PAGES['inv-warehouses'] = {
+      t: 'المستودعات', sec: 'المخزون',
+      html: function () { return needsDb('المستودعات', 'عندنا دالة إضافة مستودع (rpc_add_warehouse) بس مفيش دالة بترجّع قائمة المستودعات، فمش ممكن نعرض اللي موجود ولا نضيف من غير ما نشوف.', 'rpc_warehouses_list(p_search, p_page, p_size)'); }
+    };
+    PAGES['inv-material-requests'] = {
+      t: 'طلبات المواد', sec: 'المخزون',
+      html: function () { return needsDb('طلبات المواد', 'مفيش دالة طلبات مواد في العقد. فيه rpc_create_purchase_request للأمر الشرائي، ومش نفس المستند.', 'rpc_material_requests_list + rpc_material_request_save'); }
+    };
+    PAGES['inv-rep-load'] = {
+      t: 'تحميل المندوب', sec: 'المخزون',
+      html: function () { return needsDb('تحميل المندوب', 'تحميل مخزون على مندوب أو مركبة محتاج دالة بتحرّك المخزون من مستودع لمندوب. مفيش دالة بالشكل ده.', 'rpc_rep_load_create(p_rep_id, p_warehouse_id, p_lines jsonb)'); }
+    };
+    PAGES['inv-rep-custody'] = {
+      t: 'تسوية عهدة المندوبين', sec: 'المخزون',
+      html: function () { return needsDb('تسوية عهدة المندوبين', 'تسوية العهدة بتحتاج رصيد عهدة كل مندوب من الداتابيز، ومفيش دالة بترجّعه.', 'rpc_rep_custody_list + rpc_rep_custody_settle'); }
+    };
+    PAGES['inv-settings'] = {
+      t: 'إعدادات المخزون', sec: 'المخزون',
+      html: function () {
+        return '<div class="phead"><div class="ptitle"><h2>إعدادات المخزون</h2></div></div>' +
+          '<div class="card sec"><h4>حد الطلب الافتراضي</h4><p class="mut">بيتطبق على كل صنف مالوش حد طلب مخصص.</p>' +
+          '<div class="cols">' + field('حد الطلب الافتراضي', input('0', '', 'id="set-low" inputmode="numeric"'), 1) + '</div>' +
+          '<div style="margin-top:14px">' + btn('تطبيق على كل الأصناف', 'check', 'p', 'data-xl="apply-low"') + '</div><div id="set-out" style="margin-top:10px;font-size:12px"></div></div>';
+      }
+    };
+  }
+
+  /* ---------- تحميل الشاشات ---------- */
+  var LOADERS = {
+    'inv-items': function () { return loadItems().then(itemsList); },
+    'inv-stocktake': function () {
+      return rpc('rpc_stocktakes_list', { p_limit: 100, p_offset: 0 }, 'الجرد').then(function (d) { STK = (d && d.rows) || []; });
+    },
+    'inv-adjust': function () {
+      return rpc('rpc_verify_stock', {}, 'فحص أرصدة المخزون').then(function (d) {
+        BATCH = { mismatch: (d && (d.mismatched_variants || d.rows)) || [] };
+        if (BATCH.mismatch.length === 1 && BATCH.mismatch[0].code === 'OK') BATCH.mismatch = [];
+      });
+    },
+    'inv-serials': function () {
+      return rpc('rpc_serials_list', { p_limit: 200, p_offset: 0 }, 'السيريالات').then(function (d) { SER = (d && (d.serials || d.rows)) || []; });
+    },
+    'inv-batches': function () { BATCH = { rows: [] }; },
+    'inv-alerts': function () {
+      return rpc('rpc_reorder_report', { p_include_all: false }, 'تنبيهات المخزون').then(function (d) {
+        REORDER = (d && (d.rows || d.items)) || [];
+      });
+    }
+  };
+
+  /* ---------- الأفعال ---------- */
+  function out(id, html) { var e = document.getElementById(id); if (e) e.innerHTML = html; }
+  var ACTS = {
+    issue: function () {
+      var code = ($('#iss-code') || {}).value, qty = ($('#iss-qty') || {}).value, note = ($('#iss-note') || {}).value;
+      if (!code || !qty) { out('iss-out', '<span style="color:#a12626">اكتب كود الصنف والكمية</span>'); return; }
+      rpc('rpc_stock_issue', { p_variant_code: code.trim(), p_qty: Number(qty), p_note: note || '' }, 'إذن صرف').then(function (d) {
+        if (!d) { out('iss-out', '<span style="color:#a12626">' + (FAILS.length ? FAILS[FAILS.length - 1].msg : 'فشل') + '</span>'); failPanel(); return; }
+        out('iss-out', '<span style="color:#1c7c3c">تم الترحيل: ' + txt(d.code || d.ref) + '</span>');
+      });
+    },
+    receipt: function () {
+      var code = ($('#rec-code') || {}).value, qty = ($('#rec-qty') || {}).value, rate = ($('#rec-rate') || {}).value, note = ($('#rec-note') || {}).value;
+      if (!code || !qty) { out('rec-out', '<span style="color:#a12626">اكتب كود الصنف والكمية</span>'); return; }
+      rpc('rpc_stock_receipt', { p_variant_code: code.trim(), p_qty: Number(qty), p_rate: Number(rate || 0), p_note: note || '' }, 'إذن استلام').then(function (d) {
+        if (!d) { out('rec-out', '<span style="color:#a12626">' + (FAILS.length ? FAILS[FAILS.length - 1].msg : 'فشل') + '</span>'); failPanel(); return; }
+        out('rec-out', '<span style="color:#1c7c3c">تم الترحيل: ' + txt(d.code || d.ref) + '</span>');
+      });
+    },
+    batch: function () {
+      var code = ($('#bt-code') || {}).value;
+      if (!code) return;
+      rpc('rpc_inventory_batches', { p_variant_code: code.trim() }, 'التشغيلات').then(function (d) {
+        BATCH = { rows: (d && d.rows) || [] };
+        openRoute('inv-batches');
+      });
+    },
+    'apply-low': function () {
+      var v = ($('#set-low') || {}).value;
+      if (!v) return;
+      rpc('rpc_apply_default_low_stock_threshold', { p_threshold: Number(v) }, 'حد الطلب الافتراضي').then(function (d) {
+        if (!d) { out('set-out', '<span style="color:#a12626">' + (FAILS.length ? FAILS[FAILS.length - 1].msg : 'فشل') + '</span>'); failPanel(); return; }
+        out('set-out', '<span style="color:#1c7c3c">تم التطبيق</span>');
+      });
+    }
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-xl]'); if (!b) return;
+    e.preventDefault();
+    var f = ACTS[b.getAttribute('data-xl')]; if (f) f(b);
+  });
+
+  /* ---------- ربط المسارات ---------- */
+  function wireRoutes() {
+    var inv = {
+      'الأصناف': 'inv-items', 'طلبات المواد': 'inv-material-requests', 'الأذون المخزنية': 'inv-vouchers',
+      'الجرد': 'inv-stocktake', 'تحميل المندوب': 'inv-rep-load', 'تسوية عهدة المندوبين': 'inv-rep-custody',
+      'تسوية المخزون': 'inv-adjust', 'المستودعات': 'inv-warehouses', 'السيريالات': 'inv-serials',
+      'التشغيلات': 'inv-batches', 'تنبيهات المخزون': 'inv-alerts', 'إعدادات المخزون': 'inv-settings'
+    };
+    ROUTES2['المخزون'] = inv;
+    CFG2['المخزون'] = 'inv-items';
+  }
+
+  var rawOpen = null;
+  function wrapOpen() {
+    rawOpen = window.openRoute;
+    window.openRoute = function (r, title) {
+      var load = LOADERS[r];
+      var go = function () { rawOpen(r, title); setTimeout(failPanel, 30); };
+      if (!load) return go();
+      var host = $('#screen');
+      if (host) { host.hidden = false; host.innerHTML = '<div class="card sec"><p class="mut">جارٍ تحميل البيانات…</p></div>'; }
+      var home = $('#home'); if (home) home.hidden = true;
+      return Promise.resolve(load()).then(go, function (e) { FAILS.push({ fn: r, label: r, msg: (e && e.message) || String(e) }); go(); });
+    };
+  }
+
+  /* ---------- لوحة التحكم: أرقام حقيقية بدل الوهمية ---------- */
+  function hydrateHome() {
+    var to = new Date(), from = new Date(to.getFullYear(), to.getMonth() - 11, 1);
+    var iso = function (x) { return x.toISOString().slice(0, 10); };
+    return rpc('rpc_dashboard_summary', { p_from: iso(from), p_to: iso(to) }, 'لوحة التحكم').then(function (d) {
+      if (!d) {
+        DATA.fin = { sales: 0, cogs: 0, opex: 0 };
+        DATA.counts = { customers: 0, suppliers: 0, items: 0, draftSales: 0, draftBuy: 0, materials: 0 };
+        DATA.receivables = 0; DATA.payables = 0; DATA.openOrders = 0;
+        DATA.customers = []; DATA.suppliers = []; DATA.overdueSales = []; DATA.overdueBuy = [];
+        DATA.sales = DATA.sales.map(function () { return 0; });
+        DATA.purchases = DATA.purchases.map(function () { return 0; });
+        return;
+      }
+      var c = d.counts || {};
+      DATA.fin = { sales: Number(d.sales || 0), cogs: Number(d.cogs || 0), opex: Number(d.expenses || 0) };
+      DATA.counts = { customers: Number(c.customers || 0), suppliers: Number(c.suppliers || 0), items: Number(c.items || 0), draftSales: Number(c.draftSales || 0), draftBuy: Number(c.draftBuy || 0), materials: Number(c.materials || 0) };
+      DATA.receivables = Number(d.receivables || 0);
+      DATA.payables = Number(d.payables || 0);
+      DATA.openOrders = Number(c.openOrders || 0);
+      DATA.cash = (d.cash_total != null) ? [['النقدية', Number(d.cash_total)]] : [];
+      if (Array.isArray(d.top_customers) && d.top_customers.length) DATA.customers = d.top_customers.map(function (x) { return [x.name || x.customer_name, Number(x.total || x.amount || 0)]; });
+      if (Array.isArray(d.overdue_sales)) DATA.overdueSales = d.overdue_sales.map(function (x) { return [x.name || x.customer_name, Number(x.total || x.amount || 0), Number(x.days || 0)]; });
+      if (Array.isArray(d.overdue_purchase)) DATA.overdueBuy = d.overdue_purchase.map(function (x) { return [x.name || x.supplier_name, Number(x.total || x.amount || 0), Number(x.days || 0)]; });
+      if (Array.isArray(d.series) && d.series.length === 12) {
+        DATA.sales = d.series.map(function (x) { return Number(x.sales || 0); });
+        DATA.purchases = d.series.map(function (x) { return Number(x.purchases || 0); });
+      }
+    });
+  }
+
+  /* ---------- المستخدم ---------- */
+  function loadUser() {
+    return sb.auth.getUser().then(function (u) {
+      var id = u.data && u.data.user && u.data.user.id;
+      if (!id) return null;
+      return sb.from('profiles').select('full_name,username,role').eq('id', id).single().then(function (p) {
+        var prof = p.data || {};
+        window.__profile = prof;
+        DATA.user = { name: prof.full_name || prof.username || '', company: DATA.user.company };
+        return sb.from('settings').select('key,value').then(function (s) {
+          var company = '';
+          ((s.data) || []).forEach(function (r) { if (/^(companyName|company_name|brandName|company)$/.test(r.key)) company = r.value; });
+          if (company) DATA.user.company = company;
+        });
+      });
+    });
+  }
+
+  /* ---------- بوابة الدخول ---------- */
+  function gate(msg) {
+    if (document.getElementById('xl-gate')) return;
+    var el = document.createElement('div');
+    el.id = 'xl-gate';
+    el.setAttribute('dir', 'rtl');
+    el.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#f4f6fb;padding:20px;font-family:inherit';
+    el.innerHTML = '<div class="card" style="width:min(392px,100%);padding:26px 24px;display:flex;flex-direction:column;gap:14px">' +
+      '<div style="display:flex;align-items:center;gap:11px"><span style="width:40px;height:40px;border-radius:12px;background:#2f5bd7;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px">ERP</span>' +
+      '<div><div style="font-size:15px;font-weight:700">تسجيل الدخول</div><div class="mut" style="font-size:11px">' + (msg || 'ادخل ببيانات حسابك لعرض بيانات شركتك.') + '</div></div></div>' +
+      '<div class="field2"><label for="xl-u">اسم المستخدم</label><input class="ctl" id="xl-u" autocomplete="username" placeholder="saif"></div>' +
+      '<div class="field2"><label for="xl-p">كلمة المرور</label><input class="ctl" id="xl-p" type="password" autocomplete="current-password" placeholder="••••••••"></div>' +
+      '<div id="xl-err" style="color:#a12626;font-size:11px;min-height:14px"></div>' +
+      '<button class="b p" id="xl-go" style="height:36px">دخول</button></div>';
+    document.body.appendChild(el);
+    var go = function () {
+      var u = $('#xl-u').value.trim(), p = $('#xl-p').value;
+      if (!u || !p) { $('#xl-err').textContent = 'اكتب اليوزر وكلمة المرور'; return; }
+      $('#xl-go').disabled = true; $('#xl-err').textContent = '';
+      var email = u.indexOf('@') > 0 ? u : u + '@erp-pro.local';
+      sb.auth.signInWithPassword({ email: email, password: p }).then(function (r) {
+        if (r.error) {
+          return sb.rpc('rpc_get_email_by_username', { p_username: u }).then(function (lk) {
+            if (!lk.error && lk.data) return sb.auth.signInWithPassword({ email: lk.data, password: p });
+            return r;
+          });
+        }
+        return r;
+      }).then(function (r) {
+        if (r && r.error) { $('#xl-err').textContent = 'اليوزر أو كلمة المرور غلط'; $('#xl-go').disabled = false; return; }
+        el.remove(); boot();
+      });
+    };
+    $('#xl-go').onclick = go;
+    $('#xl-p').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+  }
+
+  /* ---------- الإقلاع ---------- */
+  var started = false;
+  function boot() {
+    sb.auth.getSession().then(function (s) {
+      if (!s.data || !s.data.session) { gate(); return; }
+      if (started) return; started = true;
+      buildScreens(); wireRoutes();
+      Promise.resolve().then(loadUser).then(hydrateHome).then(function () {
+        try { if (typeof draw === 'function') draw(); } catch (e) {}
+        failPanel();
+        window.__liveOk = true;
+      });
+    });
+  }
+
+  function init() {
+    try { wrapOpen(); } catch (e) { console.warn('openRoute wrap failed', e); }
+    boot();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
