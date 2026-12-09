@@ -270,7 +270,7 @@
       field('طريقة الدفع', '<select class="ctl" id="v-method"><option value="cash">نقدي</option><option value="bank">تحويل بنكي</option><option value="cheque">شيك</option></select>', 1) +
       field('اسم الطرف', '<input class="ctl" id="v-party" placeholder="اسم العميل أو المورد">') +
       field('رقم الموبايل', '<input class="ctl" id="v-phone" inputmode="tel" placeholder="01xxxxxxxxx">') +
-      field('التاريخ', '<input class="ctl" id="v-date" type="date" dir="ltr" value="' + new Date().toISOString().slice(0, 10) + '">') +
+      field('التاريخ', '<input class="ctl" id="v-date" type="date" dir="ltr" value="' + (function(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})() + '">') +
       field('البيان', '<input class="ctl" id="v-notes" placeholder="بيان السند">') +
       '</div>' +
       '<div class="note" style="margin:14px 0 0">الحفظ بيتم لما تدوس «حفظ السند» بس. مفيش حفظ تلقائي ومفيش كتابة على الحي قبل الضغط.</div>' +
