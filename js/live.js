@@ -2535,6 +2535,9 @@
     PAGES['pos-invoices'] = { t: 'فواتير نقاط البيع', sec: 'نقاط البيع', html: posInvHtml };
 
   /* ---------- شاشة البيع بالكارت ---------- */
+  var POS = { term: null, prod: null, sess: null };
+  var POS_ROUTES = { 'شاشة البيع': 'pos-sale', 'فتح نقطة البيع': 'pos-terminals', 'إقفال نقطة البيع': 'pos-sessions',
+    'فواتير نقاط البيع': 'pos-invoices', 'سجل دمج الفواتير': 'pos-merges', 'إعدادات نقاط البيع': 'pos-settings' };
   POS.cart = [];
   function posSaleHtml() {
     setTimeout(function () { posSaleSearch(); }, 30);
@@ -2557,7 +2560,8 @@
         '<div style="display:flex;gap:10px;padding:14px 18px;flex-wrap:wrap;align-items:end;border-top:1px solid var(--line)">' +
           '<div style="min-width:130px"><div class="mut" style="font-size:11px;margin-bottom:4px">الخصم</div><input class="in" id="sale-disc" value="0" dir="ltr" style="width:130px" /></div>' +
           '<div style="min-width:150px"><div class="mut" style="font-size:11px;margin-bottom:4px">طريقة الدفع</div><select class="in" id="sale-pay" style="width:150px"><option value="كاش">كاش</option><option value="آجل">آجل</option></select></div>' +
-          '<div style="min-width:180px;flex:1"><div class="mut" style="font-size:11px;margin-bottom:4px">اسم العميل (اختياري)</div><input class="in" id="sale-cust" placeholder="عميل نقدي" style="width:100%" /></div>' +
+          '<div style="min-width:170px;flex:1"><div class="mut" style="font-size:11px;margin-bottom:4px">اسم العميل (اختياري)</div><input class="in" id="sale-cust" placeholder="عميل نقدي" style="width:100%" /></div>' +
+          '<div style="min-width:170px;flex:1"><div class="mut" style="font-size:11px;margin-bottom:4px">ملاحظات (اختياري)</div><input class="in" id="sale-notes" placeholder="ملاحظة على الفاتورة" style="width:100%" /></div>' +
           '<button class="btn" data-pos-sale="submit" style="height:32px">' + icon('circle-check', 14) + 'إتمام البيع</button>' +
         '</div>' +
         '<div id="sale-msg" style="padding:0 18px 14px"></div></div>';
@@ -2628,8 +2632,10 @@
     var pay = (document.getElementById('sale-pay') || {}).value || 'كاش';
     var cust = (document.getElementById('sale-cust') || {}).value || null;
     var cfg = await posSettingsGet();
+    var notes = (document.getElementById('sale-notes') || {}).value || null;
     var prm = { p_items: items, p_payment_method: pay, p_discount: disc, p_customer_name: cust,
-      p_customer_phone: null, p_customer_id: null, p_warehouse_id: cfg.defaultWarehouseId || cfg.pos_default_warehouse_id || null, p_sale_date: null };
+      p_customer_phone: null, p_customer_id: null, p_warehouse_id: cfg.defaultWarehouseId || cfg.pos_default_warehouse_id || null,
+      p_sale_date: null, p_notes: notes };
     if (msg) msg.innerHTML = '<div class="mut" style="font-size:12px">جارٍ الحفظ…</div>';
     var res;
     try { res = await posCtx().rpc('rpc_pos_sale', prm); }
@@ -2655,13 +2661,13 @@
 
   function posInvHtml() {
     setTimeout(posInvLoad, 30);
-    return accHead('فواتير نقاط البيع', 'الفواتير الصادرة من نقاط البيع (المصدر: محل) — القايمة عامة ومفلترة في الواجهة',
+    return accHead('فواتير نقاط البيع', 'مبيعات نقاط البيع من rpc_pos_invoices_list — داتابيز مباشرة',
         btn('تحديث', 'rotate-ccw', 'g', 'data-pos-refresh="inv"')) +
       '<div class="stats" id="inv-stats">' +
         accStat('file-chart-column', 'violet', '—', 'عدد الفواتير') +
-        accStat('banknote', 'green', '—', 'الإجمالي') +
-        accStat('circle-check', 'blue', '—', 'المدفوع') +
-        accStat('triangle-alert', 'orange', '—', 'المتبقي') +
+        accStat('banknote', 'green', '—', 'كاش') +
+        accStat('clock', 'blue', '—', 'آجل') +
+        accStat('circle-check', 'orange', '—', 'الإجمالي') +
       '</div>' +
       '<div class="card"><div class="cardhead">' + icon('file-chart-column', 14) + 'الفواتير<span class="mut" id="inv-count" style="margin-inline-start:auto;font-weight:400"></span></div>' +
       '<div id="inv-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
@@ -2670,46 +2676,83 @@
     var box = document.getElementById('inv-body'); if (!box) return;
     box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
     var res;
-    try { res = await posCtx().rpc('rpc_sales_list', { p_page: 1, p_size: 200 }); }
+    try { res = await posCtx().rpc('rpc_pos_invoices_list', { p_page: 1, p_size: 200 }); }
     catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل فواتير نقاط البيع، جرّب تاني'); return; }
     if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل فواتير نقاط البيع، جرّب تاني'); return; }
-    var d = res.data || {}, all = d.rows || [];
-    var rows = all.filter(function (x) { return String(pick(x, ['source', 'channel', 'origin']) || '').indexOf('محل') >= 0; });
+    var d = res.data || {}, rows = d.rows || [], tt = d.totals || {};
     POS.inv = rows;
-    var sum = function (k) { return rows.reduce(function (a, x) { return a + Number(pick(x, k) || 0); }, 0); };
-    var tot = sum(['total', 'grandTotal', 'grand_total', 'net_total']);
-    var paid = sum(['paid', 'paidAmount', 'paid_amount']);
-    var rem = sum(['remaining', 'balance', 'remaining_amount']);
     var st = document.getElementById('inv-stats');
     if (st) st.innerHTML =
-      accStat('file-chart-column', 'violet', String(rows.length), 'عدد الفواتير') +
-      accStat('banknote', 'green', num2(tot), 'الإجمالي') +
-      accStat('circle-check', 'blue', num2(paid), 'المدفوع') +
-      accStat('triangle-alert', 'orange', num2(rem), 'المتبقي');
-    var cnt = document.getElementById('inv-count'); if (cnt) cnt.textContent = rows.length + ' فاتورة من ' + all.length + ' (القايمة عامة — مفلترة على المصدر «محل»)';
+      accStat('file-chart-column', 'violet', String(tt.invoices == null ? rows.length : tt.invoices), 'عدد الفواتير') +
+      accStat('banknote', 'green', num2(tt.cash_total || 0), 'كاش') +
+      accStat('clock', 'blue', num2(tt.credit_total || 0), 'آجل') +
+      accStat('circle-check', 'orange', num2(tt.grand_total || 0), 'الإجمالي');
+    var cnt = document.getElementById('inv-count');
+    if (cnt) cnt.textContent = rows.length + ' فاتورة' + (tt.voided ? ' · ملغاة ' + tt.voided : '') + (tt.merged ? ' · مدمجة ' + tt.merged : '');
     if (!rows.length) {
       box.innerHTML = accEmpty('file-chart-column', 'لا توجد سجلات', 'مفيش فواتير نقاط بيع لسه. أول فاتورة تتباع من شاشة البيع تظهر هنا.');
       return;
     }
     var body = rows.map(function (x) {
-      return '<tr><td class="k"><bdi dir="ltr">' + txt(pick(x, ['number', 'invoiceNumber', 'invoice_no', 'doc_no', 'code'])) + '</bdi></td>' +
-        '<td>' + txt(pick(x, ['customerName', 'customer_name', 'partyName', 'party_name']) || 'عميل نقدي') + '</td>' +
-        '<td>' + txt(posDT(pick(x, ['date', 'invoiceDate', 'invoice_date', 'createdAt', 'created_at']))) + '</td>' +
-        '<td><b>' + num2(pick(x, ['total', 'grandTotal', 'grand_total', 'net_total'])) + '</b></td>' +
-        '<td>' + num2(pick(x, ['paid', 'paidAmount', 'paid_amount'])) + '</td>' +
-        '<td>' + num2(pick(x, ['remaining', 'balance', 'remaining_amount'])) + '</td>' +
-        '<td>' + txt(pick(x, ['status', 'state'])) + '</td></tr>';
+      return '<tr><td class="k"><bdi dir="ltr">' + txt(x.saleNumber || x.invoiceNumber || '—') + '</bdi></td>' +
+        '<td>' + txt(x.customerName || 'عميل نقدي') + '</td>' +
+        '<td style="white-space:normal;height:auto;line-height:1.4;padding:6px 14px">' + txt(posDT(x.saleDate)) + '</td>' +
+        '<td>' + txt(x.terminalName || '—') + '</td>' +
+        '<td class="k"><bdi dir="ltr">' + txt(x.shiftNo || '—') + '</bdi></td>' +
+        '<td>' + txt(x.paymentMethod || '—') + '</td>' +
+        '<td>' + (x.isVoided ? tg('ملغاة', 'red') : tg(txt(x.docStatus || 'مرحّلة'), 'green')) + '</td>' +
+        '<td>' + num2(x.total) + '</td>' +
+        '<td>' + num2(x.totalNet) + '</td>' +
+        '<td>' + num2(x.itemsCount) + '</td>' +
+        '<td class="k"><bdi dir="ltr">' + txt(x.mergeNumber || '—') + '</bdi></td></tr>';
     }).join('');
-    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:900px;width:100%"><thead><tr>' +
-      '<th>الفاتورة</th><th>العميل</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th>' +
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:1080px;width:100%"><thead><tr>' +
+      '<th>الفاتورة</th><th>العميل</th><th style="min-width:95px">التاريخ</th><th>الجهاز</th><th>الوردية</th><th>الدفع</th><th>الحالة</th><th>الإجمالي</th><th>الصافي</th><th>أصناف</th><th>الدمج</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
   /* ---------- سجل دمج الفواتير ---------- */
   function posMergeHtml() {
-    return accHead('سجل دمج الفواتير', 'دمج فواتير نقاط البيع في فاتورة واحدة', '') +
-      '<div class="card">' + accEmpty('boxes', 'لا توجد سجلات',
-        'مفيش سجل دمج فواتير في الداتابيز — مفيش جدول أو دالة للدمج متاحة لحد دلوقتي، والشاشة دي هتفضل فاضية لحد ما تتضاف.') + '</div>';
+    setTimeout(posMergeLoad, 30);
+    return accHead('سجل دمج الفواتير', 'كل عمليات الدمج: المصادر اللي اتلغت والبيعة الجديدة',
+        btn('تحديث', 'rotate-ccw', 'g', 'data-pos-refresh="merge"')) +
+      '<div class="stats" id="mrg-stats">' +
+        accStat('boxes', 'violet', '—', 'عمليات الدمج') +
+        accStat('banknote', 'green', '—', 'إجمالي المبالغ') +
+      '</div>' +
+      '<div class="card"><div class="cardhead">' + icon('boxes', 14) + 'سجل الدمج<span class="mut" id="mrg-count" style="margin-inline-start:auto;font-weight:400"></span></div>' +
+      '<div id="mrg-body"><div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div></div></div>';
+  }
+  async function posMergeLoad() {
+    var box = document.getElementById('mrg-body'); if (!box) return;
+    box.innerHTML = '<div style="padding:18px;color:var(--mut)">جارٍ التحميل…</div>';
+    var res;
+    try { res = await posCtx().from('pos_invoice_merges').select('*').is('deleted_at', null).order('merged_at', { ascending: false }).limit(200); }
+    catch (e) { box.innerHTML = accFail(e, 'مقدرتش أحمّل سجل الدمج، جرّب تاني'); return; }
+    if (res.error) { box.innerHTML = accFail(res.error, 'مقدرتش أحمّل سجل الدمج، جرّب تاني'); return; }
+    var rows = res.data || [];
+    var tot = rows.reduce(function (a, x) { return a + Number(x.total || 0); }, 0);
+    var st = document.getElementById('mrg-stats');
+    if (st) st.innerHTML =
+      accStat('boxes', 'violet', String(rows.length), 'عمليات الدمج') +
+      accStat('banknote', 'green', num2(tot), 'إجمالي المبالغ');
+    var cnt = document.getElementById('mrg-count'); if (cnt) cnt.textContent = rows.length + ' عملية';
+    if (!rows.length) {
+      box.innerHTML = accEmpty('boxes', 'لا توجد سجلات', 'مفيش عمليات دمج فواتير لسه — أول دمج يتم يظهر هنا.');
+      return;
+    }
+    var body = rows.map(function (x) {
+      return '<tr><td class="k"><bdi dir="ltr">' + txt(x.merge_number) + '</bdi></td>' +
+        '<td style="white-space:normal;height:auto;line-height:1.4;padding:6px 14px">' + txt(posDT(x.merged_at)) + '</td>' +
+        '<td>' + num2(x.sources_count) + '</td>' +
+        '<td><b>' + num2(x.total) + '</b></td>' +
+        '<td>' + txt(x.payment_method || '—') + '</td>' +
+        '<td class="k"><bdi dir="ltr">' + txt(x.new_sale_number || '—') + '</bdi></td>' +
+        '<td class="k"><bdi dir="ltr">' + txt(x.new_invoice_number || '—') + '</bdi></td></tr>';
+    }).join('');
+    box.innerHTML = '<div class="tw" style="margin:0"><table style="min-width:900px;width:100%"><thead><tr>' +
+      '<th>رقم الدمج</th><th style="min-width:95px">التاريخ</th><th>عدد المصادر</th><th>الإجمالي</th><th>الدفع</th><th>البيعة الجديدة</th><th>الفاتورة الجديدة</th>' +
+      '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
   /* ---------- إعدادات نقاط البيع ---------- */
@@ -2744,9 +2787,6 @@
   }
 
   /* ================= شاشات نقاط البيع: الأجهزة / الأصناف / الورديات ================= */
-  var POS = { term: null, prod: null, sess: null };
-  var POS_ROUTES = { 'شاشة البيع': 'pos-sale', 'فتح نقطة البيع': 'pos-terminals', 'إقفال نقطة البيع': 'pos-sessions',
-    'فواتير نقاط البيع': 'pos-invoices', 'سجل دمج الفواتير': 'pos-merges', 'إعدادات نقاط البيع': 'pos-settings' };
 
   function posDT(v) {
     if (!v) return '—';
@@ -2941,7 +2981,7 @@
         else if (k === 'je') jeLoad(); else if (k === 'coa') coaLoad(); else if (k === 'cc') ccLoad();
         else if (k === 'cl') clLoad(); else if (k === 'set') setLoad();
         else if (k === 'term') posTermLoad(); else if (k === 'prod') posProdLoad(); else if (k === 'sess') posSessLoad();
-        else if (k === 'inv') posInvLoad();
+        else if (k === 'inv') posInvLoad(); else if (k === 'merge') posMergeLoad();
       }
     }, true);
   }
