@@ -261,6 +261,20 @@
   });
 
   /* ---------- المالية: سند جديد (حفظ على زرار صريح فقط) ---------- */
+  var ACC = [], ACC_OK = false;
+  function loadAccounts() {
+    return window.__sb.from('accounts').select('code,name,type,is_group,active').eq('is_group', false).eq('active', true).order('code').limit(800).then(function (r) {
+      if (r && r.error) { ACC = []; ACC_OK = false; return; }
+      ACC = r.data || []; ACC_OK = true;
+    }, function () { ACC = []; ACC_OK = false; });
+  }
+  function accOptions(sel) {
+    return '<option value="">اختر الحساب...</option>' + ACC.map(function (a) {
+      return '<option value="' + txt(a.code) + '"' + (a.code === sel ? ' selected' : '') + '>' + txt(a.code) + ' — ' + txt(a.name) + '</option>';
+    }).join('');
+  }
+  function localToday() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
   function voucherForm() {
     return '<div class="mz">' +
       '<div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>سند جديد</h2></div></div>' +
@@ -268,9 +282,10 @@
       field('نوع السند', '<select class="ctl" id="v-type"><option value="receipt">سند قبض</option><option value="payment">سند صرف</option></select>', 1) +
       field('المبلغ', '<input class="ctl" id="v-amount" inputmode="decimal" placeholder="0.00">', 1) +
       field('الخزينة / الحساب', '<select class="ctl" id="v-treasury"><option value="">اختر الحساب...</option>' + CASH.map(function (a) { return '<option value="' + a.id + '">' + a.name + '</option>'; }).join('') + '</select>', 1) +
-      field('طريقة الدفع', '<select class="ctl" id="v-method"><option value="cash">نقدي</option><option value="bank">تحويل بنكي</option><option value="cheque">شيك</option></select>', 1) +
+      field('طريقة الدفع', '<select class="ctl" id="v-method"><option value="نقدي">نقدي</option><option value="تحويل بنكي">تحويل بنكي</option><option value="شيك">شيك</option></select>', 1) +
       field('اسم الطرف', '<input class="ctl" id="v-party" placeholder="اسم العميل أو المورد">') +
       field('رقم الموبايل', '<input class="ctl" id="v-phone" inputmode="tel" placeholder="01xxxxxxxxx">') +
+      field('الحساب المقابل', '<select class="ctl" id="v-account">' + accOptions('') + '</select>', 1) +
       field('التاريخ', '<input class="ctl" id="v-date" type="date" dir="ltr" value="' + (function(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})() + '">') +
       field('البيان', '<input class="ctl" id="v-notes" placeholder="بيان السند">') +
       '</div>' +
@@ -286,12 +301,15 @@
     if (!b) return;
     var g = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
     var out = document.getElementById('v-out');
-    var type = g('v-type'), amount = Number(g('v-amount')), treas = g('v-treasury');
-    if (!amount || !treas) { if (out) { out.style.color = '#a12626'; out.textContent = 'المبلغ والخزينة مطلوبين'; } return; }
+    var type = g('v-type'), amount = Number(g('v-amount')), treas = g('v-treasury'), acc = g('v-account');
+    if (!amount || !treas || !acc) {
+      if (out) { out.style.color = '#a12626'; out.textContent = !amount ? 'المبلغ مطلوب' : (!treas ? 'الخزينة / الحساب مطلوب' : 'الحساب المقابل مطلوب'); }
+      return;
+    }
     if (out) { out.style.color = '#667085'; out.textContent = 'جاري الحفظ...'; }
-    var args = { p_amount: amount, p_treasury_account_id: treas, p_payment_method: g('v-method'), p_entry_date: g('v-date') || null, p_notes: g('v-notes') };
-    if (type === 'receipt') { args.p_customer_name = g('v-party'); args.p_customer_phone = g('v-phone'); }
-    else { args.p_supplier_name = g('v-party'); }
+    var args = { p_amount: amount, p_treasury_account_id: treas, p_payment_method: g('v-method'), p_entry_date: g('v-date') || localToday(), p_notes: g('v-notes') };
+    if (type === 'receipt') { args.p_customer_name = g('v-party'); args.p_customer_phone = g('v-phone'); args.p_offset_account = acc; }
+    else { args.p_supplier_name = g('v-party'); args.p_expense_account = acc; }
     var fn = type === 'receipt' ? 'rpc_receipt_voucher' : 'rpc_payment_voucher';
     b.disabled = true;
     window.__sb.rpc(fn, args).then(function (r) {
@@ -607,6 +625,7 @@
 
   /* ---------- تحميل الشاشات ---------- */
   var LOADERS = {
+    'voucher-new': function () { return ACC_OK ? null : loadAccounts(); },
     'inv-items': function () { return loadItems().then(itemsList); },
     'inv-stocktake': function () {
       return rpc('rpc_stocktakes_list', { p_limit: 100, p_offset: 0 }, 'الجرد').then(function (d) { STK = (d && d.rows) || []; });
@@ -795,7 +814,8 @@
     if (m) return Number(m[1]) + ' ' + AR_M[Number(m[2]) - 1] + ' ' + m[3];
     return txt(x);
   }
-  function jst(r) { return String((r && (r.status || r.docStatus || r.documentStatus || r.state)) || '').trim(); }
+  var ST_AR = { draft: 'مسودة', approved: 'معتمد', cancelled: 'ملغي', posted: 'مرحّل', void: 'ملغي' };
+  function jst(r) { var v = String((r && (r.status || r.docStatus || r.documentStatus || r.state)) || '').trim(); return ST_AR[v] || v; }
   function stBadge(v) {
     if (!v) return '<span class="mut">—</span>';
     try { if (typeof st === 'function') return st(v); } catch (e) {}
@@ -931,7 +951,7 @@
       if (!s.data || !s.data.session) { gate(); return; }
       if (started) return; started = true;
       buildScreens(); buildBuy(); buildFin(); buildCash(); buildJrn(); buildVoucherForm(); buildTb(); buildIs(); wireReports(); wireRoutes();
-      Promise.resolve().then(loadUser).then(hydrateHome).then(loadPurch).then(loadFin).then(loadCash).then(loadJrn).then(function () { return tbLoad(tbMonthStart(), tbToday()); }).then(function () {
+      Promise.resolve().then(loadUser).then(loadAccounts).then(hydrateHome).then(loadPurch).then(loadFin).then(loadCash).then(loadJrn).then(function () { return tbLoad(tbMonthStart(), tbToday()); }).then(function () {
         try { if (typeof show === 'function') show(typeof current === 'string' ? current : 'overview'); } catch (e) { console.warn('home rerender', e); }
         paintUser();
         try { if (typeof draw === 'function') draw(); } catch (e) {}
