@@ -71,3 +71,7 @@
 .mz thead th{background:#f8f9fb;font-size:12px;font-weight:700;color:#6b7385;text-align:right;padding:11px 14px;white-space:nowrap}
 .mz tbody td{font-size:12.5px;padding:12px 14px;border-top:1px solid #eef0f3}
 .mz .mz-empty{padding:44px 10px;text-align:center;color:#667085;font-size:13px;line-height:1.9}
+.mz .mz-kpis.two{grid-template-columns:repeat(2,1fr)}
+.mz .mz-kpi b.pos{color:#0f9d58}
+.mz .mz-kpi b.neg{color:#d93025}
+.mz .mz-foot{font-size:12px;color:#667085;padding:14px 4px 4px;border-top:1px solid #eef0f3;margin-top:2px}
