@@ -112,6 +112,100 @@
     };
   }
 
+
+  /* ---------- المشتريات ---------- */
+  var SUPS = [], SUPT = {}, PORD = [], PORDT = {}, PRCP = [], PRCPT = {}, PINV = [], PINVT = {};
+  var pick = function (o, keys) {
+    for (var i = 0; i < keys.length; i++) {
+      var v = o[keys[i]];
+      if (v !== undefined && v !== null && v !== '') return v;
+    }
+    return undefined;
+  };
+  function loadPurch() {
+    return Promise.all([
+      rpc('rpc_suppliers_list', { p_page: 1, p_size: 300 }, 'الموردون'),
+      rpc('rpc_purchase_orders_list', { p_page: 1, p_size: 300 }, 'أوامر الشراء'),
+      rpc('rpc_purchase_receipts_list', { p_page: 1, p_size: 300 }, 'إذونات الاستلام'),
+      rpc('rpc_purchase_invoices_list', { p_page: 1, p_size: 300 }, 'فواتير المشتريات')
+    ]).then(function (r) {
+      SUPS = (r[0] && r[0].rows) || []; SUPT = (r[0] && r[0].totals) || {};
+      PORD = (r[1] && r[1].rows) || []; PORDT = (r[1] && r[1].totals) || {};
+      PRCP = (r[2] && r[2].rows) || []; PRCPT = (r[2] && r[2].totals) || {};
+      PINV = (r[3] && r[3].rows) || []; PINVT = (r[3] && r[3].totals) || {};
+    });
+  }
+  var egp = function (v) { return n2(v) + ' ج.م'; };
+  function buildBuy() {
+    /* الموردون */
+    LISTS['suppliers'] = {
+      t: 'الموردون', sec: 'المشتريات',
+      stats: [
+        ['users', 'violet', q2(SUPT.count != null ? SUPT.count : SUPS.length), 'إجمالي الموردين'],
+        ['scale', 'orange', q2(SUPT.with_balance != null ? SUPT.with_balance : 0), 'عليهم رصيد'],
+        ['clipboard-list', 'blue', q2(SUPT.with_open_orders != null ? SUPT.with_open_orders : 0), 'لهم أوامر مفتوحة'],
+        ['user-x', 'red', q2(SUPT.without_orders != null ? SUPT.without_orders : 0), 'بدون تعاملات']
+      ],
+      cols: [['اسم المورد', 240], ['جهة الاتصال', 160], ['عدد الأوامر', 110], ['إجمالي المشتريات', 150], ['المدفوع', 130], ['الرصيد', 130], ['دفعات مقدمة', 130]],
+      rows: function () {
+        return SUPS.map(function (r) {
+          return [txt(r.name), txt(r.contact), q2(r.orders_count), egp(r.total_purchases), egp(r.amount_paid), egp(r.balance), egp(r.advances_open)];
+        });
+      },
+      emptyHTML: function () { return '<div class="note">مفيش موردين مسجّلين على الحي. الشاشة بتعرض الموردين المسجّلين على الحي.</div>'; }
+    };
+    /* أوامر الشراء */
+    LISTS['purchase-orders'] = {
+      t: 'أوامر الشراء', sec: 'المشتريات',
+      stats: [
+        ['clipboard-list', 'violet', q2(PORDT.count != null ? PORDT.count : PORD.length), 'عدد الأوامر'],
+        ['banknote', 'blue', egp(PORDT.total), 'إجمالي الأوامر'],
+        ['circle-check', 'green', egp(PORDT.amount_paid), 'المدفوع'],
+        ['circle-alert', 'orange', egp(PORDT.remaining), 'المتبقي']
+      ],
+      cols: [['رقم الأمر', 180], ['المورد', 220], ['الحالة', 120], ['التاريخ', 130], ['الإجمالي', 130], ['المدفوع', 130], ['المتبقي', 130]],
+      rows: function () {
+        return PORD.map(function (r) {
+          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'order_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), dt(pick(r, ['doc_date', 'order_date', 'created_at'])), egp(pick(r, ['total', 'total_net'])), egp(r.amount_paid), egp(r.remaining)];
+        });
+      },
+      emptyHTML: function () { return '<div class="note">مفيش أوامر شراء على الحي. الشاشة بتعرض الأوامر أول ما تتسجّل على الحي.</div>'; }
+    };
+    /* إذونات الاستلام */
+    LISTS['receipts'] = {
+      t: 'إذونات الاستلام', sec: 'المشتريات',
+      stats: [
+        ['package', 'violet', q2(PRCPT.count != null ? PRCPT.count : PRCP.length), 'عدد الإذونات'],
+        ['layers', 'blue', q2(PRCPT.total_qty), 'إجمالي الكميات'],
+        ['banknote', 'green', egp(PRCPT.total_base), 'قيمة الاستلام']
+      ],
+      cols: [['رقم الإذن', 180], ['المورد', 220], ['الحالة', 120], ['المستودع', 150], ['التاريخ', 130], ['الكمية', 110], ['الإجمالي', 130]],
+      rows: function () {
+        return PRCP.map(function (r) {
+          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'receipt_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), txt(pick(r, ['warehouse_name', 'warehouse'])), dt(pick(r, ['doc_date', 'receipt_date', 'created_at'])), q2(pick(r, ['total_qty', 'qty'])), egp(r.total_base)];
+        });
+      },
+      emptyHTML: function () { return '<div class="note">مفيش إذونات استلام على الحي. الشاشة بتعرض الإذونات أول ما تتسجّل على الحي.</div>'; }
+    };
+    /* فواتير المشتريات */
+    LISTS['purchase-invoices'] = {
+      t: 'فواتير المشتريات', sec: 'المشتريات',
+      stats: [
+        ['file-text', 'violet', q2(PINVT.count != null ? PINVT.count : PINV.length), 'عدد الفواتير'],
+        ['banknote', 'blue', egp(PINVT.total_net), 'الصافي'],
+        ['percent', 'orange', egp(PINVT.total_tax), 'الضريبة'],
+        ['calculator', 'green', egp(PINVT.total_base), 'قبل الضريبة']
+      ],
+      cols: [['رقم الفاتورة', 180], ['المورد', 220], ['الحالة', 120], ['التاريخ', 130], ['قبل الضريبة', 130], ['الضريبة', 110], ['الصافي', 130]],
+      rows: function () {
+        return PINV.map(function (r) {
+          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'invoice_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), dt(pick(r, ['doc_date', 'invoice_date', 'created_at'])), egp(r.total_base), egp(r.total_tax), egp(r.total_net)];
+        });
+      },
+      emptyHTML: function () { return '<div class="note">مفيش فواتير مشتريات على الحي. الشاشة بتعرض الفواتير أول ما تتسجّل على الحي.</div>'; }
+    };
+  }
+
   /* ---------- الشاشات ---------- */
   var STK = [], SER = [], REORDER = [], BATCH = null;
   function buildScreens() {
@@ -483,11 +577,12 @@
     sb.auth.getSession().then(function (s) {
       if (!s.data || !s.data.session) { gate(); return; }
       if (started) return; started = true;
-      buildScreens(); wireRoutes();
-      Promise.resolve().then(loadUser).then(hydrateHome).then(function () {
+      buildScreens(); buildBuy(); wireRoutes();
+      Promise.resolve().then(loadUser).then(hydrateHome).then(loadPurch).then(function () {
         try { if (typeof show === 'function') show(typeof current === 'string' ? current : 'overview'); } catch (e) { console.warn('home rerender', e); }
         paintUser();
         try { if (typeof draw === 'function') draw(); } catch (e) {}
+        try { buildBuy(); } catch (e) {}
         markEmptyCharts();
         patchFin();
         failPanel();
