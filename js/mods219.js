@@ -1442,11 +1442,14 @@
   var BACKUP_API = {
     exportRpc: 'rpc_backup_export',
     restoreRpc: 'rpc_backup_restore',
+    wipeRpc: 'rpc_backup_wipe',
     exportArgs: function () { return {}; },
-    restoreArgs: function (payload) { return { p_payload: payload }; }
+    restoreArgs: function (payload) { return { p_payload: payload }; },
+    wipeArgs: function () { return {}; }
   };
   async function backupCall(kind, payload) {
     if (kind === 'export') return window.__sb.rpc(BACKUP_API.exportRpc, BACKUP_API.exportArgs());
+    if (kind === 'wipe') return window.__sb.rpc(BACKUP_API.wipeRpc, BACKUP_API.wipeArgs());
     return window.__sb.rpc(BACKUP_API.restoreRpc, BACKUP_API.restoreArgs(payload));
   }
   var BKUI = { fileName: '', text: '', payload: null, busy: false, result: null };
@@ -1489,32 +1492,50 @@
     }
     return out.filter(function (x) { return x.t; });
   }
+  function bkIsAdmin() {
+    var prof = window.__profile || {};
+    var role = String(prof.role || (window.LIVE && window.LIVE.user && window.LIVE.user.role) || '').trim().toLowerCase();
+    return ['admin', 'owner', 'superadmin', 'super_admin', 'مدير', 'أدمن', 'مسؤول'].indexOf(role) >= 0;
+  }
   function showSettings() {
     var scr = document.getElementById('screen');
     if (!scr) return;
     window.__m219cur = 'settings';
+    var admin = bkIsAdmin();
     scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>الإعدادات</h2></div>' +
       '<div class="acts">' + btn('النسخ الاحتياطي المجدول', 'database', 'g', 'data-m219backup') + '</div></div>' +
-      '<div class="cols" style="--n:2;align-items:start">' +
-      /* النسخ */
-      '<div class="card sec"><h4>نسخة احتياطية على جهازك</h4>' +
+      '<div style="display:flex;flex-direction:column;gap:10px;max-width:780px">' +
+      /* 1) تنزيل */
+      '<div class="card sec"><h4>١. نسخة احتياطية على جهازك</h4>' +
       '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">بتنزّل ملف واحد فيه كل بيانات البرنامج. احتفظ بيه في مكان آمن — ده اللي هترجع منه لو حصلت مشكلة.</div>' +
-      btn('تنزيل نسخة احتياطية', 'download', 'p', 'data-bkdl') +
+      '<div class="acts">' + btn('تنزيل نسخة احتياطية', 'download', 'p', 'data-bkdl') + '</div>' +
       '<div id="bkdlMsg" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:12px"></div></div>' +
-      /* الاسترجاع */
-      '<div class="card sec"><h4>استرجاع من ملف</h4>' +
+      /* 2) استرجاع */
+      '<div class="card sec"><h4>٢. استرجاع البيانات من نسخة احتياطية</h4>' +
+      '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">ده مسار الإنقاذ: لو حصل عطل في البرنامج أو البيانات اتلفت، بترجع كل حاجة من ملف النسخة الاحتياطية اللي نزّلته.</div>' +
       '<div style="font-size:11.5px;line-height:1.8;margin-bottom:10px;color:#a01b1b;background:#fff6f6;border:1px solid #e7b7b7;border-radius:8px;padding:8px 10px">' +
       'الاسترجاع بيمسح كل البيانات الحالية ويحط مكانها اللي في الملف. مفيش رجوع بعد التأكيد.</div>' +
       '<input type="file" id="bkfile" accept=".json,application/json" style="display:none">' +
       '<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap">' +
-      btn('اختيار ملف', 'upload', 'g', 'data-bkpick') +
+      btn('اختيار ملف النسخة', 'upload', 'g', 'data-bkpick') +
       btn('استرجاع البيانات', 'rotate-ccw', 'p', 'data-bkrestore') + '</div>' +
       '<div id="bkfileInfo" class="mut" style="font-size:11.5px;margin-top:8px">مفيش ملف مختار.</div>' +
       '<div id="bkrsMsg" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:12px"></div>' +
-      '<div id="bkrsProgress" style="display:none;margin-top:10px;font-size:12px;display:none">' +
-      '<div style="display:flex;gap:8px;align-items:center"><span id="bkspin" style="width:15px;height:15px;border:2px solid #e5e7eb;border-top-color:#6d28d9;border-radius:50%;animation:m219spin .7s linear infinite"></span>' +
+      '<div id="bkrsProgress" style="display:none;margin-top:10px;font-size:12px">' +
+      '<div style="display:flex;gap:8px;align-items:center"><span style="width:15px;height:15px;border:2px solid #e5e7eb;border-top-color:#6d28d9;border-radius:50%;animation:m219spin .7s linear infinite"></span>' +
       '<span id="bkstage">بيجهّز…</span></div></div>' +
       '<div id="bkrsResult" style="margin-top:10px"></div></div>' +
+      /* 3) تفريغ — أدمن بس */
+      (admin ? '<div class="card sec" id="bkwipeCard" style="border-color:#e7b7b7;background:#fffafa"><h4 style="color:#a01b1b">٣. تفريغ البيانات (خطير)</h4>' +
+        '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">بيمسح كل البيانات ويسيب قاعدة البيانات فاضية. بتستخدمه قبل الاسترجاع لو البيانات الحالية بايظة ومش عايزها تتخلط مع اللي في الملف.</div>' +
+        '<div style="font-size:11.5px;line-height:1.9;border:1px solid #e7b7b7;border-radius:8px;padding:10px;background:#fff">' +
+        '<div style="margin-bottom:8px"><b>١.</b> لازم تنزّل نسخة احتياطية الأول — ' +
+        btn('تنزيل نسخة والتكمل', 'download', 'g', 'data-bkdlwipe') +
+        ' <span id="bkwDLState" class="mut" style="font-size:11px">لسه متنزّلتش</span></div>' +
+        '<div><b>٢.</b> اكتب كلمة <b>تفريغ</b> للتأكيد: <input class="ctl" id="bkwWord" placeholder="تفريغ" style="height:30px;width:140px;display:inline-block"></div>' +
+        '</div>' +
+        '<div class="acts" style="margin-top:10px">' + btn('تفريغ البيانات نهائيًا', 'trash-2', 'd', 'data-bkwipe') + '</div>' +
+        '<div id="bkWipeMsg" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:12px"></div></div>' : '') +
       '</div>';
 
     var dlBtn = scr.querySelector('[data-bkdl]');
@@ -1537,25 +1558,32 @@
     }
     refresh();
 
-    dlBtn.addEventListener('click', async function () {
-      dlBtn.disabled = true;
-      dlMsg.style.display = 'block';
-      dlMsg.style.background = '#f7f7fa'; dlMsg.style.color = '#3a3a44';
-      dlMsg.textContent = 'بيجهّز النسخة…';
+    async function doExport(msgEl, onOk) {
+      msgEl.style.display = 'block';
+      msgEl.style.background = '#f7f7fa'; msgEl.style.color = '#3a3a44';
+      msgEl.textContent = 'بيجهّز النسخة…';
       var r = await backupCall('export');
-      dlBtn.disabled = false;
       if (r.error) {
-        dlMsg.style.background = '#fff6f6'; dlMsg.style.color = '#a01b1b';
-        dlMsg.textContent = 'تعذّر تنزيل النسخة: ' + bkFriendly(r.error.message);
-        return;
+        msgEl.style.background = '#fff6f6'; msgEl.style.color = '#a01b1b';
+        msgEl.textContent = 'تعذّر تنزيل النسخة: ' + bkFriendly(r.error.message);
+        return false;
       }
       var data = r.data || {};
       var payload = data.payload !== undefined ? data.payload : (data.backup !== undefined ? data.backup : data);
       var text = typeof payload === 'string' ? payload : JSON.stringify(payload);
       var name = 'erp-backup-' + bkStamp() + '.json';
       bkSaveFile(name, text);
-      dlMsg.style.background = '#f2fbf5'; dlMsg.style.color = '#0a6b2e';
-      dlMsg.textContent = 'تم تنزيل الملف: ' + name + ' — ' + bkBytes(text.length) + '.';
+      msgEl.style.background = '#f2fbf5'; msgEl.style.color = '#0a6b2e';
+      msgEl.textContent = 'تم تنزيل الملف: ' + name + ' — ' + bkBytes(text.length) + '.';
+      BKUI.downloaded = true;
+      if (onOk) onOk();
+      return true;
+    }
+
+    dlBtn.addEventListener('click', async function () {
+      dlBtn.disabled = true;
+      await doExport(dlMsg, null);
+      dlBtn.disabled = false;
     });
 
     pickBtn.addEventListener('click', function () { fileEl.click(); });
@@ -1569,8 +1597,7 @@
       rd.onload = function () {
         var txt = String(rd.result || '');
         try {
-          var parsed = JSON.parse(txt);
-          BKUI.payload = parsed;
+          BKUI.payload = JSON.parse(txt);
           BKUI.text = txt;
           BKUI.fileName = f.name;
         } catch (e) {
@@ -1614,8 +1641,7 @@
       var t0 = Date.now();
       stage.textContent = 'بيقرا الملف…';
       var tick = setInterval(function () {
-        var secs = Math.round((Date.now() - t0) / 1000);
-        stage.textContent = 'بيسترجع البيانات على السيرفر… (' + secs + ' ث)';
+        stage.textContent = 'بيسترجع البيانات على السيرفر… (' + Math.round((Date.now() - t0) / 1000) + ' ث)';
       }, 1000);
       await new Promise(function (res) { setTimeout(res, 350); });
       stage.textContent = 'بيبعت البيانات للسيرفر…';
@@ -1651,6 +1677,53 @@
           esc(JSON.stringify(data, null, 2)) + '</pre></details>';
       }
     }
+
+    /* ===== تفريغ البيانات (أدمن) ===== */
+    var wipeCard = scr.querySelector('#bkwipeCard');
+    if (!wipeCard) return;
+    var wBtn = wipeCard.querySelector('[data-bkwipe]');
+    var wDl = wipeCard.querySelector('[data-bkdlwipe]');
+    var wWord = wipeCard.querySelector('#bkwWord');
+    var wState = wipeCard.querySelector('#bkwDLState');
+    var wMsg = wipeCard.querySelector('#bkWipeMsg');
+    function wRefresh() {
+      var typed = (wWord.value || '').trim() === 'تفريغ';
+      wBtn.disabled = !(BKUI.downloaded && typed) || BKUI.busy;
+      wState.textContent = BKUI.downloaded ? 'تم تنزيل نسخة ✓' : 'لسه متنزّلتش';
+      wState.style.color = BKUI.downloaded ? '#0a6b2e' : '';
+    }
+    wRefresh();
+    wDl.addEventListener('click', async function () {
+      wDl.disabled = true;
+      await doExport(wMsg, function () { wRefresh(); });
+      wDl.disabled = false;
+      wRefresh();
+    });
+    wWord.addEventListener('input', wRefresh);
+    wBtn.addEventListener('click', async function () {
+      if (wBtn.disabled) return;
+      BKUI.busy = true;
+      wRefresh();
+      wMsg.style.display = 'block';
+      wMsg.style.background = '#f7f7fa'; wMsg.style.color = '#3a3a44';
+      wMsg.textContent = 'بيتم تفريغ البيانات…';
+      var t0 = Date.now();
+      var r = await backupCall('wipe');
+      BKUI.busy = false;
+      var secs = ((Date.now() - t0) / 1000).toFixed(1);
+      if (r.error) {
+        wMsg.style.background = '#fff6f6'; wMsg.style.color = '#a01b1b';
+        wMsg.textContent = 'التفريغ فشل بعد ' + secs + ' ثانية: ' + bkFriendly(r.error.message) + ' — البيانات زي ما هي.';
+        wRefresh();
+        return;
+      }
+      var counts = bkCounts(r.data);
+      wipeCard.innerHTML = '<div style="text-align:center;padding:26px 12px">' +
+        '<div style="width:48px;height:48px;border-radius:14px;background:#f2fbf5;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px">' + icon('check', 22) + '</div>' +
+        '<div style="font-size:14.5px;font-weight:700;margin-bottom:4px">قاعدة البيانات فاضية</div>' +
+        '<div class="mut" style="font-size:11.5px;line-height:1.8">اتمسحت كل البيانات في ' + secs + ' ثانية. دلوقتي استرجع نسخة احتياطية من الخطوة ٢ فوق.' +
+        (counts.length ? '<br>الجداول اللي اتفضّت: ' + counts.length + '.' : '') + '</div></div>';
+    });
   }
 
   function showBackup() {
