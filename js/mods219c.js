@@ -297,5 +297,59 @@
     load();
   }
 
+
+  /* ===== ميزان المراجعة: عرض داخل نافذة ===== */
+  function showTrialBalanceBox() {
+    var over = document.createElement('div');
+    over.className = 'over';
+    over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="ميزان المراجعة" style="max-width:720px">' +
+      '<header><h4>ميزان المراجعة</h4><button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+      '<div class="mb" id="tbBody"><div class="mut" style="font-size:12px">جاري التحقق...</div></div>' +
+      '<div class="mf">' + btn('إغلاق', '', '', 'data-x') + '</div></div>';
+    document.body.append(over);
+    over.addEventListener('click', function (e) {
+      if (e.target === over || e.target.closest('[data-x]')) over.remove();
+    });
+    rpc('rpc_verify_trial_balance', {}).then(function (r) {
+      var box = over.querySelector('#tbBody');
+      if (!box) return;
+      if (r && r.error) { box.innerHTML = m219Err(msg(r.error)); return; }
+      var d = r && r.data ? r.data : r;
+      var ok = d && (d.balanced === true || d.ok === true);
+      var rows = (d && (d.rows || d.lines)) || [];
+      var head = '<div class="stats" style="margin-bottom:10px">' +
+        '<div class="stat"><b>' + esc(String(d && (d.totalDebit !== undefined ? d.totalDebit : d.debit) !== undefined ? (d.totalDebit !== undefined ? d.totalDebit : d.debit) : '—')) + '</b><span>إجمالي المدين</span></div>' +
+        '<div class="stat"><b>' + esc(String(d && (d.totalCredit !== undefined ? d.totalCredit : d.credit) !== undefined ? (d.totalCredit !== undefined ? d.totalCredit : d.credit) : '—')) + '</b><span>إجمالي الدائن</span></div>' +
+        '<div class="stat"><b>' + (ok ? 'متوازن' : 'غير متوازن') + '</b><span>النتيجة</span></div></div>';
+      var body = rows.length
+        ? m219Table([{ k: 'code', t: 'الحساب' }, { k: 'name', t: 'الاسم' }, { k: 'debit', t: 'مدين' }, { k: 'credit', t: 'دائن' }], rows, function (row, k) {
+            if (k === 'code') return '<span dir="ltr">' + esc(String(m219Val(row, ['code', 'account_code']) || '—')) + '</span>';
+            if (k === 'name') return esc(String(m219Val(row, ['name', 'account_name']) || '—'));
+            var v = m219Val(row, [k]);
+            return v === null || v === undefined ? '<span class="mut">—</span>' : esc(Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }));
+          })
+        : '<div class="mut" style="font-size:12px">مفيش فروق: كل الحسابات متوازنة، مفيش سطور محتاجة مراجعة.</div>';
+      box.innerHTML = head + body;
+    }).catch(function (e) { var box = over.querySelector('#tbBody'); if (box) box.innerHTML = m219Err(msg(e)); });
+  }
+
+  /* ===== توجيه عناصر القائمة للشاشات الحقيقية ===== */
+  function menuRoute(label) {
+    var t = String(label || '').replace(/قريبًا/g, '').replace(/\*/g, '').trim();
+    if (t === 'الجودة') { showQuality(); return true; }
+    if (t === 'ميزان المراجعة') {
+      var hh = document.querySelector('header h1'); if (hh) hh.textContent = 'ميزان المراجعة';
+      showTrialBalanceBox(); return true;
+    }
+    if (t === 'العناوين' && typeof window.__mods219show === 'function') { window.__mods219show('addresses'); return true; }
+    return false;
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#nav button, #nav a, .item, .sub button');
+    if (!b) return;
+    if (menuRoute(b.textContent)) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+
   window.__showQualityReal = showQuality;
 })();
