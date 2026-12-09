@@ -386,6 +386,35 @@
 
 
   /* ---------- حالة «مفيش بيانات» جوه الرسمة ---------- */
+
+  /* الأرقام المحسوبة في ملف سيف تُحسب مرة واحدة عند البناء، فنعيد ضبطها بعد كل رسم */
+  function patchFin() {
+    var f = DATA.fin || {}, sales = Number(f.sales) || 0, cogs = Number(f.cogs) || 0, opex = Number(f.opex) || 0;
+    var gross = sales - cogs, net = gross - opex;
+    var fm = (window.money || function (v) { return (Number(v) || 0).toFixed(2) + ' ج.م'; });
+    Array.prototype.forEach.call(document.querySelectorAll('.card.fin'), function (c) {
+      var t = ((c.querySelector('.top span') || {}).textContent || '');
+      var v = c.querySelector('.val'); if (!v) return;
+      if (t.indexOf('مجمل الربح') >= 0) {
+        v.textContent = fm(gross);
+        var u = c.querySelector('.under');
+        if (u) { if (sales > 0) { u.style.display = ''; var em = u.querySelector('em'); if (em) em.textContent = (gross / sales * 100).toFixed(1) + '% هامش مجمل الربح'; } else { u.style.display = 'none'; } }
+      }
+    });
+    var nb = document.querySelector('.card.net b');
+    if (nb) { nb.textContent = fm(net); nb.style.color = net < 0 ? 'var(--red)' : 'var(--green)'; }
+  }
+  function wrapShow() {
+    if (typeof window.show !== 'function' || window.show.__wrapped) return;
+    var orig = window.show;
+    window.show = function () {
+      var r = orig.apply(this, arguments);
+      setTimeout(function () { try { patchFin(); markEmptyCharts(); } catch (e) {} }, 30);
+      return r;
+    };
+    window.show.__wrapped = true;
+  }
+
   function markEmptyCharts() {
     if (typeof charts === 'undefined' || !Array.isArray(charts)) return;
     [].forEach.call(document.querySelectorAll('[data-chart]'), function (p) {
@@ -460,6 +489,7 @@
         paintUser();
         try { if (typeof draw === 'function') draw(); } catch (e) {}
         markEmptyCharts();
+        patchFin();
         failPanel();
         window.__liveOk = true;
       });
@@ -467,7 +497,8 @@
   }
 
   function init() {
-    try { wrapOpen(); } catch (e) { console.warn('openRoute wrap failed', e); }
+    try { wrapOpen(); } catch (e) {}
+    try { wrapShow(); } catch (e) { console.warn('openRoute wrap failed', e); }
     boot();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
