@@ -268,8 +268,11 @@
       ACC = r.data || []; ACC_OK = true;
     }, function () { ACC = []; ACC_OK = false; });
   }
+  function isTreasuryAcc(a) {
+    return String(a.type || '') === 'أصول' && /^(ال)?(خزينة|بنك)/.test(String(a.name || '').trim());
+  }
   function accOptions(sel) {
-    return '<option value="">اختر الحساب...</option>' + ACC.map(function (a) {
+    return '<option value="">اختر الحساب...</option>' + ACC.filter(function (a) { return !isTreasuryAcc(a); }).map(function (a) {
       return '<option value="' + txt(a.name) + '"' + (a.name === sel ? ' selected' : '') + '>' + txt(a.code) + ' — ' + txt(a.name) + '</option>';
     }).join('');
   }
@@ -803,6 +806,11 @@
     var nb = document.querySelector('.card.net b');
     if (nb) { nb.textContent = fm(net); nb.style.color = net < 0 ? 'var(--red)' : 'var(--green)'; }
   }
+  /* ---------- مساعد جاهز (مش مربوط بأي زرار): تغيير حالة قيد ---------- */
+  function setJournalStatus(id, status) {
+    return window.__sb.rpc('rpc_journal_set_status', { p_id: id, p_status: status });
+  }
+
   /* ---------- التاريخ: عرض عربي + إدخال نصي dd/mm/yyyy ---------- */
   var AR_M = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   function arDate(v) {
