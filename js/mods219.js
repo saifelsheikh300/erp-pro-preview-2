@@ -2334,99 +2334,15 @@
     load();
   }
 
-  /* ===== الربط مع المتاجر ===== */
-  var STORE_PLATFORMS = [
-    { k: 'salla', t: 'سلة', d: 'متاجر سلة السعودية' },
-    { k: 'zid', t: 'زد', d: 'متاجر زد السعودية' },
-    { k: 'shopify', t: 'شوبيفاي', d: 'Shopify' },
-    { k: 'woo', t: 'ووكومرس', d: 'WooCommerce على ووردبريس' },
-    { k: 'other', t: 'متجر تاني', d: 'منصة تانية بالـ API' }
-  ];
-  var STORE_STEPS = [
-    { n: 1, t: 'اختيار المنصة', d: 'تختار المتجر اللي هتربطه.' },
-    { n: 2, t: 'ربط الحساب', d: 'تفويض البرنامج على المتجر.' },
-    { n: 3, t: 'نشر الأصناف', d: 'الأصناف والأسعار تتنشر على المتجر.' },
-    { n: 4, t: 'استقبال الأوردرات', d: 'أوردرات المتجر تنزل كفواتير.' },
-    { n: 5, t: 'المزامنة', d: 'المخزون والأسعار يتحدّثوا باستمرار.' }
-  ];
-  var STORE = { platform: null, note: '' };
-
+  window.__m219h = { esc: esc, m219Empty: m219Empty, m219Table: m219Table, m219Val: m219Val, m219Err: m219Err };
+  /* ===== الربط مع المتاجر (الشاشة في js/mods219b.js) ===== */
   function showStores() {
+    if (window.__showStoresReal) return window.__showStoresReal();
     var scr = document.getElementById('screen');
-    if (!scr) return;
-    window.__m219cur = 'stores';
-    var picked = STORE.platform ? STORE_PLATFORMS.filter(function (x) { return x.k === STORE.platform; })[0] : null;
-    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>الربط مع المتاجر</h2>' +
-      (picked ? '<span class="count">' + picked.t + '</span>' : '') + '</div>' +
-      '<div class="acts">' + (picked ? btn('تغيير المنصة', 'rotate-ccw', 'g', 'data-streset') : '') + '</div></div>' +
-      '<div class="card sec"><h4>١. اختيار المنصة</h4>' +
-      '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">اختار المنصة اللي متجرك شغال عليها، وبعدها الخطوات بتظهر بالترتيب.</div>' +
-      '<div class="mcards" id="stPlat"></div></div>' +
-      '<div id="stSteps"></div>' +
-      '<div class="card sec"><h4>المتاجر المربوطة</h4>' +
-      '<div style="text-align:center;padding:22px 12px">' +
-      '<div style="width:44px;height:44px;border-radius:13px;background:#f6f5fb;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px">' + icon('shopping-bag', 20) + '</div>' +
-      '<div style="font-size:13.5px;font-weight:700;margin-bottom:4px">مفيش متجر مربوط</div>' +
-      '<div class="mut" style="font-size:11.5px;line-height:1.8">أول ما تربط متجر، هيظهر هنا بحالته وآخر مزامنة.</div></div></div>';
-
-    var plat = scr.querySelector('#stPlat');
-    var stepsBox = scr.querySelector('#stSteps');
-
-    function paintPlat() {
-      plat.innerHTML = STORE_PLATFORMS.map(function (x) {
-        var on = STORE.platform === x.k;
-        return '<button class="card mcard" data-stplat="' + x.k + '" style="text-align:start;cursor:pointer' +
-          (on ? ';border-color:#6d28d9;box-shadow:0 0 0 2px #ede9fe' : '') + '">' +
-          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">' +
-          '<span class="chip violet">' + icon('shopping-bag', 14) + '</span>' +
-          '<b style="font-size:12.5px">' + x.t + '</b></div>' +
-          '<div class="mut" style="font-size:11px;line-height:1.75">' + x.d + '</div></button>';
-      }).join('');
-    }
-    function paintSteps() {
-      if (!STORE.platform) {
-        stepsBox.innerHTML = '';
-        return;
-      }
-      var p = STORE_PLATFORMS.filter(function (x) { return x.k === STORE.platform; })[0];
-      stepsBox.innerHTML = '<div class="card sec"><h4>خطوات الربط — ' + p.t + '</h4>' +
-        STORE_STEPS.map(function (st) {
-          var active = st.n === 2;
-          return '<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0' +
-            (st.n < STORE_STEPS.length ? ';border-bottom:1px solid #f0eff5' : '') + '">' +
-            '<span class="chip ' + (st.n === 1 ? 'green' : '') + '" style="flex:0 0 auto">' + st.n + '</span>' +
-            '<div style="flex:1"><div style="font-size:12.5px;font-weight:700">' + st.t +
-            (st.n === 1 ? ' <span class="mut" style="font-weight:400;font-size:11px">✓ اتعمل</span>' : '') + '</div>' +
-            '<div class="mut" style="font-size:11px;line-height:1.75">' + st.d + '</div></div>' +
-            (active ? btn('ربط الحساب', 'link', 'p', 'data-stconnect') : '') + '</div>';
-        }).join('') +
-        '<div id="stNote" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:12px;line-height:1.8;background:#fff9e8;color:#7a4b00;border:1px solid #e8d18a"></div></div>';
-      var note = stepsBox.querySelector('#stNote');
-      if (STORE.note) {
-        note.style.display = 'block';
-        note.textContent = STORE.note;
-      }
-      var cbtn = stepsBox.querySelector('[data-stconnect]');
-      if (cbtn) cbtn.addEventListener('click', function () {
-        STORE.note = 'ربط الحساب بالمتجر لسه مش متفعّل على السيرفر — الجزء ده في الطريق. أول ما يتفعّل، الخطوات من ٢ لـ ٥ هتشتغل من نفس المكان.';
-        paintSteps();
-      });
-    }
-    paintPlat();
-    paintSteps();
-
-    plat.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-stplat]');
-      if (!b) return;
-      STORE.platform = b.getAttribute('data-stplat');
-      STORE.note = '';
-      showStores();
-    });
-    var rst = scr.querySelector('[data-streset]');
-    if (rst) rst.addEventListener('click', function () { STORE.platform = null; STORE.note = ''; showStores(); });
+    if (scr) scr.innerHTML = '<div class="card"><div class="mut">شاشة المتاجر لم تتحمّل. أعد تحميل الصفحة.</div></div>';
   }
 
-  /* ===== مركز التقارير ===== */
+  /* ===== العناوين ===== */
   var REPORTS = [
     { k: 'sales', t: 'ملخص الأعمال', d: 'المبيعات والمشتريات والمصروفات على الفترة', icon: 'chart',
       rpc: 'rpc_dashboard_summary', args: function (r) { return { p_from: r.from, p_to: r.to }; } },
