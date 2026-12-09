@@ -235,7 +235,7 @@
           '<div class="mz-foot">عرض ' + (rows.length ? '1-' + rows.length : '0') + ' من ' + VOUCH.length + '</div>'
           : '<div class="mz-empty">مفيش سندات ' + (MZS ? MZS : 'قبض أو صرف') + ' مسجّلة على الحي. السند بيتعمل من زرار «سند جديد» بعد ما تدوس عليه بنفسك.</div>';
         return '<div class="mz">' +
-          '<div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>سندات القبض والصرف</h2><span class="mz-count">' + q2(VOUCH.length) + '</span></div></div>' +
+          '<div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>سندات القبض والصرف</h2><span class="mz-count">' + q2(VOUCH.length) + '</span></div><div class="acts">' + btn('سند جديد', 'plus', 'p', 'data-go="voucher-new"') + '</div></div>' +
           '<div class="mz-kpis two">' +
           '<div class="mz-kpi"><span>إجمالي المحصّل</span><b class="pos">' + n2(sum(rec)) + ' ج.م</b></div>' +
           '<div class="mz-kpi"><span>إجمالي المدفوعات</span><b class="neg">' + n2(sum(pay)) + ' ج.م</b></div>' +
@@ -257,6 +257,51 @@
     var k = b.getAttribute('data-mzs');
     MZS = (MZS === k) ? null : k;
     try { show('vouchers'); } catch (err) {}
+  });
+
+  /* ---------- المالية: سند جديد (حفظ على زرار صريح فقط) ---------- */
+  function voucherForm() {
+    return '<div class="mz">' +
+      '<div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>سند جديد</h2></div></div>' +
+      '<div class="mz-card"><div class="cols" style="--n:2">' +
+      field('نوع السند', '<select class="ctl" id="v-type"><option value="receipt">سند قبض</option><option value="payment">سند صرف</option></select>', 1) +
+      field('المبلغ', '<input class="ctl" id="v-amount" inputmode="decimal" placeholder="0.00">', 1) +
+      field('الخزينة / الحساب', '<select class="ctl" id="v-treasury"><option value="">اختر الحساب...</option>' + CASH.map(function (a) { return '<option value="' + a.id + '">' + a.name + '</option>'; }).join('') + '</select>', 1) +
+      field('طريقة الدفع', '<select class="ctl" id="v-method"><option value="cash">نقدي</option><option value="bank">تحويل بنكي</option><option value="cheque">شيك</option></select>', 1) +
+      field('اسم الطرف', '<input class="ctl" id="v-party" placeholder="اسم العميل أو المورد">') +
+      field('رقم الموبايل', '<input class="ctl" id="v-phone" inputmode="tel" placeholder="01xxxxxxxxx">') +
+      field('التاريخ', '<input class="ctl" id="v-date" type="date">') +
+      field('البيان', '<input class="ctl" id="v-notes" placeholder="بيان السند">') +
+      '</div>' +
+      '<div class="note" style="margin:14px 0 0">الحفظ بيتم لما تدوس «حفظ السند» بس. مفيش حفظ تلقائي ومفيش كتابة على الحي قبل الضغط.</div>' +
+      '<div style="margin-top:14px;display:flex;gap:10px;align-items:center">' + btn('حفظ السند', 'save', 'p', 'data-xvoucher="1"') + '<span id="v-out" style="font-size:12px"></span></div>' +
+      '</div></div>';
+  }
+  function buildVoucherForm() {
+    PAGES['voucher-new'] = { t: 'سند جديد', sec: 'المالية', up: 'vouchers', html: voucherForm };
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-xvoucher]');
+    if (!b) return;
+    var g = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    var out = document.getElementById('v-out');
+    var type = g('v-type'), amount = Number(g('v-amount')), treas = g('v-treasury');
+    if (!amount || !treas) { if (out) { out.style.color = '#a12626'; out.textContent = 'المبلغ والخزينة مطلوبين'; } return; }
+    if (out) { out.style.color = '#667085'; out.textContent = 'جاري الحفظ...'; }
+    var args = { p_amount: amount, p_treasury_account_id: treas, p_payment_method: g('v-method'), p_entry_date: g('v-date') || null, p_notes: g('v-notes') };
+    if (type === 'receipt') { args.p_customer_name = g('v-party'); args.p_customer_phone = g('v-phone'); }
+    else { args.p_supplier_name = g('v-party'); }
+    var fn = type === 'receipt' ? 'rpc_receipt_voucher' : 'rpc_payment_voucher';
+    b.disabled = true;
+    window.__sb.rpc(fn, args).then(function (r) {
+      b.disabled = false;
+      if (r.error) { if (out) { out.style.color = '#a12626'; out.textContent = 'مرفوض: ' + r.error.message; } return; }
+      if (out) { out.style.color = '#0f9d58'; out.textContent = 'تم إنشاء السند'; }
+      try { show('vouchers'); } catch (err) {}
+    }, function (err) {
+      b.disabled = false;
+      if (out) { out.style.color = '#a12626'; out.textContent = 'فشل: ' + (err && err.message ? err.message : err); }
+    });
   });
 
   /* ---------- المالية: الحسابات البنكية والخزائن (نفس تصميم سيف، داتا حقيقية) ---------- */
@@ -681,7 +726,7 @@
     sb.auth.getSession().then(function (s) {
       if (!s.data || !s.data.session) { gate(); return; }
       if (started) return; started = true;
-      buildScreens(); buildBuy(); buildFin(); buildCash(); buildJrn(); wireRoutes();
+      buildScreens(); buildBuy(); buildFin(); buildCash(); buildJrn(); buildVoucherForm(); wireRoutes();
       Promise.resolve().then(loadUser).then(hydrateHome).then(loadPurch).then(loadFin).then(loadCash).then(loadJrn).then(function () {
         try { if (typeof show === 'function') show(typeof current === 'string' ? current : 'overview'); } catch (e) { console.warn('home rerender', e); }
         paintUser();
