@@ -142,9 +142,9 @@
       t: 'الموردون', sec: 'المشتريات',
       stats: [
         ['users', 'violet', q2(SUPT.count != null ? SUPT.count : SUPS.length), 'إجمالي الموردين'],
-        ['scale', 'orange', q2(SUPT.with_balance != null ? SUPT.with_balance : 0), 'عليهم رصيد'],
-        ['clipboard-list', 'blue', q2(SUPT.with_open_orders != null ? SUPT.with_open_orders : 0), 'لهم أوامر مفتوحة'],
-        ['user-x', 'red', q2(SUPT.without_orders != null ? SUPT.without_orders : 0), 'بدون تعاملات']
+        ['circle-dollar-sign', 'orange', q2(SUPT.with_balance != null ? SUPT.with_balance : 0), 'عليهم رصيد'],
+        ['layout-list', 'blue', q2(SUPT.with_open_orders != null ? SUPT.with_open_orders : 0), 'لهم أوامر مفتوحة'],
+        ['ban', 'red', q2(SUPT.without_orders != null ? SUPT.without_orders : 0), 'بدون تعاملات']
       ],
       cols: [['اسم المورد', 240], ['جهة الاتصال', 160], ['عدد الأوامر', 110], ['إجمالي المشتريات', 150], ['المدفوع', 130], ['الرصيد', 130], ['دفعات مقدمة', 130]],
       rows: function () {
@@ -158,7 +158,7 @@
     LISTS['purchase-orders'] = {
       t: 'أوامر الشراء', sec: 'المشتريات',
       stats: [
-        ['clipboard-list', 'violet', q2(PORDT.count != null ? PORDT.count : PORD.length), 'عدد الأوامر'],
+        ['layout-list', 'violet', q2(PORDT.count != null ? PORDT.count : PORD.length), 'عدد الأوامر'],
         ['banknote', 'blue', egp(PORDT.total), 'إجمالي الأوامر'],
         ['circle-check', 'green', egp(PORDT.amount_paid), 'المدفوع'],
         ['circle-alert', 'orange', egp(PORDT.remaining), 'المتبقي']
@@ -176,7 +176,7 @@
       t: 'إذونات الاستلام', sec: 'المشتريات',
       stats: [
         ['package', 'violet', q2(PRCPT.count != null ? PRCPT.count : PRCP.length), 'عدد الإذونات'],
-        ['layers', 'blue', q2(PRCPT.total_qty), 'إجمالي الكميات'],
+        ['boxes', 'blue', q2(PRCPT.total_qty), 'إجمالي الكميات'],
         ['banknote', 'green', egp(PRCPT.total_base), 'قيمة الاستلام']
       ],
       cols: [['رقم الإذن', 180], ['المورد', 220], ['الحالة', 120], ['المستودع', 150], ['التاريخ', 130], ['الكمية', 110], ['الإجمالي', 130]],
@@ -213,7 +213,7 @@
     LISTS['inv-stocktake'] = {
       t: 'الجرد', sec: 'المخزون',
       note: 'الجرد بيتفتح على مستودع واحد. عدّ الأصناف وترحيل الفروق بيتم من الشاشة دي.',
-      stats: [['clipboard-list', 'violet', q2(STK.length), 'عمليات جرد']],
+      stats: [['layout-list', 'violet', q2(STK.length), 'عمليات جرد']],
       cols: [['رقم المستند', 160], ['المستودع', 170], ['الحالة', 110], ['التاريخ', 140]],
       rows: function () {
         return STK.map(function (r) {
@@ -226,7 +226,7 @@
     LISTS['inv-adjust'] = {
       t: 'تسوية المخزون', sec: 'المخزون',
       note: 'التسوية بتكتب الرصيد الفعلي للصنف وبتفرق تلقائيًا عن رصيد الدفاتر.',
-      stats: [['check', 'green', VERIFY.ok ? 'سليم' : 'فيه فروق', 'فحص الأرصدة'], ['banknote', 'violet', n2(VERIFY.stock_value_ledger), 'قيمة المخزون بالدفاتر'], ['layers', 'blue', n2(VERIFY.stock_value_batches), 'قيمة الدفعات'], ['calculator', 'orange', n2(VERIFY.inventory_gl_balance), 'رصيد حساب المخزون']],
+      stats: [['check', 'green', VERIFY.ok ? 'سليم' : 'فيه فروق', 'فحص الأرصدة'], ['banknote', 'violet', n2(VERIFY.stock_value_ledger), 'قيمة المخزون بالدفاتر'], ['boxes', 'blue', n2(VERIFY.stock_value_batches), 'قيمة الدفعات'], ['calculator', 'orange', n2(VERIFY.inventory_gl_balance), 'رصيد حساب المخزون']],
       cols: [['الصنف', 200], ['رصيد الدفاتر', 130], ['رصيد الدفعات', 130], ['الفرق', 110]],
       rows: function () {
         return (BATCH && BATCH.mismatch ? BATCH.mismatch : []).map(function (r) {
@@ -254,7 +254,7 @@
     /* السيريالات */
     LISTS['inv-serials'] = {
       t: 'السيريالات', sec: 'المخزون',
-      stats: [['hash', 'violet', q2(SER.length), 'سيريالات']],
+      stats: [['table', 'violet', q2(SER.length), 'سيريالات']],
       cols: [['السيريال', 180], ['الصنف', 200], ['الحالة', 120], ['المستودع', 150]],
       rows: function () {
         return SER.map(function (r) {
