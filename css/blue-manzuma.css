@@ -1,0 +1,50 @@
+/* ============================================================
+   هيكل وقياسات منظومة (الليستة والفورم) + ألوان ملف سيف الأزرق.
+   المصدر: manzuma-spec-308 (قياسات getComputedStyle) و:root بتاع ملف سيف.
+   ============================================================ */
+
+/* ---- رأس الليستة ---- */
+#screen .phead{margin:0 0 20px;gap:16px;align-items:flex-start}
+#screen .ptitle{gap:10px}
+#screen .ptitle h2{font-size:24px;font-weight:700;line-height:1.35}
+#screen .count{font-size:12px;font-weight:600;color:var(--mut);background:var(--side);border-radius:9999px;padding:2px 8px;line-height:18px}
+#screen .ptitle small{font-size:13px;font-weight:500;color:var(--mut)}
+
+/* ---- الأزرار ---- */
+#screen .b{font-size:13px;font-weight:500;border-radius:6px;padding:8px 12px;gap:5px;color:var(--ink);background:#fff;border:1px solid var(--line)}
+#screen .b.p{background:var(--pri);border-color:var(--pri);color:#fff;padding:8px 16px}
+#screen .b.g{background:#fff;color:var(--ink)}
+#screen .b.sq{padding:8px}
+#screen .b:hover{border-color:#cfd8e6}
+
+/* ---- شريط الإحصاءات ---- */
+#screen .stats{padding:10px 0 6px;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+#screen .stats .card.stat{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 16px;gap:4px}
+#screen .stats .card.stat b{font-size:17px;font-weight:600;line-height:1.25}
+#screen .stats .card.stat .l{font-size:12px;font-weight:500;color:var(--mut)}
+
+/* ---- شريط الفلاتر ---- */
+#screen .bar2{padding:10px 0 12px;gap:10px}
+#screen .sbox{background:#fff;border:1px solid var(--line);border-radius:6px}
+#screen .sbox input{font-size:13px;padding:8px 36px;background:#fff}
+#screen .pills{gap:6px;padding:0 0 12px}
+#screen .pills button{font-size:13px;font-weight:400;color:var(--mut);background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 12px;height:auto}
+#screen .pills button.on{color:var(--pri);background:var(--active-bg);border-color:#bfd3fb;font-weight:600}
+
+/* ---- الجدول ---- */
+#screen .tw{border:1px solid var(--line);border-radius:8px}
+#screen .tw table{font-size:13px}
+#screen .tw th{font-size:12px;font-weight:600;color:var(--mut);background:#f8f9fb;padding:8px 14px;box-shadow:inset 0 -1px 0 0 var(--line)}
+#screen .tw td{font-size:13px;padding:8px 14px;line-height:1.35}
+#screen .tw tbody tr{border-bottom:1px solid var(--line)}
+
+/* ---- شارات الحالة ---- */
+#screen .tag2{font-size:12px;font-weight:600;line-height:18px;border-radius:9999px;padding:2px 8px;background:#fff}
+#screen .tag2.green{color:#15803d;border-color:#b7e6c6;background:#f2fbf5}
+#screen .tag2.red{color:#b91c1c;border-color:#f5c2c2;background:#fdf4f4}
+#screen .tag2.orange{color:#b45309;border-color:#f6d7a6;background:#fdf9f0}
+#screen .tag2.blue,#screen .tag2.violet{color:#1d4ed8;border-color:#bfd3fb;background:#f2f7ff}
+
+/* ---- الفوتر والترقيم ---- */
+#screen .pager{font-size:13px;color:var(--mut);background:#fff;border-top:1px solid var(--line);padding:12px 16px;margin-top:0}
+#screen .pager .b{font-size:13px;height:auto;padding:6px 14px;border-radius:6px}
