@@ -159,6 +159,8 @@
     'reports': { rpc: null, t: 'مركز التقارير', icon: 'file-text', custom: 'reports' },
     'stores': { rpc: null, t: 'الربط مع المتاجر', icon: 'shopping-bag', custom: 'stores' },
     'company': { rpc: null, t: 'معلومات الشركة', icon: 'building-2', custom: 'company' },
+    'users': { rpc: null, t: 'المستخدمون', icon: 'users', custom: 'users' },
+    'taxes': { rpc: null, t: 'قوالب الضرائب', icon: 'percent', custom: 'taxes' },
     'settings': { rpc: null, t: 'الإعدادات', icon: 'settings', custom: 'settings' },
     'backup': {
       rpc: null, t: 'النسخ الاحتياطي', icon: 'database', custom: 'backup'
@@ -932,6 +934,8 @@
     if (m.custom === 'reports') { window.__m219cur = key; return showReports(); }
     if (m.custom === 'stores') { window.__m219cur = key; return showStores(); }
     if (m.custom === 'company') { window.__m219cur = key; return showCompany(); }
+    if (m.custom === 'users') { window.__m219cur = key; return showUsers(); }
+    if (m.custom === 'taxes') { window.__m219cur = key; return showTaxes(); }
     if (m.custom === 'settings') { window.__m219cur = key; return showSettings(); }
     if (m.custom === 'backup') { window.__m219cur = key; return showBackup(); }
     if (m.custom === 'leaveBalance') { window.__m219cur = key; return showLeaveBalance(); }
@@ -1570,6 +1574,270 @@
     var role = String(prof.role || (window.LIVE && window.LIVE.user && window.LIVE.user.role) || '').trim().toLowerCase();
     return ['admin', 'owner', 'superadmin', 'super_admin', 'مدير', 'أدمن', 'مسؤول'].indexOf(role) >= 0;
   }
+  /* ===== جدول عام بسيط ===== */
+  function m219Empty(title, note, ic) {
+    return '<div style="text-align:center;padding:24px 12px">' +
+      '<div style="width:44px;height:44px;border-radius:13px;background:#f6f5fb;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px">' + icon(ic || 'inbox', 20) + '</div>' +
+      '<div style="font-size:13.5px;font-weight:700;margin-bottom:4px">' + title + '</div>' +
+      '<div class="mut" style="font-size:11.5px;line-height:1.8">' + (note || '') + '</div></div>';
+  }
+  function m219Table(cols, rows, cell) {
+    return '<div class="tw" style="overflow:auto"><table><thead><tr>' +
+      cols.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' +
+      rows.map(function (r, i) {
+        return '<tr data-row="' + i + '">' + cols.map(function (c) { return '<td>' + cell(r, c.k) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function m219Err(msg) {
+    return '<div style="padding:10px;border-radius:8px;background:#fff6f6;border:1px solid #e7b7b7;color:#a01b1b;font-size:12px">' + esc(msg) + '</div>';
+  }
+  function m219Val(r, keys) {
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (r && r[k] !== undefined && r[k] !== null && r[k] !== '') return r[k];
+    }
+    return null;
+  }
+
+  /* ===== المستخدمون ===== */
+  var USERS_API = {
+    listRpc: 'rpc_users_list',
+    listArgs: function () { return {}; },
+    permRpc: 'rpc_update_user_permissions',
+    permArgs: function (username, perms) { return { p_username: username, p_permissions: perms }; }
+  };
+  var USERS = { rows: null, err: null, busy: false, q: '' };
+
+  function showUsers() {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    window.__m219cur = 'users';
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>المستخدمون</h2><span class="count" id="usCount">—</span></div>' +
+      '<div class="acts"><button class="btn g" data-usback>' + icon('arrow-right', 14) + ' رجوع للإعدادات</button></div></div>' +
+      '<div class="card sec"><div class="sbox" style="margin:0 0 10px;max-width:280px">' + icon('search') +
+      '<input id="usq" placeholder="بحث بالاسم أو اسم الدخول" aria-label="بحث في المستخدمين"></div>' +
+      '<div id="usBox"><div class="mut" style="font-size:12px">بيجيب المستخدمين…</div></div></div>';
+
+    var box = scr.querySelector('#usBox');
+    var qEl = scr.querySelector('#usq');
+    var cnt = scr.querySelector('#usCount');
+
+    function filtered() {
+      var rows = USERS.rows || [];
+      var q = USERS.q.trim();
+      if (!q) return rows;
+      return rows.filter(function (r) {
+        var name = String(m219Val(r, ['full_name', 'name']) || '');
+        var un = String(m219Val(r, ['username']) || '');
+        return name.indexOf(q) >= 0 || un.indexOf(q) >= 0;
+      });
+    }
+    function paint() {
+      if (USERS.busy) { box.innerHTML = '<div class="mut" style="font-size:12px">بيجيب المستخدمين…</div>'; return; }
+      if (USERS.err) { box.innerHTML = m219Err(USERS.err); cnt.textContent = '—'; return; }
+      var rows = filtered();
+      cnt.textContent = rows.length ? rows.length + ' مستخدم' : 'فاضي';
+      if (!rows.length) {
+        box.innerHTML = m219Empty(USERS.q ? 'مفيش مستخدم بالبحث ده' : 'مفيش مستخدمين على البرنامج',
+          USERS.q ? 'جرّب كلمة تانية أو امسح البحث.' : 'أول ما يتضاف مستخدم، هيظهر هنا بدوره وحالته.', 'users');
+        return;
+      }
+      box.innerHTML = m219Table(
+        [{ k: 'name', t: 'الاسم' }, { k: 'username', t: 'اسم الدخول' }, { k: 'role', t: 'الدور' }, { k: 'active', t: 'الحالة' }, { k: 'created', t: 'تاريخ الإضافة' }],
+        rows,
+        function (r, k) {
+          if (k === 'name') return esc(String(m219Val(r, ['full_name', 'name']) || '—'));
+          if (k === 'username') return '<span dir="ltr">' + esc(String(m219Val(r, ['username']) || '—')) + '</span>';
+          if (k === 'role') return esc(String(m219Val(r, ['role']) || '—'));
+          if (k === 'active') {
+            var a = m219Val(r, ['active', 'is_active']);
+            return a === false ? '<span class="chip red">موقوف</span>' : '<span class="chip green">شغّال</span>';
+          }
+          var d = m219Val(r, ['created_at', 'created']);
+          return d ? esc(String(d).slice(0, 10)) : '<span class="mut">—</span>';
+        }
+      );
+      box.querySelectorAll('[data-row]').forEach(function (tr) {
+        tr.style.cursor = 'pointer';
+        tr.addEventListener('click', function () { openUserPerms(rows[Number(tr.getAttribute('data-row'))]); });
+      });
+    }
+    function openUserPerms(u) {
+      if (!u) return;
+      var keys = m219Val(u, ['permission_keys', 'permissions']) || [];
+      if (!Array.isArray(keys)) keys = Object.keys(keys || {});
+      var over = document.createElement('div');
+      over.className = 'over';
+      over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="صلاحيات المستخدم" style="max-width:560px">' +
+        '<header><h4>صلاحيات ' + esc(String(m219Val(u, ['full_name', 'name', 'username']) || '')) + '</h4>' +
+        '<button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+        '<div class="mb">' + (keys.length
+          ? '<div class="mut" style="font-size:11.5px;margin-bottom:8px">' + keys.length + ' صلاحية ممنوحة</div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:6px">' + keys.map(function (k) {
+              return '<span class="chip" dir="ltr" style="font-size:11px">' + esc(String(k)) + '</span>';
+            }).join('') + '</div>'
+          : m219Empty('مفيش صلاحيات مخصصة', 'المستخدم شغّال على صلاحيات دوره الافتراضية.', 'shield')) +
+        '</div><div class="mf">' + btn('إغلاق', '', '', 'data-x') + '</div></div>';
+      document.body.append(over);
+      over.addEventListener('click', function (e) {
+        if (e.target === over || e.target.closest('[data-x]')) over.remove();
+      });
+    }
+    async function load() {
+      USERS.busy = true; USERS.err = null; paint();
+      var r = await window.__sb.rpc(USERS_API.listRpc, USERS_API.listArgs());
+      USERS.busy = false;
+      if (r.error) { USERS.err = r.error.message; USERS.rows = []; }
+      else {
+        var d = r.data;
+        if (d && !Array.isArray(d)) d = d.rows || d.users || d.data || [];
+        USERS.rows = Array.isArray(d) ? d : [];
+      }
+      paint();
+    }
+    qEl.addEventListener('input', function () { USERS.q = qEl.value; paint(); });
+    var back = scr.querySelector('[data-usback]');
+    if (back) back.addEventListener('click', function () { show('settings'); });
+    load();
+  }
+
+  /* ===== قوالب الضرائب ===== */
+  var TAX_API = {
+    listRpc: 'rpc_tax_definitions_list',
+    listArgs: function () { return {}; },
+    saveRpc: 'rpc_tax_definition_save',
+    saveArgs: function (t) { return { p_tax: t }; }
+  };
+  var TAXES = { rows: null, err: null, busy: false };
+
+  function showTaxes() {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    window.__m219cur = 'taxes';
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>قوالب الضرائب</h2><span class="count" id="txCount">—</span></div>' +
+      '<div class="acts"><button class="btn g" data-txback>' + icon('arrow-right', 14) + ' رجوع للإعدادات</button>' +
+      btn('قالب ضريبة جديد', 'plus', 'p', 'data-txnew') + '</div></div>' +
+      '<div class="card sec"><div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">' +
+      'القالب بيحدّد نسبة الضريبة على البيع والشراء، والقالب الافتراضي بيتحط تلقائي على المستندات الجديدة.</div>' +
+      '<div id="txBox"><div class="mut" style="font-size:12px">بيجيب القوالب…</div></div></div>';
+
+    var box = scr.querySelector('#txBox');
+    var cnt = scr.querySelector('#txCount');
+
+    function paint() {
+      if (TAXES.busy) { box.innerHTML = '<div class="mut" style="font-size:12px">بيجيب القوالب…</div>'; return; }
+      if (TAXES.err) { box.innerHTML = m219Err(TAXES.err); cnt.textContent = '—'; return; }
+      var rows = TAXES.rows || [];
+      cnt.textContent = rows.length ? rows.length + ' قالب' : 'فاضي';
+      if (!rows.length) {
+        box.innerHTML = m219Empty('مفيش قوالب ضرائب',
+          'أضف أول قالب بالزرار فوق: الكود والاسم والنسبة، وحدّد إذا كان للبيع ولا للشراء.', 'percent');
+        return;
+      }
+      box.innerHTML = m219Table(
+        [{ k: 'code', t: 'الكود' }, { k: 'label', t: 'الاسم' }, { k: 'type', t: 'النوع' }, { k: 'rate', t: 'النسبة' }, { k: 'def', t: 'افتراضي' }, { k: 'active', t: 'الحالة' }],
+        rows,
+        function (r, k) {
+          if (k === 'code') return '<span dir="ltr">' + esc(String(m219Val(r, ['code']) || '—')) + '</span>';
+          if (k === 'label') return esc(String(m219Val(r, ['label_ar', 'label', 'name_ar', 'name']) || '—'));
+          if (k === 'type') {
+            var t = String(m219Val(r, ['tax_type', 'type']) || '');
+            var ar = t === 'sale' ? 'بيع' : t === 'purchase' ? 'شراء' : t === 'both' ? 'بيع وشراء' : (t || '—');
+            return esc(ar);
+          }
+          if (k === 'rate') {
+            var v = m219Val(r, ['rate', 'percent']);
+            return v === null ? '<span class="mut">—</span>' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 3 }) + '%';
+          }
+          if (k === 'def') return m219Val(r, ['is_default', 'default']) ? '<span class="chip green">افتراضي</span>' : '<span class="mut">—</span>';
+          var a = m219Val(r, ['is_active', 'active']);
+          return a === false ? '<span class="chip red">موقوف</span>' : '<span class="chip green">مفعّل</span>';
+        }
+      );
+      box.querySelectorAll('[data-row]').forEach(function (tr) {
+        tr.style.cursor = 'pointer';
+        tr.addEventListener('click', function () { taxForm(rows[Number(tr.getAttribute('data-row'))], load); });
+      });
+    }
+    function taxForm(row, after) {
+      var v = row || {};
+      var over = document.createElement('div');
+      over.className = 'over';
+      over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="قالب ضريبة" style="max-width:560px">' +
+        '<header><h4>' + (row ? 'تعديل قالب ضريبة' : 'قالب ضريبة جديد') + '</h4><button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+        '<div class="mb"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">الكود</div><input class="ctl" id="txCode" value="' + esc(String(m219Val(v, ['code']) || '')) + '" style="height:32px;width:100%"></label>' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">الاسم</div><input class="ctl" id="txLabel" value="' + esc(String(m219Val(v, ['label_ar', 'label', 'name_ar']) || '')) + '" style="height:32px;width:100%"></label>' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">النوع</div><select class="ctl" id="txType" style="height:32px;width:100%">' +
+        ['sale', 'purchase', 'both'].map(function (t) {
+          var ar = t === 'sale' ? 'بيع' : t === 'purchase' ? 'شراء' : 'بيع وشراء';
+          var cur = String(m219Val(v, ['tax_type', 'type']) || '');
+          return '<option value="' + t + '"' + (cur === t ? ' selected' : '') + '>' + ar + '</option>';
+        }).join('') + '</select></label>' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">النسبة %</div><input class="ctl" id="txRate" type="number" step="0.01" value="' + esc(String(m219Val(v, ['rate', 'percent']) || '')) + '" style="height:32px;width:100%"></label>' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">ساري من</div><input class="ctl" id="txFrom" type="date" value="' + esc(String(m219Val(v, ['effective_from']) || '').slice(0, 10)) + '" style="height:32px;width:100%"></label>' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">ساري إلى</div><input class="ctl" id="txTo" type="date" value="' + esc(String(m219Val(v, ['effective_to']) || '').slice(0, 10)) + '" style="height:32px;width:100%"></label>' +
+        '</div><div style="display:flex;gap:16px;margin-top:12px">' +
+        '<label style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="txDef"' + (m219Val(v, ['is_default', 'default']) ? ' checked' : '') + '> افتراضي</label>' +
+        '<label style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="txActive"' + (m219Val(v, ['is_active', 'active']) === false ? '' : ' checked') + '> مفعّل</label>' +
+        '</div><div id="txErr" style="display:none;margin-top:10px"></div></div>' +
+        '<div class="mf">' + btn('حفظ', 'check', 'p', 'data-txok') + btn('إلغاء', '', '', 'data-x') + '</div></div>';
+      document.body.append(over);
+      over.addEventListener('click', async function (e) {
+        e.stopPropagation();
+        if (e.target === over || e.target.closest('[data-x]')) { over.remove(); return; }
+        if (!e.target.closest('[data-txok]')) return;
+        var errBox = over.querySelector('#txErr');
+        var code = over.querySelector('#txCode').value.trim();
+        var label = over.querySelector('#txLabel').value.trim();
+        var rateRaw = over.querySelector('#txRate').value.trim();
+        if (!code || !label || rateRaw === '') {
+          errBox.style.display = 'block';
+          errBox.innerHTML = m219Err('الكود والاسم والنسبة مطلوبين.');
+          return;
+        }
+        var payload = {
+          code: code, label_ar: label,
+          tax_type: over.querySelector('#txType').value,
+          rate: Number(rateRaw),
+          is_default: over.querySelector('#txDef').checked,
+          effective_from: over.querySelector('#txFrom').value || null,
+          effective_to: over.querySelector('#txTo').value || null,
+          is_active: over.querySelector('#txActive').checked
+        };
+        if (row && m219Val(row, ['id'])) payload.id = m219Val(row, ['id']);
+        var okb = over.querySelector('[data-txok]');
+        okb.disabled = true;
+        var r = await window.__sb.rpc(TAX_API.saveRpc, TAX_API.saveArgs(payload));
+        okb.disabled = false;
+        if (r.error) {
+          errBox.style.display = 'block';
+          errBox.innerHTML = m219Err(r.error.message);
+          return;
+        }
+        over.remove();
+        after();
+      });
+    }
+    async function load() {
+      TAXES.busy = true; TAXES.err = null; paint();
+      var r = await window.__sb.rpc(TAX_API.listRpc, TAX_API.listArgs());
+      TAXES.busy = false;
+      if (r.error) { TAXES.err = r.error.message; TAXES.rows = []; }
+      else {
+        var d = r.data;
+        if (d && !Array.isArray(d)) d = d.rows || d.taxes || d.data || [];
+        TAXES.rows = Array.isArray(d) ? d : [];
+      }
+      paint();
+    }
+    scr.querySelector('[data-txnew]').addEventListener('click', function () { taxForm(null, load); });
+    var back = scr.querySelector('[data-txback]');
+    if (back) back.addEventListener('click', function () { show('settings'); });
+    load();
+  }
+
   /* ===== معلومات الشركة ===== */
   var COMPANY_API = {
     getRpc: 'rpc_company_get',
@@ -1916,7 +2184,9 @@
       /* 1) تنزيل */
       '<div class="card sec"><h4>بيانات الشركة</h4>' +
       '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">الاسم والعنوان والرقم الضريبي والسجل التجاري — اللي بيظهر على الفواتير والتقارير.</div>' +
-      '<div class="acts">' + btn('معلومات الشركة', 'building-2', 'g', 'data-cocompany') + '</div></div>' +
+      '<div class="acts">' + btn('معلومات الشركة', 'building-2', 'g', 'data-cocompany') +
+      btn('المستخدمون', 'users', 'g', 'data-cousers') +
+      btn('قوالب الضرائب', 'percent', 'g', 'data-cotaxes') + '</div></div>' +
       '<div class="card sec"><h4>١. نسخة احتياطية على جهازك</h4>' +
       '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">بتنزّل ملف واحد فيه كل بيانات البرنامج. احتفظ بيه في مكان آمن — ده اللي هترجع منه لو حصلت مشكلة.</div>' +
       '<div class="acts">' + btn('تنزيل نسخة احتياطية', 'download', 'p', 'data-bkdl') + '</div>' +
@@ -1951,6 +2221,10 @@
 
     var coBtn = scr.querySelector('[data-cocompany]');
     if (coBtn) coBtn.addEventListener('click', function () { show('company'); });
+    var uBtn = scr.querySelector('[data-cousers]');
+    if (uBtn) uBtn.addEventListener('click', function () { show('users'); });
+    var tBtn = scr.querySelector('[data-cotaxes]');
+    if (tBtn) tBtn.addEventListener('click', function () { show('taxes'); });
     var dlBtn = scr.querySelector('[data-bkdl]');
     var pickBtn = scr.querySelector('[data-bkpick]');
     var rsBtn = scr.querySelector('[data-bkrestore]');
