@@ -48,3 +48,7 @@
 /* ---- الفوتر والترقيم ---- */
 #screen .pager{font-size:13px;color:var(--mut);background:#fff;border-top:1px solid var(--line);padding:12px 16px;margin-top:0}
 #screen .pager .b{font-size:13px;height:auto;padding:6px 14px;border-radius:6px}
+
+/* الرسمة جوه بروازها ونازلة لتحت شوية (أولوية على الستايل الداخلي) */
+#screen .plot{margin-top:20px}
+#screen .plot svg{overflow:hidden}
