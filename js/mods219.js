@@ -1501,7 +1501,7 @@
   }
   function bkCounts(data) {
     if (!data) return [];
-    var src = data.tables || data.rowCounts || data.row_counts || data.counts;
+    var src = data.tables || data.rowCounts || data.row_counts || data.counts || data.counts_before;
     if (!src) return [];
     var out = [];
     if (Array.isArray(src)) {
@@ -1512,6 +1512,44 @@
       Object.keys(src).forEach(function (k) { out.push({ t: k, n: src[k] }); });
     }
     return out.filter(function (x) { return x.t; });
+  }
+  var BK_WARN_BYTES = 40 * 1024 * 1024;
+  var BK_HARD_BYTES = 80 * 1024 * 1024;
+  function bkLastExport() {
+    try {
+      var raw = window.localStorage.getItem('erp_bk_last');
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return (o && Number(o.bytes)) ? o : null;
+    } catch (e) { return null; }
+  }
+  function bkRememberExport(bytes, rows) {
+    try {
+      window.localStorage.setItem('erp_bk_last', JSON.stringify({ bytes: Number(bytes) || 0, rows: Number(rows) || 0, at: Date.now() }));
+    } catch (e) {}
+  }
+  function bkConfirmBig(last) {
+    return new Promise(function (resolve) {
+      var hard = last.bytes >= BK_HARD_BYTES;
+      var over = document.createElement('div');
+      over.className = 'over';
+      over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="حجم النسخة" style="max-width:540px">' +
+        '<header><h4>النسخة كبيرة</h4><button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+        '<div class="mb"><div style="font-size:12.5px;line-height:1.9">' +
+        'آخر نسخة نزّلتها من الجهاز ده كانت <b>' + bkBytes(last.bytes) + '</b>' +
+        (last.rows ? ' (' + Number(last.rows).toLocaleString('en-US') + ' صف)' : '') + '.<br>' +
+        'الملف بيتحمّل كله في ذاكرة المتصفح قبل ما ينزل، فالنسخة الكبيرة ممكن تاخد وقت أو تعلّق التاب.' +
+        (hard ? '<br><span style="color:#a01b1b;font-weight:600">الحجم ده كبير على الموبايل — الأفضل تعملها من كمبيوتر.</span>' : '') +
+        '</div></div>' +
+        '<div class="mf">' + btn('تنزيل برضه', 'download', 'p', 'data-bigok') + btn('إلغاء', '', '', 'data-x') + '</div></div>';
+      document.body.append(over);
+      over.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (e.target === over || e.target.closest('[data-x]')) { over.remove(); resolve(false); return; }
+        if (!e.target.closest('[data-bigok]')) return;
+        over.remove(); resolve(true);
+      });
+    });
   }
   function bkIsAdmin() {
     var prof = window.__profile || {};
@@ -1574,15 +1612,21 @@
       rsBtn.disabled = !BKUI.payload || BKUI.busy;
       dlBtn.disabled = BKUI.busy;
       info.textContent = BKUI.fileName
-        ? 'الملف المختار: ' + BKUI.fileName + ' — ' + bkBytes(BKUI.text.length) + '.'
+        ? 'الملف المختار: ' + BKUI.fileName + ' — ' + bkBytes(BKUI.bytes || 0) + '.'
         : 'مفيش ملف مختار.';
     }
     refresh();
 
     async function doExport(msgEl, onOk) {
+      var last = bkLastExport();
+      if (last && last.bytes >= BK_WARN_BYTES) {
+        var goOn = await bkConfirmBig(last);
+        if (!goOn) return false;
+      }
       msgEl.style.display = 'block';
       msgEl.style.background = '#f7f7fa'; msgEl.style.color = '#3a3a44';
       msgEl.textContent = 'بيجهّز النسخة…';
+      var t0 = Date.now();
       var r = await backupCall('export');
       if (r.error) {
         msgEl.style.background = '#fff6f6'; msgEl.style.color = '#a01b1b';
@@ -1590,18 +1634,21 @@
         return false;
       }
       var data = r.data || {};
-      var payload = data.payload !== undefined ? data.payload : (data.backup !== undefined ? data.backup : data);
-      var text = typeof payload === 'string' ? payload : JSON.stringify(payload);
+      var text = JSON.stringify(data);
       var name = 'erp-backup-' + bkStamp() + '.json';
       bkSaveFile(name, text);
+      var bytes = new Blob([text]).size;
       msgEl.style.background = '#f2fbf5'; msgEl.style.color = '#0a6b2e';
-      var pc = bkPayloadCounts(payload);
+      var pc = bkPayloadCounts(data);
       var ptxt = '';
+      var pt = 0;
       if (pc.length) {
-        var pt = pc.reduce(function (a, b) { return a + Number(b.n || 0); }, 0);
+        pt = pc.reduce(function (a, b) { return a + Number(b.n || 0); }, 0);
         ptxt = ' — ' + pc.length + ' جدول، ' + pt.toLocaleString('en-US') + ' صف';
       }
-      msgEl.textContent = 'تم تنزيل الملف: ' + name + ' — ' + bkBytes(text.length) + ptxt + '.';
+      bkRememberExport(bytes, pt);
+      var secs = ((Date.now() - t0) / 1000).toFixed(1);
+      msgEl.textContent = 'تم تنزيل الملف: ' + name + ' — ' + bkBytes(bytes) + ptxt + ' (في ' + secs + ' ث).';
       BKUI.downloaded = true;
       if (onOk) onOk();
       return true;
@@ -1616,7 +1663,7 @@
     pickBtn.addEventListener('click', function () { fileEl.click(); });
     fileEl.addEventListener('change', function () {
       var f = fileEl.files && fileEl.files[0];
-      BKUI.fileName = ''; BKUI.text = ''; BKUI.payload = null;
+      BKUI.fileName = ''; BKUI.text = ''; BKUI.payload = null; BKUI.bytes = 0;
       result.innerHTML = '';
       rsMsg.style.display = 'none';
       if (!f) { refresh(); return; }
@@ -1627,8 +1674,10 @@
           BKUI.payload = JSON.parse(txt);
           BKUI.text = txt;
           BKUI.fileName = f.name;
+          BKUI.bytes = f.size || new Blob([txt]).size;
         } catch (e) {
           BKUI.payload = null; BKUI.text = txt; BKUI.fileName = f.name;
+          BKUI.bytes = f.size || new Blob([txt]).size;
           rsMsg.style.display = 'block';
           rsMsg.style.background = '#fff6f6'; rsMsg.style.color = '#a01b1b';
           rsMsg.textContent = 'الملف ده مش ملف نسخة احتياطية صالح (مش JSON سليم).';
@@ -1687,9 +1736,26 @@
       var data = r.data || {};
       var counts = bkCounts(data);
       if (!counts.length) counts = bkPayloadCounts(BKUI.payload);
+      var srvTotal = Number(data.total_rows || 0);
+      if (!srvTotal) srvTotal = counts.reduce(function (a, b) { return a + Number(b.n || 0); }, 0);
+      var srvTables = Number(data.tables_count || 0) || counts.length;
       rsMsg.style.display = 'block';
       rsMsg.style.background = '#f2fbf5'; rsMsg.style.color = '#0a6b2e';
-      rsMsg.textContent = 'تم الاسترجاع بنجاح في ' + secs + ' ثانية.';
+      rsMsg.textContent = 'تم الاسترجاع بنجاح في ' + secs + ' ثانية — ' +
+        srvTables.toLocaleString('en-US') + ' جدول، ' + srvTotal.toLocaleString('en-US') + ' صف.';
+      var warnTxt = (data.warning === null || data.warning === undefined) ? '' : String(data.warning).trim();
+      if (warnTxt) {
+        var wbox = document.createElement('div');
+        wbox.style.cssText = 'margin-top:10px;padding:10px;border-radius:8px;font-size:12px;line-height:1.8;background:#fff9e8;color:#7a4b00;border:1px solid #e8d18a';
+        wbox.textContent = warnTxt;
+        rsMsg.insertAdjacentElement('afterend', wbox);
+      }
+      if (data.fingerprint_matched === false && !warnTxt) {
+        var fbox = document.createElement('div');
+        fbox.style.cssText = 'margin-top:10px;padding:10px;border-radius:8px;font-size:12px;line-height:1.8;background:#fff9e8;color:#7a4b00;border:1px solid #e8d18a';
+        fbox.textContent = 'بصمة شكل قاعدة البيانات في الملف مش مطابقة للشكل الحالي. البيانات اترجعت، بس راجع الشاشات قبل ما تعتمد عليها.';
+        rsMsg.insertAdjacentElement('afterend', fbox);
+      }
       if (counts.length) {
         var total = counts.reduce(function (a, b) { return a + Number(b.n || 0); }, 0);
         result.innerHTML = '<div class="mut" style="font-size:11.5px;margin-bottom:6px">عدد الصفوف اللي اتكتبت في كل جدول (' +
@@ -1745,12 +1811,25 @@
         wRefresh();
         return;
       }
-      var counts = bkCounts(r.data);
+      var wd = r.data || {};
+      var counts = bkCounts(wd);
+      var rowsDeleted = Number(wd.rows_deleted || 0);
+      var tablesEmptied = Number(wd.tables_emptied || 0) || counts.length;
+      var keptNote = '';
+      if (Number(wd.admin_profiles_kept || 0) > 0) keptNote = ' حسابات الإدارة اتحفظت (' + Number(wd.admin_profiles_kept) + ').';
       wipeCard.innerHTML = '<div style="text-align:center;padding:26px 12px">' +
         '<div style="width:48px;height:48px;border-radius:14px;background:#f2fbf5;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px">' + icon('check', 22) + '</div>' +
         '<div style="font-size:14.5px;font-weight:700;margin-bottom:4px">قاعدة البيانات فاضية</div>' +
-        '<div class="mut" style="font-size:11.5px;line-height:1.8">اتمسحت كل البيانات في ' + secs + ' ثانية. دلوقتي استرجع نسخة احتياطية من الخطوة ٢ فوق.' +
-        (counts.length ? '<br>الجداول اللي اتفضّت: ' + counts.length + '.' : '') + '</div></div>';
+        '<div class="mut" style="font-size:11.5px;line-height:1.8">اتمسح ' + rowsDeleted.toLocaleString('en-US') + ' صف من ' +
+        tablesEmptied.toLocaleString('en-US') + ' جدول في ' + secs + ' ثانية.' + keptNote +
+        '<br>دلوقتي استرجع نسخة احتياطية من الخطوة ٢ فوق.' +
+        (counts.length ? '<br><details style="margin-top:8px;text-align:right"><summary style="cursor:pointer">اللي كان موجود قبل التفريغ</summary>' +
+          '<div class="tw" style="max-height:240px;overflow:auto;margin-top:6px"><table><thead><tr><th>الجدول</th><th>الصفوف</th></tr></thead><tbody>' +
+          counts.map(function (c) {
+            return '<tr><td class="k" dir="ltr" style="text-align:right">' + esc(c.t) + '</td><td dir="ltr" style="text-align:right">' +
+              Number(c.n || 0).toLocaleString('en-US') + '</td></tr>';
+          }).join('') + '</tbody></table></div></details>' : '') +
+        '</div></div>';
     });
   }
 
