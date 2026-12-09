@@ -146,6 +146,7 @@
         '<div id="p219-cart-body"><div style="padding:18px;color:var(--mut)">السلة فاضية — ضيف صنف من فوق.</div></div>' +
         '<div style="display:flex;gap:10px;padding:14px 18px;flex-wrap:wrap;align-items:flex-end;border-top:1px solid var(--line)">' +
           '<div style="flex:0 0 104px"><div class="mut" style="font-size:11px;margin-bottom:4px">الخصم</div><input class="in" id="p219-disc" value="0" dir="ltr" style="width:100%" /></div>' +
+          '<div style="flex:0 0 116px"><div class="mut" style="font-size:11px;margin-bottom:4px">المبلغ المستلم</div><input class="in" id="p219-recv" value="" dir="ltr" placeholder="0" style="width:100%" /></div>' +
           '<div style="flex:0 0 116px"><div class="mut" style="font-size:11px;margin-bottom:4px">طريقة الدفع</div><select class="in" id="p219-pay" style="width:100%"><option value="كاش">كاش</option><option value="آجل">آجل</option></select></div>' +
           '<div style="flex:1 1 170px;min-width:150px"><div class="mut" style="font-size:11px;margin-bottom:4px">اسم العميل (اختياري)</div><input class="in" id="p219-cust" placeholder="عميل نقدي" style="width:100%" /></div>' +
           '<div style="flex:1 1 190px;min-width:150px"><div class="mut" style="font-size:11px;margin-bottom:4px">ملاحظات (اختياري)</div><input class="in" id="p219-notes" placeholder="ملاحظة تتحفظ مع البيعة" style="width:100%" /></div>' +
@@ -181,13 +182,45 @@
   function cartRender() {
     var box = document.getElementById('p219-cart-body'); if (!box) return;
     var sub = CART.reduce(function (a, x) { return a + (Number(x.qty || 0) * Number(x.price || 0)); }, 0);
-    var disc = Number((document.getElementById('p219-disc') || {}).value || 0) || 0;
-    var net = sub - disc;
+    var discEl = document.getElementById('p219-disc');
+    var disc = Number((discEl || {}).value || 0) || 0;
+    var capped = false;
+    if (disc > sub) { disc = sub; capped = true; if (discEl) discEl.value = String(sub); }
+    if (disc < 0) { disc = 0; if (discEl) discEl.value = '0'; }
+    var net = Math.round((sub - disc) * 100) / 100;
+    var recvEl = document.getElementById('p219-recv');
+    var recv = recvEl && recvEl.value !== '' ? Number(recvEl.value) : null;
+    var change = (recv === null || isNaN(recv)) ? null : Math.round((recv - net) * 100) / 100;
     var st = document.getElementById('p219-sale-stats');
     if (st) st.innerHTML =
       stat('boxes', 'violet', String(CART.length), 'أصناف في السلة') +
       stat('banknote', 'green', n2(sub), 'الإجمالي') +
-      stat('circle-check', 'blue', n2(net), 'الصافي');
+      stat('circle-check', 'blue', n2(disc), 'الخصم') +
+      stat('circle-check', 'blue', n2(net), 'الصافي') +
+      (change === null ? '' : stat('banknote', change < 0 ? 'red' : 'green', n2(Math.max(0, change)), 'الباقي'));
+    var warn = document.getElementById('p219-sale-warn');
+    if (!warn) {
+      var host = document.getElementById('p219-sale-msg');
+      if (host && host.parentNode) {
+        warn = document.createElement('div');
+        warn.id = 'p219-sale-warn';
+        warn.style.cssText = 'font-size:12px;margin-top:6px';
+        host.parentNode.insertBefore(warn, host);
+      }
+    }
+    if (warn) {
+      var problems = [];
+      if (capped) problems.push('الخصم أكبر من الإجمالي — اتحدد بالإجمالي ' + n2(sub));
+      if (net <= 0) problems.push('صافي الفاتورة صفر — زوّد صنف أو قلّل الخصم قبل البيع');
+      if (change !== null && change < 0) problems.push('المبلغ المستلم أقل من الصافي — الباقي بالسالب');
+      warn.innerHTML = problems.length ? '<span style="color:var(--red)">' + problems.join(' · ') + '</span>' : '';
+    }
+    var sbBtn = document.querySelector('[data-p219="submit"]');
+    if (sbBtn) {
+      var blocked = !CART.length || net <= 0 || (change !== null && change < 0);
+      if (blocked) { sbBtn.setAttribute('disabled', 'disabled'); sbBtn.style.opacity = '.55'; sbBtn.style.cursor = 'not-allowed'; }
+      else { sbBtn.removeAttribute('disabled'); sbBtn.style.opacity = ''; sbBtn.style.cursor = ''; }
+    }
     var cc = document.getElementById('p219-cart-cnt'); if (cc) cc.textContent = CART.length + ' صنف';
     if (!CART.length) { box.innerHTML = '<div style="padding:18px;color:var(--mut)">السلة فاضية — ضيف صنف من فوق.</div>'; return; }
     var body = CART.map(function (x, i) {
@@ -214,7 +247,14 @@
     var msg = document.getElementById('p219-sale-msg');
     if (!CART.length) { if (msg) msg.innerHTML = '<div style="color:var(--red);font-size:12px">السلة فاضية — ضيف صنف الأول.</div>'; return; }
     var items = CART.map(function (x) { return { variant_code: x.code, qty: Number(x.qty || 0), price: Number(x.price || 0), uom: x.uom }; });
+    var subNow = CART.reduce(function (a, x) { return a + (Number(x.qty || 0) * Number(x.price || 0)); }, 0);
     var disc = Number((document.getElementById('p219-disc') || {}).value || 0) || 0;
+    if (disc > subNow) disc = subNow;
+    if (disc < 0) disc = 0;
+    if (subNow - disc <= 0) {
+      if (msg) msg.innerHTML = '<div style="color:var(--red);font-size:12px">صافي الفاتورة صفر — البيع متوقف.</div>';
+      return;
+    }
     var pay = (document.getElementById('p219-pay') || {}).value || 'كاش';
     var cust = (document.getElementById('p219-cust') || {}).value || null;
     var notes = (document.getElementById('p219-notes') || {}).value || null;
@@ -224,13 +264,16 @@
       p_warehouse_id: cfg.defaultWarehouseId || cfg.pos_default_warehouse_id || null,
       p_sale_date: null, p_notes: notes };
     if (msg) msg.innerHTML = '<div class="mut" style="font-size:12px">جارٍ الحفظ…</div>';
+    var subBtn = document.querySelector('[data-p219="submit"]');
+    if (subBtn) { subBtn.setAttribute('disabled', 'disabled'); subBtn.style.opacity = '.55'; }
     var res;
     try { res = await sb().rpc('rpc_pos_sale', prm); }
-    catch (e) { if (msg) msg.innerHTML = '<div style="color:var(--red);font-size:12px">' + ((e && e.message) || 'فشل حفظ الفاتورة') + '</div>'; return; }
-    if (res.error) { if (msg) msg.innerHTML = '<div style="color:var(--red);font-size:12px">' + res.error.message + '</div>'; return; }
+    catch (e) { if (subBtn) { subBtn.removeAttribute('disabled'); subBtn.style.opacity = ''; } if (msg) msg.innerHTML = '<div style="color:var(--red);font-size:12px">' + ((e && e.message) || 'فشل حفظ الفاتورة') + '</div>'; return; }
+    if (res.error) { if (subBtn) { subBtn.removeAttribute('disabled'); subBtn.style.opacity = ''; } if (msg) msg.innerHTML = '<div style="color:var(--red);font-size:12px">' + res.error.message + '</div>'; return; }
     var d = res.data || {};
     if (msg) msg.innerHTML = '<div style="color:#15803d;font-size:13px">تم حفظ الفاتورة <b>' + tx(d.saleNumber) + '</b> — الإجمالي ' + n2(d.total) + ' · وردية ' + tx(d.shiftNo) + '</div>';
     CART = []; cartRender();
+    var rb = document.querySelector('[data-p219="submit"]'); if (rb) { rb.removeAttribute('disabled'); rb.style.opacity = ''; }
   }
   var SETTINGS = null;
   async function settingsGet() {
@@ -308,6 +351,11 @@
     } catch (e) { console.warn('pos219 apply', e); }
   }
 
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === 'p219-recv' || t.id === 'p219-disc') cartRender();
+  }, true);
   document.addEventListener('click', function (e) {
     var t = e.target; if (!t || !t.closest) return;
     var b = t.closest('[data-p219]');
