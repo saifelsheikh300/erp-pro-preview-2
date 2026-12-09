@@ -2070,9 +2070,11 @@
     listRpc: 'rpc_tax_definitions_list',
     listArgs: function () { return {}; },
     saveRpc: 'rpc_tax_definition_save',
-    saveArgs: function (t) { return { p_tax: t }; }
+    saveArgs: function (t) { return { p_tax: t }; },
+    accountsRpc: 'rpc_accounts_picker',
+    accountsArgs: function () { return { p_search: null, p_type: null }; }
   };
-  var TAXES = { rows: null, err: null, busy: false };
+  var TAXES = { rows: null, err: null, busy: false, accounts: null };
 
   function showTaxes() {
     var scr = document.getElementById('screen');
@@ -2120,8 +2122,21 @@
       );
       box.querySelectorAll('[data-row]').forEach(function (tr) {
         tr.style.cursor = 'pointer';
-        tr.addEventListener('click', function () { taxForm(rows[Number(tr.getAttribute('data-row'))], load); });
+        tr.addEventListener('click', async function () {
+          await loadAccounts();
+          taxForm(rows[Number(tr.getAttribute('data-row'))], load);
+        });
       });
+    }
+    function acctOpts(selId) {
+      return (TAXES.accounts || []).map(function (a) {
+        var id = String(m219Val(a, ['id']) || '');
+        if (!id) return '';
+        var code = String(m219Val(a, ['code']) || '');
+        var nm = String(m219Val(a, ['name']) || m219Val(a, ['name_en']) || '');
+        var lbl = (code ? code + ' — ' : '') + nm;
+        return '<option value="' + esc(id) + '"' + (String(selId || '') === id ? ' selected' : '') + '>' + esc(lbl) + '</option>';
+      }).join('');
     }
     function taxForm(row, after) {
       var v = row || {};
@@ -2141,6 +2156,11 @@
         '<label><div class="mut" style="font-size:11px;margin-bottom:4px">النسبة %</div><input class="ctl" id="txRate" type="number" step="0.01" value="' + esc(String(m219Val(v, ['rate', 'percent']) || '')) + '" style="height:32px;width:100%"></label>' +
         '<label><div class="mut" style="font-size:11px;margin-bottom:4px">ساري من</div><input class="ctl" id="txFrom" type="date" value="' + esc(String(m219Val(v, ['effective_from']) || '').slice(0, 10)) + '" style="height:32px;width:100%"></label>' +
         '<label><div class="mut" style="font-size:11px;margin-bottom:4px">ساري إلى</div><input class="ctl" id="txTo" type="date" value="' + esc(String(m219Val(v, ['effective_to']) || '').slice(0, 10)) + '" style="height:32px;width:100%"></label>' +
+        '</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">حساب ضريبة البيع</div>' +
+        '<select class="ctl" id="txOut" style="height:32px;width:100%"><option value="">— بدون —</option>' + acctOpts(m219Val(v, ['output_account_id'])) + '</select></label>' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">حساب ضريبة الشراء</div>' +
+        '<select class="ctl" id="txIn" style="height:32px;width:100%"><option value="">— بدون —</option>' + acctOpts(m219Val(v, ['input_account_id'])) + '</select></label>' +
         '</div><div style="display:flex;gap:16px;margin-top:12px">' +
         '<label style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="txDef"' + (m219Val(v, ['is_default', 'default']) ? ' checked' : '') + '> افتراضي</label>' +
         '<label style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="txActive"' + (m219Val(v, ['is_active', 'active']) === false ? '' : ' checked') + '> مفعّل</label>' +
@@ -2167,7 +2187,9 @@
           is_default: over.querySelector('#txDef').checked,
           effective_from: over.querySelector('#txFrom').value || null,
           effective_to: over.querySelector('#txTo').value || null,
-          is_active: over.querySelector('#txActive').checked
+          is_active: over.querySelector('#txActive').checked,
+          output_account_id: over.querySelector('#txOut').value || null,
+          input_account_id: over.querySelector('#txIn').value || null
         };
         if (row && m219Val(row, ['id'])) payload.id = m219Val(row, ['id']);
         var okb = over.querySelector('[data-txok]');
@@ -2195,7 +2217,18 @@
       }
       paint();
     }
-    scr.querySelector('[data-txnew]').addEventListener('click', function () { taxForm(null, load); });
+    async function loadAccounts() {
+      if (TAXES.accounts) return;
+      var r = await window.__sb.rpc(TAX_API.accountsRpc, TAX_API.accountsArgs());
+      if (r.error) { TAXES.accounts = []; return; }
+      var d = r.data;
+      if (d && !Array.isArray(d)) d = d.rows || d.accounts || d.data || [];
+      TAXES.accounts = Array.isArray(d) ? d : [];
+    }
+    scr.querySelector('[data-txnew]').addEventListener('click', async function () {
+      await loadAccounts();
+      taxForm(null, load);
+    });
     var back = scr.querySelector('[data-txback]');
     if (back) back.addEventListener('click', function () { show('settings'); });
     load();
