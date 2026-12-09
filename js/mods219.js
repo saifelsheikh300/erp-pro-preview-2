@@ -162,6 +162,7 @@
     'users': { rpc: null, t: 'المستخدمون', icon: 'users', custom: 'users' },
     'taxes': { rpc: null, t: 'قوالب الضرائب', icon: 'percent', custom: 'taxes' },
     'geo': { rpc: null, t: 'الدول والمدن', icon: 'globe', custom: 'geo' },
+    'addresses': { rpc: null, t: 'العناوين', icon: 'map-pin', custom: 'addresses' },
     'settings': { rpc: null, t: 'الإعدادات', icon: 'settings', custom: 'settings' },
     'backup': {
       rpc: null, t: 'النسخ الاحتياطي', icon: 'database', custom: 'backup'
@@ -938,6 +939,7 @@
     if (m.custom === 'users') { window.__m219cur = key; return showUsers(); }
     if (m.custom === 'taxes') { window.__m219cur = key; return showTaxes(); }
     if (m.custom === 'geo') { window.__m219cur = key; return showGeo(); }
+    if (m.custom === 'addresses') { window.__m219cur = key; return showAddresses(); }
     if (m.custom === 'settings') { window.__m219cur = key; return showSettings(); }
     if (m.custom === 'backup') { window.__m219cur = key; return showBackup(); }
     if (m.custom === 'leaveBalance') { window.__m219cur = key; return showLeaveBalance(); }
@@ -1576,6 +1578,182 @@
     var role = String(prof.role || (window.LIVE && window.LIVE.user && window.LIVE.user.role) || '').trim().toLowerCase();
     return ['admin', 'owner', 'superadmin', 'super_admin', 'مدير', 'أدمن', 'مسؤول'].indexOf(role) >= 0;
   }
+  /* ===== العناوين ===== */
+  var ADDR_API = {
+    listRpc: 'rpc_addresses_list',
+    listArgs: function (customerId) { return { p_customer_id: customerId || null, p_company_id: null }; },
+    saveRpc: 'rpc_address_save',
+    saveArgs: function (a) { return { p_address: a }; },
+    customersRpc: 'rpc_customers_list',
+    customersArgs: function () { return { p_search: null, p_page: 1, p_size: 200 }; },
+    citiesRpc: 'rpc_cities_list',
+    citiesArgs: function () { return { p_country_id: null }; }
+  };
+  var ADDR = { rows: null, err: null, busy: false, customers: null, cities: null, cust: '' };
+
+  function showAddresses() {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    window.__m219cur = 'addresses';
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>العناوين</h2><span class="count" id="adCnt">—</span></div>' +
+      '<div class="acts"><button class="btn g" data-adback>' + icon('arrow-right', 14) + ' رجوع للإعدادات</button>' +
+      btn('عنوان جديد', 'plus', 'p', 'data-adnew') + '</div></div>' +
+      '<div class="card sec"><div class="acts" style="margin-bottom:10px">' +
+      '<span class="mut" style="font-size:11.5px">العميل</span>' +
+      '<select class="ctl" id="adCust" style="height:30px;min-width:220px"><option value="">كل العملاء</option></select></div>' +
+      '<div id="adBox"><div class="mut" style="font-size:12px">بيجيب العناوين…</div></div></div>';
+
+    var box = scr.querySelector('#adBox');
+    var custSel = scr.querySelector('#adCust');
+    var cnt = scr.querySelector('#adCnt');
+
+    function cityName(id) {
+      if (!id) return null;
+      var c = (ADDR.cities || []).filter(function (x) { return String(m219Val(x, ['id'])) === String(id); })[0];
+      return c ? String(m219Val(c, ['name_ar', 'name']) || '') : null;
+    }
+    function custName(id) {
+      var c = (ADDR.customers || []).filter(function (x) { return String(m219Val(x, ['id'])) === String(id); })[0];
+      return c ? String(m219Val(c, ['name', 'name_ar', 'full_name']) || '') : null;
+    }
+
+    function paint() {
+      if (ADDR.busy) { box.innerHTML = '<div class="mut" style="font-size:12px">بيجيب العناوين…</div>'; return; }
+      if (ADDR.err) { box.innerHTML = m219Err(ADDR.err); cnt.textContent = '—'; return; }
+      var rows = ADDR.rows || [];
+      cnt.textContent = rows.length ? rows.length + ' عنوان' : 'فاضي';
+      if (!rows.length) {
+        box.innerHTML = m219Empty(ADDR.cust ? 'مفيش عناوين للعميل ده' : 'مفيش عناوين مسجّلة',
+          'أضف عنوان بالزرار فوق: العميل والمدينة والشارع، وتقدر تخلي عنوان افتراضي.', 'map-pin');
+        return;
+      }
+      box.innerHTML = m219Table(
+        [{ k: 'label', t: 'الوصف' }, { k: 'cust', t: 'العميل' }, { k: 'city', t: 'المدينة' }, { k: 'line1', t: 'العنوان' }, { k: 'dist', t: 'الحي' }, { k: 'phone', t: 'التليفون' }, { k: 'def', t: 'افتراضي' }],
+        rows,
+        function (r, k) {
+          if (k === 'label') return esc(String(m219Val(r, ['label', 'title']) || '—'));
+          if (k === 'cust') {
+            var n = custName(m219Val(r, ['customer_id']));
+            return n ? esc(n) : '<span class="mut">—</span>';
+          }
+          if (k === 'city') {
+            var cn = cityName(m219Val(r, ['city_id']));
+            return cn ? esc(cn) : '<span class="mut">—</span>';
+          }
+          if (k === 'line1') return esc(String(m219Val(r, ['line1', 'line_1', 'address']) || '—'));
+          if (k === 'dist') return esc(String(m219Val(r, ['district']) || '—'));
+          if (k === 'phone') return '<span dir="ltr">' + esc(String(m219Val(r, ['phone']) || '—')) + '</span>';
+          return m219Val(r, ['is_default', 'default']) ? '<span class="chip green">افتراضي</span>' : '<span class="mut">—</span>';
+        }
+      );
+      box.querySelectorAll('[data-row]').forEach(function (tr) {
+        tr.style.cursor = 'pointer';
+        tr.addEventListener('click', function () { addrForm(rows[Number(tr.getAttribute('data-row'))], load); });
+      });
+    }
+
+    function addrForm(row, after) {
+      var v = row || {};
+      var custOpts = (ADDR.customers || []).map(function (c) {
+        var id = String(m219Val(c, ['id']));
+        var nm = String(m219Val(c, ['name', 'name_ar', 'full_name']) || id);
+        var sel = String(m219Val(v, ['customer_id']) || ADDR.cust || '') === id ? ' selected' : '';
+        return '<option value="' + esc(id) + '"' + sel + '>' + esc(nm) + '</option>';
+      }).join('');
+      var cityOpts = (ADDR.cities || []).map(function (c) {
+        var id = String(m219Val(c, ['id']));
+        var nm = String(m219Val(c, ['name_ar', 'name']) || id);
+        var sel = String(m219Val(v, ['city_id']) || '') === id ? ' selected' : '';
+        return '<option value="' + esc(id) + '"' + sel + '>' + esc(nm) + '</option>';
+      }).join('');
+      var over = document.createElement('div');
+      over.className = 'over';
+      over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="عنوان" style="max-width:600px">' +
+        '<header><h4>' + (row ? 'تعديل عنوان' : 'عنوان جديد') + '</h4><button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+        '<div class="mb"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">العميل</div><select class="ctl" id="adC" style="height:32px;width:100%"><option value="">— اختار عميل —</option>' + custOpts + '</select></label>' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">المدينة</div><select class="ctl" id="adCity" style="height:32px;width:100%"><option value="">— بدون —</option>' + cityOpts + '</select></label>' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">الوصف</div><input class="ctl" id="adL" value="' + esc(String(m219Val(v, ['label', 'title']) || '')) + '" placeholder="المخزن / الفرع / المنزل" style="height:32px;width:100%"></label>' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">التليفون</div><input class="ctl" id="adP" dir="ltr" value="' + esc(String(m219Val(v, ['phone']) || '')) + '" style="height:32px;width:100%"></label>' +
+        '<label style="grid-column:1 / -1"><div class="mut" style="font-size:11px;margin-bottom:4px">العنوان</div><input class="ctl" id="ad1" value="' + esc(String(m219Val(v, ['line1', 'line_1', 'address']) || '')) + '" style="height:32px;width:100%"></label>' +
+        '<label style="grid-column:1 / -1"><div class="mut" style="font-size:11px;margin-bottom:4px">تكملة العنوان</div><input class="ctl" id="ad2" value="' + esc(String(m219Val(v, ['line2', 'line_2']) || '')) + '" style="height:32px;width:100%"></label>' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">الحي</div><input class="ctl" id="adD" value="' + esc(String(m219Val(v, ['district']) || '')) + '" style="height:32px;width:100%"></label>' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">الرمز البريدي</div><input class="ctl" id="adZ" dir="ltr" value="' + esc(String(m219Val(v, ['postal_code']) || '')) + '" style="height:32px;width:100%"></label>' +
+        '</div><div style="margin-top:12px"><label style="display:flex;gap:6px;align-items:center;font-size:12px">' +
+        '<input type="checkbox" id="adDef"' + (m219Val(v, ['is_default', 'default']) ? ' checked' : '') + '> العنوان الافتراضي للعميل</label></div>' +
+        '<div id="adErr" style="display:none;margin-top:10px"></div></div>' +
+        '<div class="mf">' + btn('حفظ', 'check', 'p', 'data-adok') + btn('إلغاء', '', '', 'data-x') + '</div></div>';
+      document.body.append(over);
+      over.addEventListener('click', async function (e) {
+        e.stopPropagation();
+        if (e.target === over || e.target.closest('[data-x]')) { over.remove(); return; }
+        if (!e.target.closest('[data-adok]')) return;
+        var errBox = over.querySelector('#adErr');
+        var cust = over.querySelector('#adC').value;
+        var line1 = over.querySelector('#ad1').value.trim();
+        if (!cust) { errBox.style.display = 'block'; errBox.innerHTML = m219Err('اختار العميل الأول.'); return; }
+        if (!line1) { errBox.style.display = 'block'; errBox.innerHTML = m219Err('العنوان مطلوب.'); return; }
+        var payload = {
+          customer_id: cust,
+          city_id: over.querySelector('#adCity').value || null,
+          label: over.querySelector('#adL').value.trim() || null,
+          line1: line1,
+          line2: over.querySelector('#ad2').value.trim() || null,
+          district: over.querySelector('#adD').value.trim() || null,
+          postal_code: over.querySelector('#adZ').value.trim() || null,
+          phone: over.querySelector('#adP').value.trim() || null,
+          is_default: over.querySelector('#adDef').checked
+        };
+        if (row && m219Val(row, ['id'])) payload.id = m219Val(row, ['id']);
+        var okb = over.querySelector('[data-adok]');
+        okb.disabled = true;
+        var r = await window.__sb.rpc(ADDR_API.saveRpc, ADDR_API.saveArgs(payload));
+        okb.disabled = false;
+        if (r.error) { errBox.style.display = 'block'; errBox.innerHTML = m219Err(r.error.message); return; }
+        over.remove();
+        after();
+      });
+    }
+
+    async function load() {
+      ADDR.busy = true; ADDR.err = null; paint();
+      var r = await window.__sb.rpc(ADDR_API.listRpc, ADDR_API.listArgs(ADDR.cust));
+      ADDR.busy = false;
+      if (r.error) { ADDR.err = r.error.message; ADDR.rows = []; }
+      else {
+        var d = r.data;
+        if (d && !Array.isArray(d)) d = d.rows || d.addresses || d.data || [];
+        ADDR.rows = Array.isArray(d) ? d : [];
+      }
+      paint();
+    }
+    async function loadLookups() {
+      var c = await window.__sb.rpc(ADDR_API.customersRpc, ADDR_API.customersArgs());
+      if (!c.error) {
+        var d = c.data;
+        if (d && !Array.isArray(d)) d = d.rows || d.customers || d.data || [];
+        ADDR.customers = Array.isArray(d) ? d : [];
+        custSel.innerHTML = '<option value="">كل العملاء</option>' + ADDR.customers.map(function (x) {
+          return '<option value="' + esc(String(m219Val(x, ['id']))) + '">' + esc(String(m219Val(x, ['name', 'name_ar', 'full_name']) || '')) + '</option>';
+        }).join('');
+      } else { ADDR.customers = []; }
+      var ct = await window.__sb.rpc(ADDR_API.citiesRpc, ADDR_API.citiesArgs());
+      if (!ct.error) {
+        var dd = ct.data;
+        if (dd && !Array.isArray(dd)) dd = dd.rows || dd.cities || dd.data || [];
+        ADDR.cities = Array.isArray(dd) ? dd : [];
+      } else { ADDR.cities = []; }
+      paint();
+    }
+
+    custSel.addEventListener('change', function () { ADDR.cust = custSel.value; load(); });
+    scr.querySelector('[data-adnew]').addEventListener('click', function () { addrForm(null, load); });
+    var back = scr.querySelector('[data-adback]');
+    if (back) back.addEventListener('click', function () { show('settings'); });
+    loadLookups();
+    load();
+  }
+
   /* ===== الدول والمدن ===== */
   var GEO_API = {
     countriesRpc: 'rpc_countries_list',
@@ -2372,7 +2550,8 @@
       '<div class="acts">' + btn('معلومات الشركة', 'building-2', 'g', 'data-cocompany') +
       btn('المستخدمون', 'users', 'g', 'data-cousers') +
       btn('قوالب الضرائب', 'percent', 'g', 'data-cotaxes') +
-      btn('الدول والمدن', 'globe', 'g', 'data-cogeo') + '</div></div>' +
+      btn('الدول والمدن', 'globe', 'g', 'data-cogeo') +
+      btn('العناوين', 'map-pin', 'g', 'data-coaddr') + '</div></div>' +
       '<div class="card sec"><h4>١. نسخة احتياطية على جهازك</h4>' +
       '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">بتنزّل ملف واحد فيه كل بيانات البرنامج. احتفظ بيه في مكان آمن — ده اللي هترجع منه لو حصلت مشكلة.</div>' +
       '<div class="acts">' + btn('تنزيل نسخة احتياطية', 'download', 'p', 'data-bkdl') + '</div>' +
@@ -2413,6 +2592,8 @@
     if (tBtn) tBtn.addEventListener('click', function () { show('taxes'); });
     var gBtn = scr.querySelector('[data-cogeo]');
     if (gBtn) gBtn.addEventListener('click', function () { show('geo'); });
+    var aBtn = scr.querySelector('[data-coaddr]');
+    if (aBtn) aBtn.addEventListener('click', function () { show('addresses'); });
     var dlBtn = scr.querySelector('[data-bkdl]');
     var pickBtn = scr.querySelector('[data-bkpick]');
     var rsBtn = scr.querySelector('[data-bkrestore]');
