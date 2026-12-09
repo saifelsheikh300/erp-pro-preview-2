@@ -1633,10 +1633,12 @@
     function paintCards() {
       cards.innerHTML = REPORTS.map(function (r) {
         var on = RPT.active === r.k;
-        return '<button class="card mcard" data-rpt="' + r.k + '" style="text-align:start;cursor:pointer' +
+        return '<button class="card mcard" data-rpt="' + r.k + '" style="text-align:start;cursor:pointer;display:block;width:100%' +
           (on ? ';border-color:#6d28d9;box-shadow:0 0 0 2px #ede9fe' : '') + '">' +
+          '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">' +
           '<span class="chip violet">' + icon(r.icon || 'file-text', 14) + '</span>' +
-          '<b>' + r.t + '</b><span class="mut" style="font-size:11px;line-height:1.7">' + r.d + '</span></button>';
+          '<b style="font-size:12.5px">' + r.t + '</b></div>' +
+          '<div class="mut" style="font-size:11px;line-height:1.75">' + r.d + '</div></button>';
       }).join('');
     }
     paintCards();
