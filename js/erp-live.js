@@ -206,6 +206,59 @@
     };
   }
 
+
+  /* ---------- المالية: سندات القبض والصرف (شاشة جديدة بمقاسات منظومة + هوية سيف) ---------- */
+  var VOUCH = [], MZV = 'all';
+  function loadFin() {
+    return rpc('rpc_payment_vouchers_list', { p_page: 1, p_size: 200 }, 'سندات القبض والصرف').then(function (d) {
+      VOUCH = (d && d.vouchers) || [];
+    });
+  }
+  function vType(r) { var t = String(r.voucherType || '').toLowerCase(); return t === 'receipt' ? 'قبض' : 'صرف'; }
+  function vList() {
+    return VOUCH.filter(function (r) { return MZV === 'all' || vType(r) === MZV; });
+  }
+  function buildFin() {
+    PAGES['vouchers'] = {
+      t: 'سندات القبض والصرف', sec: 'المالية',
+      html: function () {
+        var rows = vList();
+        var tot = rows.reduce(function (a, r) { return a + Number(r.amount || 0); }, 0);
+        var rec = VOUCH.filter(function (r) { return vType(r) === 'قبض'; });
+        var pay = VOUCH.filter(function (r) { return vType(r) === 'صرف'; });
+        var sum = function (a) { return a.reduce(function (x, r) { return x + Number(r.amount || 0); }, 0); };
+        var pill = function (k, t) { return '<button data-mzv="' + k + '" class="' + (MZV === k ? 'on' : '') + '">' + t + '</button>'; };
+        var body = rows.length ? '<table><thead><tr><th>رقم السند</th><th>النوع</th><th>الطرف</th><th>المبلغ</th><th>طريقة الدفع</th><th>التاريخ</th><th>الحالة</th><th>البيان</th></tr></thead><tbody>' +
+          rows.map(function (r) {
+            return '<tr><td><bdi dir="ltr">' + txt(r.voucherNo || r.id) + '</bdi></td><td>' + vType(r) + '</td><td>' + txt(r.partyName) + '</td><td>' + n2(r.amount) + ' ج.م</td><td>' + txt(r.paymentMethod) + '</td><td>' + dt(r.entryDate) + '</td><td>' + udoc(r.status) + '</td><td>' + txt(r.notes) + '</td></tr>';
+          }).join('') + '</tbody></table>'
+          : '<div class="mz-empty">مفيش سندات ' + (MZV === 'قبض' ? 'قبض' : MZV === 'صرف' ? 'صرف' : 'قبض أو صرف') + ' مسجّلة على الحي. السند بيتعمل من زرار الإنشاء بعد ما تدوس عليه بنفسك.</div>';
+        return '<div class="mz">' +
+          '<div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>سندات القبض والصرف</h2><span class="mz-count">' + q2(rows.length) + '</span></div></div>' +
+          '<div class="mz-pills">' + pill('all', 'الكل') + pill('قبض', 'سندات القبض') + pill('صرف', 'سندات الصرف') + '</div>' +
+          '<div class="mz-kpis">' +
+          '<div class="mz-kpi"><span>إجمالي السندات</span><b>' + q2(VOUCH.length) + '</b></div>' +
+          '<div class="mz-kpi"><span>إجمالي المبالغ</span><b>' + n2(sum(VOUCH)) + ' ج.م</b></div>' +
+          '<div class="mz-kpi"><span>سندات قبض</span><b>' + n2(sum(rec)) + ' ج.م</b></div>' +
+          '<div class="mz-kpi"><span>سندات صرف</span><b>' + n2(sum(pay)) + ' ج.م</b></div>' +
+          '</div>' +
+          '<div class="mz-card">' + body + '</div></div>';
+      }
+    };
+    try {
+      if (typeof ROUTES2 === 'object' && ROUTES2) {
+        ROUTES2['المالية'] = ROUTES2['المالية'] || {};
+        ROUTES2['المالية']['سندات القبض والصرف'] = 'vouchers';
+      }
+    } catch (e) {}
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-mzv]');
+    if (!b) return;
+    MZV = b.getAttribute('data-mzv');
+    try { show('vouchers'); } catch (err) {}
+  });
+
   /* ---------- الشاشات ---------- */
   var STK = [], SER = [], REORDER = [], BATCH = null;
   function buildScreens() {
@@ -577,12 +630,12 @@
     sb.auth.getSession().then(function (s) {
       if (!s.data || !s.data.session) { gate(); return; }
       if (started) return; started = true;
-      buildScreens(); buildBuy(); wireRoutes();
-      Promise.resolve().then(loadUser).then(hydrateHome).then(loadPurch).then(function () {
+      buildScreens(); buildBuy(); buildFin(); wireRoutes();
+      Promise.resolve().then(loadUser).then(hydrateHome).then(loadPurch).then(loadFin).then(function () {
         try { if (typeof show === 'function') show(typeof current === 'string' ? current : 'overview'); } catch (e) { console.warn('home rerender', e); }
         paintUser();
         try { if (typeof draw === 'function') draw(); } catch (e) {}
-        try { buildBuy(); } catch (e) {}
+        try { buildBuy(); buildFin(); } catch (e) {}
         markEmptyCharts();
         patchFin();
         failPanel();
