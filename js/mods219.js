@@ -156,6 +156,7 @@
         ['p_max_salary', 'أعلى راتب', 'num'], ['p_notes', 'ملاحظات', 'area']]
       }
     },
+    'reports': { rpc: null, t: 'مركز التقارير', icon: 'file-text', custom: 'reports' },
     'settings': { rpc: null, t: 'الإعدادات', icon: 'settings', custom: 'settings' },
     'backup': {
       rpc: null, t: 'النسخ الاحتياطي', icon: 'database', custom: 'backup'
@@ -926,6 +927,7 @@
     if (!m) return;
     m219Reveal();
     if (m.custom === 'payrollRun') { window.__m219cur = key; return showPayrollRun(key); }
+    if (m.custom === 'reports') { window.__m219cur = key; return showReports(); }
     if (m.custom === 'settings') { window.__m219cur = key; return showSettings(); }
     if (m.custom === 'backup') { window.__m219cur = key; return showBackup(); }
     if (m.custom === 'leaveBalance') { window.__m219cur = key; return showLeaveBalance(); }
@@ -1564,6 +1566,147 @@
     var role = String(prof.role || (window.LIVE && window.LIVE.user && window.LIVE.user.role) || '').trim().toLowerCase();
     return ['admin', 'owner', 'superadmin', 'super_admin', 'مدير', 'أدمن', 'مسؤول'].indexOf(role) >= 0;
   }
+  /* ===== مركز التقارير ===== */
+  var REPORTS = [
+    { k: 'sales', t: 'ملخص الأعمال', d: 'المبيعات والمشتريات والمصروفات على الفترة', icon: 'chart',
+      rpc: 'rpc_dashboard_summary', args: function (r) { return { p_from: r.from, p_to: r.to }; } },
+    { k: 'aging', t: 'تقرير الأعمار', d: 'أرصدة العملاء والموردين حسب مدة التأخر', icon: 'clock',
+      rpc: 'rpc_aging_report', args: function (r) { return { p_as_of: r.to }; } },
+    { k: 'tax', t: 'تقرير الضريبة', d: 'ضريبة المبيعات والمشتريات في الفترة', icon: 'percent',
+      rpc: 'rpc_tax_report', args: function (r) { return { p_from: r.from, p_to: r.to }; } },
+    { k: 'cost', t: 'مراكز التكلفة', d: 'الإيرادات والمصروفات على كل مركز', icon: 'layers',
+      rpc: 'rpc_cost_center_report', args: function (r) { return { p_start: r.from, p_end: r.to }; } },
+    { k: 'reorder', t: 'إعادة الطلب', d: 'الأصناف اللي وصلت حد الطلب', icon: 'package',
+      rpc: 'rpc_reorder_report', args: function () { return { p_include_all: false }; } },
+    { k: 'opening', t: 'الأرصدة الافتتاحية', d: 'أرصدة بداية السنة على الحسابات', icon: 'file-text',
+      rpc: 'rpc_opening_balances_report', args: function () { return {}; } }
+  ];
+  var RPT = { from: '', to: '', active: null, busy: false, data: null, err: null };
+
+  function rptDay(d) {
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function rptInit() {
+    if (RPT.from) return;
+    var now = new Date();
+    RPT.from = rptDay(new Date(now.getFullYear(), now.getMonth(), 1));
+    RPT.to = rptDay(now);
+  }
+  function rptRows(data) {
+    if (data === null || data === undefined) return [];
+    if (Array.isArray(data)) return data.filter(function (x) { return x && typeof x === 'object'; });
+    if (typeof data !== 'object') return [];
+    var keys = ['rows', 'data', 'items', 'result', 'details', 'lines', 'records'];
+    for (var i = 0; i < keys.length; i++) {
+      if (Array.isArray(data[keys[i]])) return data[keys[i]].filter(function (x) { return x && typeof x === 'object'; });
+    }
+    var nums = Object.keys(data).filter(function (k) { return typeof data[k] === 'number'; });
+    if (nums.length) return [data];
+    return [];
+  }
+  function rptCell(v) {
+    if (v === null || v === undefined || v === '') return '<span class="mut">—</span>';
+    if (typeof v === 'number') return Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    if (typeof v === 'boolean') return v ? 'نعم' : 'لا';
+    if (typeof v === 'object') return '<span class="mut">…</span>';
+    var t = String(v);
+    if (/^\d{4}-\d{2}-\d{2}/.test(t)) return t.slice(0, 10);
+    return esc(t.length > 40 ? t.slice(0, 40) + '…' : t);
+  }
+  function showReports() {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    window.__m219cur = 'reports';
+    rptInit();
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>مركز التقارير</h2><span class="count">' + REPORTS.length + ' تقرير</span></div>' +
+      '<div class="acts"><span class="mut" style="font-size:11.5px">من</span>' +
+      '<input class="ctl" id="rptFrom" type="date" value="' + RPT.from + '" style="height:30px;width:140px">' +
+      '<span class="mut" style="font-size:11.5px">إلى</span>' +
+      '<input class="ctl" id="rptTo" type="date" value="' + RPT.to + '" style="height:30px;width:140px"></div></div>' +
+      '<div class="mcards" id="rptCards"></div>' +
+      '<div id="rptOut" style="margin-top:12px"></div>';
+
+    var cards = scr.querySelector('#rptCards');
+    var out = scr.querySelector('#rptOut');
+    var fEl = scr.querySelector('#rptFrom'), tEl = scr.querySelector('#rptTo');
+    function paintCards() {
+      cards.innerHTML = REPORTS.map(function (r) {
+        var on = RPT.active === r.k;
+        return '<button class="card mcard" data-rpt="' + r.k + '" style="text-align:start;cursor:pointer' +
+          (on ? ';border-color:#6d28d9;box-shadow:0 0 0 2px #ede9fe' : '') + '">' +
+          '<span class="chip violet">' + icon(r.icon || 'file-text', 14) + '</span>' +
+          '<b>' + r.t + '</b><span class="mut" style="font-size:11px;line-height:1.7">' + r.d + '</span></button>';
+      }).join('');
+    }
+    paintCards();
+
+    function paintOut() {
+      if (!RPT.active) {
+        out.innerHTML = '<div class="card sec"><div style="text-align:center;padding:24px 12px">' +
+          '<div style="font-size:13px;font-weight:700;margin-bottom:4px">اختار تقرير من فوق</div>' +
+          '<div class="mut" style="font-size:11.5px">التقرير بيتحسب من البيانات الحية على الفترة اللي محدّدها.</div></div></div>';
+        return;
+      }
+      var meta = REPORTS.filter(function (r) { return r.k === RPT.active; })[0];
+      if (RPT.busy) {
+        out.innerHTML = '<div class="card sec"><div style="display:flex;gap:8px;align-items:center;font-size:12px">' +
+          '<span style="width:15px;height:15px;border:2px solid #e5e7eb;border-top-color:#6d28d9;border-radius:50%;animation:m219spin .7s linear infinite"></span>' +
+          '<span>بيتحسب ' + meta.t + '…</span></div></div>';
+        return;
+      }
+      if (RPT.err) {
+        out.innerHTML = '<div class="card sec"><div style="padding:10px;border-radius:8px;background:#fff6f6;border:1px solid #e7b7b7;color:#a01b1b;font-size:12px">' +
+          'تعذّر جلب ' + meta.t + ': ' + esc(RPT.err) + '</div></div>';
+        return;
+      }
+      var rows = rptRows(RPT.data);
+      if (!rows.length) {
+        out.innerHTML = '<div class="card sec"><div style="text-align:center;padding:26px 12px">' +
+          '<div style="width:44px;height:44px;border-radius:13px;background:#f6f5fb;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px">' + icon(meta.icon || 'file-text', 20) + '</div>' +
+          '<div style="font-size:13.5px;font-weight:700;margin-bottom:4px">' + meta.t + ' — مفيش بيانات في الفترة دي</div>' +
+          '<div class="mut" style="font-size:11.5px;line-height:1.8">مفيش حركة مسجّلة بين ' + esc(RPT.from) + ' و' + esc(RPT.to) + '. جرّب توسّع الفترة من فوق.</div></div></div>';
+        return;
+      }
+      var cols = [];
+      rows.forEach(function (r) {
+        Object.keys(r).forEach(function (k) {
+          if (cols.indexOf(k) < 0 && typeof r[k] !== 'object') cols.push(k);
+        });
+      });
+      cols = cols.slice(0, 8);
+      out.innerHTML = '<div class="card sec"><div class="mut" style="font-size:11.5px;margin-bottom:8px">' + meta.t + ' — ' +
+        rows.length.toLocaleString('en-US') + ' صف</div>' +
+        '<div class="tw" style="max-height:420px;overflow:auto"><table><thead><tr>' +
+        cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        rows.slice(0, 400).map(function (r) {
+          return '<tr>' + cols.map(function (c) { return '<td>' + rptCell(r[c]) + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div>' +
+        (rows.length > 400 ? '<div class="mut" style="font-size:11px;margin-top:6px">معروض أول 400 صف من ' + rows.length.toLocaleString('en-US') + '.</div>' : '') +
+        '</div>';
+    }
+    paintOut();
+
+    async function run(k) {
+      var meta = REPORTS.filter(function (r) { return r.k === k; })[0];
+      if (!meta || RPT.busy) return;
+      RPT.active = k; RPT.busy = true; RPT.err = null; RPT.data = null;
+      paintCards(); paintOut();
+      var r = await window.__sb.rpc(meta.rpc, meta.args(RPT));
+      RPT.busy = false;
+      if (r.error) RPT.err = r.error.message; else RPT.data = r.data;
+      paintOut();
+    }
+
+    cards.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-rpt]');
+      if (!b) return;
+      run(b.getAttribute('data-rpt'));
+    });
+    fEl.addEventListener('change', function () { RPT.from = fEl.value; if (RPT.active) run(RPT.active); });
+    tEl.addEventListener('change', function () { RPT.to = tEl.value; if (RPT.active) run(RPT.active); });
+  }
+
   function showSettings() {
     var scr = document.getElementById('screen');
     if (!scr) return;
@@ -2846,6 +2989,16 @@
       openForm(window.__m219cur);
     }, true);
     window.__mods219show = show;
+    document.addEventListener('click', function (e) {
+      var nb = e.target.closest && e.target.closest('#nav button, #nav a');
+      if (!nb) return;
+      if ((nb.textContent || '').trim() !== 'التقارير') return;
+      e.preventDefault();
+      e.stopPropagation();
+      var hh = document.querySelector('header h1');
+      if (hh) hh.textContent = 'التقارير';
+      show('reports');
+    }, true);
     document.addEventListener('click', function (e) {
       var f = e.target.closest && e.target.closest('.foot > div');
       if (!f) return;
