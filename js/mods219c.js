@@ -299,6 +299,11 @@
 
 
   /* ===== ميزان المراجعة: عرض داخل نافذة ===== */
+  function fmtN(v) {
+    if (v === null || v === undefined || v === '') return '—';
+    var n = Number(v);
+    return isNaN(n) ? String(v) : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
   function showTrialBalanceBox() {
     var over = document.createElement('div');
     over.className = 'over';
@@ -314,23 +319,26 @@
       var box = over.querySelector('#tbBody');
       if (!box) return;
       if (r && r.error) { box.innerHTML = m219Err(msg(r.error)); return; }
-      var d = r && r.data ? r.data : r;
-      var ok = d && (d.balanced === true || d.ok === true);
+      var d = (r && r.data !== undefined && r.data !== null) ? r.data : r;
       var rows = (d && (d.rows || d.lines)) || [];
-      var head = '<div class="stats" style="margin-bottom:10px">' +
-        '<div class="stat"><b>' + esc(String(d && (d.totalDebit !== undefined ? d.totalDebit : d.debit) !== undefined ? (d.totalDebit !== undefined ? d.totalDebit : d.debit) : '—')) + '</b><span>إجمالي المدين</span></div>' +
-        '<div class="stat"><b>' + esc(String(d && (d.totalCredit !== undefined ? d.totalCredit : d.credit) !== undefined ? (d.totalCredit !== undefined ? d.totalCredit : d.credit) : '—')) + '</b><span>إجمالي الدائن</span></div>' +
-        '<div class="stat"><b>' + (ok ? 'متوازن' : 'غير متوازن') + '</b><span>النتيجة</span></div></div>';
-      var body = rows.length
-        ? m219Table([{ k: 'code', t: 'الحساب' }, { k: 'name', t: 'الاسم' }, { k: 'debit', t: 'مدين' }, { k: 'credit', t: 'دائن' }], rows, function (row, k) {
-            if (k === 'code') return '<span dir="ltr">' + esc(String(m219Val(row, ['code', 'account_code']) || '—')) + '</span>';
-            if (k === 'name') return esc(String(m219Val(row, ['name', 'account_name']) || '—'));
-            var v = m219Val(row, [k]);
-            return v === null || v === undefined ? '<span class="mut">—</span>' : esc(Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }));
-          })
-        : '<div class="mut" style="font-size:12px">مفيش فروق: كل الحسابات متوازنة، مفيش سطور محتاجة مراجعة.</div>';
-      box.innerHTML = head + body;
-    }).catch(function (e) { var box = over.querySelector('#tbBody'); if (box) box.innerHTML = m219Err(msg(e)); });
+      var line = rows[0] || d || {};
+      var debit = m219Val(line, ['total_debit', 'totalDebit']);
+      var credit = m219Val(line, ['total_credit', 'totalCredit']);
+      var bal = m219Val(line, ['balanced']);
+      if (bal === null || bal === undefined) bal = d && d.balanced;
+      var verdict = bal === true ? '<span class="chip green">متوازن</span>' :
+        bal === false ? '<span class="chip red">غير متوازن</span>' : '<span class="mut">غير محدد</span>';
+      box.innerHTML = '<div class="stats" style="margin-bottom:10px">' +
+        '<div class="stat"><b dir="ltr">' + esc(fmtN(debit)) + '</b><span>إجمالي المدين</span></div>' +
+        '<div class="stat"><b dir="ltr">' + esc(fmtN(credit)) + '</b><span>إجمالي الدائن</span></div>' +
+        '<div class="stat"><b>' + verdict + '</b><span>النتيجة</span></div></div>' +
+        (bal === false
+          ? '<div class="mut" style="font-size:11.5px;line-height:1.8">الفرق بين المدين والدائن لازم يتسوى بقيد يومية قبل إقفال الفترة.</div>'
+          : '<div class="mut" style="font-size:11.5px;line-height:1.8">التحقق بيقارن إجمالي المدين بإجمالي الدائن على مستوى القيود المرحّلة.</div>');
+    }).catch(function (e) {
+      var box = over.querySelector('#tbBody');
+      if (box) box.innerHTML = m219Err(msg(e));
+    });
   }
 
   /* ===== توجيه عناصر القائمة للشاشات الحقيقية ===== */
