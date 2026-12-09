@@ -13,6 +13,7 @@
   var $ = function (s) { return document.querySelector(s); };
   var txt = function (v) { return (v === null || v === undefined || v === '') ? '—' : String(v); };
   var n2 = function (v) { return '<bdi dir="ltr">' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</bdi>'; };
+  var sk = function (key, html) { return '<span data-k="' + String(key == null ? '' : key).replace(/"/g, '') + '">' + html + '</span>'; };
   var q2 = function (v) { return '<bdi dir="ltr">' + Number(v || 0).toLocaleString('en-US') + '</bdi>'; };
   var dt = function (v) {
     if (!v) return '—';
@@ -167,7 +168,7 @@
       cols: [['رقم الأمر', 180], ['المورد', 220], ['الحالة', 120], ['التاريخ', 130], ['الإجمالي', 130], ['المدفوع', 130], ['المتبقي', 130]],
       rows: function () {
         return PORD.map(function (r) {
-          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'order_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), arDate(pick(r, ['doc_date', 'order_date', 'created_at'])), egp(pick(r, ['total', 'total_net'])), egp(r.amount_paid), egp(r.remaining)];
+          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'order_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), sk(pick(r, ['doc_date', 'order_date', 'created_at']), arDate(pick(r, ['doc_date', 'order_date', 'created_at']))), egp(pick(r, ['total', 'total_net'])), egp(r.amount_paid), egp(r.remaining)];
         });
       },
       emptyHTML: function () { return '<div class="note">مفيش أوامر شراء على الحي. أمر الشراء بيتسجّل على الحي، ومنه بتتولّد إذونات الاستلام وفواتير المشتريات — أول أمر يتسجّل هيظهر هنا.</div>'; }
@@ -183,7 +184,7 @@
       cols: [['رقم الإذن', 180], ['المورد', 220], ['الحالة', 120], ['المستودع', 150], ['التاريخ', 130], ['الكمية', 110], ['الإجمالي', 130]],
       rows: function () {
         return PRCP.map(function (r) {
-          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'receipt_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), txt(pick(r, ['warehouse_name', 'warehouse'])), arDate(pick(r, ['doc_date', 'receipt_date', 'created_at'])), q2(pick(r, ['total_qty', 'qty'])), egp(r.total_base)];
+          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'receipt_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), txt(pick(r, ['warehouse_name', 'warehouse'])), sk(pick(r, ['doc_date', 'receipt_date', 'created_at']), arDate(pick(r, ['doc_date', 'receipt_date', 'created_at']))), q2(pick(r, ['total_qty', 'qty'])), egp(r.total_base)];
         });
       },
       emptyHTML: function () { return '<div class="note">مفيش إذونات استلام على الحي. الإذن بيتعمل بعد أمر الشراء وبيزيد مخزون المستودع — أول إذن يتسجّل هيظهر هنا.</div>'; }
@@ -200,7 +201,7 @@
       cols: [['رقم الفاتورة', 180], ['المورد', 220], ['الحالة', 120], ['التاريخ', 130], ['قبل الضريبة', 130], ['الضريبة', 110], ['الصافي', 130]],
       rows: function () {
         return PINV.map(function (r) {
-          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'invoice_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), arDate(pick(r, ['doc_date', 'invoice_date', 'created_at'])), egp(r.total_base), egp(r.total_tax), egp(r.total_net)];
+          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'invoice_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), sk(pick(r, ['doc_date', 'invoice_date', 'created_at']), arDate(pick(r, ['doc_date', 'invoice_date', 'created_at']))), egp(r.total_base), egp(r.total_tax), egp(r.total_net)];
         });
       },
       emptyHTML: function () { return '<div class="note">مفيش فواتير مشتريات على الحي. الفاتورة بتتسجّل بعد الاستلام وبتظهر هنا أول ما تتعمل.</div>'; }
@@ -312,7 +313,7 @@
     if (!g('v-date')) miss.push('التاريخ');
     if (miss.length) { if (out) { out.style.color = '#a12626'; out.textContent = missTxt(miss); } return; }
     if (out) { out.style.color = '#667085'; out.textContent = 'جاري الحفظ...'; }
-    var args = { p_amount: amount, p_treasury_account_id: treas, p_payment_method: g('v-method'), p_entry_date: g('v-date') || localToday(), p_notes: g('v-notes') };
+    var args = { p_amount: amount, p_treasury_account_id: treas, p_payment_method: g('v-method'), p_entry_date: g('v-date'), p_notes: g('v-notes') };
     if (type === 'receipt') { args.p_customer_name = g('v-party'); args.p_customer_phone = g('v-phone'); args.p_offset_account = acc; }
     else { args.p_supplier_name = g('v-party'); args.p_expense_account = acc; }
     var fn = type === 'receipt' ? 'rpc_receipt_voucher' : 'rpc_payment_voucher';
@@ -438,7 +439,7 @@
       cols: [['رقم القيد', 170], ['النوع', 110], ['التاريخ', 120], ['رقم المرجع', 130], ['إجمالي المدين', 130], ['إجمالي الدائن', 130], ['البيان', 190], ['الحالة', 100]],
       rows: function () {
         return JRN.map(function (r) {
-          return ['<bdi dir="ltr">' + txt(r.number) + '</bdi>', txt(r.source), arDate(r.date), '<bdi dir="ltr">' + txt(r.reference) + '</bdi>', n2(r.totalDebit), n2(r.totalCredit), txt(r.description), stBadge(jst(r))];
+          return ['<bdi dir="ltr">' + txt(r.number) + '</bdi>', txt(r.source), sk(r.date, arDate(r.date)), '<bdi dir="ltr">' + txt(r.reference) + '</bdi>', n2(r.totalDebit), n2(r.totalCredit), txt(r.description), stBadge(jst(r))];
         });
       },
       emptyHTML: function () { return '<div class="note">مفيش قيود يومية على الحي. القيود بتتولد من المستندات أو من قيد يدوي.</div>'; }
@@ -624,7 +625,7 @@
     if (le) { lineMsg('mr-out', le); return; }
     b.disabled = true; lineMsg('mr-out', 'جاري الحفظ...', true);
     window.__sb.rpc('rpc_material_request_save', {
-      p_date: (document.getElementById('mr-date') || {}).value || localToday(),
+      p_date: (document.getElementById('mr-date') || {}).value,
       p_warehouse_id: wh, p_status: 'مسودة',
       p_notes: (document.getElementById('mr-notes') || {}).value || '', p_lines: lines
     }).then(function (r) {
@@ -647,7 +648,7 @@
     b.disabled = true; lineMsg('rl-out', 'جاري الترحيل...', true);
     window.__sb.rpc('rpc_rep_load_create', {
       p_rep_id: rep, p_warehouse_id: wh, p_lines: lines,
-      p_load_date: (document.getElementById('rl-date') || {}).value || localToday(),
+      p_load_date: (document.getElementById('rl-date') || {}).value,
       p_notes: (document.getElementById('rl-notes') || {}).value || ''
     }).then(function (r) {
       b.disabled = false;
@@ -667,7 +668,7 @@
     b.disabled = true; lineMsg('cs-out', 'جاري الحفظ...', true);
     window.__sb.rpc('rpc_rep_custody_settle', {
       p_rep_id: rep, p_lines: lines,
-      p_settle_date: (document.getElementById('cs-date') || {}).value || localToday(),
+      p_settle_date: (document.getElementById('cs-date') || {}).value,
       p_notes: (document.getElementById('cs-notes') || {}).value || ''
     }).then(function (r) {
       b.disabled = false;
@@ -688,7 +689,7 @@
       cols: [['رقم المستند', 160], ['المستودع', 170], ['الحالة', 110], ['التاريخ', 140]],
       rows: function () {
         return STK.map(function (r) {
-          return ['<bdi dir="ltr">' + txt(r.doc_no || r.id) + '</bdi>', txt(r.warehouse_name), udoc(r.status), arDate(r.created_at || r.started_at)];
+          return ['<bdi dir="ltr">' + txt(r.doc_no || r.id) + '</bdi>', txt(r.warehouse_name), udoc(r.status), sk(r.created_at || r.started_at, arDate(r.created_at || r.started_at))];
         });
       },
       emptyHTML: function () { return '<div class="note">مفيش عمليات جرد على الحي. الجرد بيتفتح على مستودع واحد، ولسه مفيش عملية مفتوحة — أول عملية تتفتح هتظهر هنا.</div>'; }
@@ -789,7 +790,7 @@
       cols: [['رقم الطلب', 150], ['التاريخ', 130], ['المخزن', 170], ['الحالة', 110], ['عدد السطور', 110], ['إجمالي الكمية', 120], ['ملاحظات', 180]],
       rows: function () {
         return MREQ.map(function (r) {
-          return ['<bdi dir="ltr">' + txt(pick(r, ['requestNo', 'request_no', 'doc_no', 'number', 'id'])) + '</bdi>', arDate(pick(r, ['requestDate', 'date', 'created_at'])), txt(pick(r, ['warehouseName', 'warehouse_name', 'warehouse'])), udoc(pick(r, ['status'])), q2(pick(r, ['linesCount', 'lines_count'])), q2(pick(r, ['totalQty', 'total_qty'])), txt(pick(r, ['notes']))];
+          return ['<bdi dir="ltr">' + txt(pick(r, ['requestNo', 'request_no', 'doc_no', 'number', 'id'])) + '</bdi>', sk(pick(r, ['requestDate', 'date', 'created_at']), arDate(pick(r, ['requestDate', 'date', 'created_at']))), txt(pick(r, ['warehouseName', 'warehouse_name', 'warehouse'])), udoc(pick(r, ['status'])), q2(pick(r, ['linesCount', 'lines_count'])), q2(pick(r, ['totalQty', 'total_qty'])), txt(pick(r, ['notes']))];
         });
       },
       emptyHTML: function () { return '<div class="note">مفيش طلبات مواد على الحي. أول طلب بيتعمل من زر «طلب مواد جديد».</div>'; }
@@ -842,7 +843,7 @@
       cols: [['المندوب', 180], ['الكمية المحمّلة', 130], ['المسوّاة', 120], ['المتبقية', 120], ['قيمة المتبقي', 140], ['آخر تحميل', 140]],
       rows: function () {
         return RCROWS.map(function (r) {
-          return [txt(pick(r, ['repName', 'rep_name', 'name'])), q2(pick(r, ['qtyLoaded', 'qty_loaded'])), q2(pick(r, ['qtySettled', 'qty_settled'])), q2(pick(r, ['qtyRemaining', 'qty_remaining'])), n2(pick(r, ['valueRemaining', 'value_remaining'])), arDate(pick(r, ['lastLoadDate', 'last_load_date', 'loadDate']))];
+          return [txt(pick(r, ['repName', 'rep_name', 'name'])), q2(pick(r, ['qtyLoaded', 'qty_loaded'])), q2(pick(r, ['qtySettled', 'qty_settled'])), q2(pick(r, ['qtyRemaining', 'qty_remaining'])), n2(pick(r, ['valueRemaining', 'value_remaining'])), sk(pick(r, ['lastLoadDate', 'last_load_date', 'loadDate']), arDate(pick(r, ['lastLoadDate', 'last_load_date', 'loadDate'])))];
         });
       },
       emptyHTML: function () { return '<div class="note">مفيش عهد مفتوحة على المناديب دلوقتي. العهدة بتتفتح لما تعمل تحميل مخزون على مندوب من شاشة «تحميل المندوب».</div>'; }
@@ -912,8 +913,9 @@
       var miss = [];
       if (!code) miss.push('كود الصنف');
       if (!qty) miss.push('الكمية'); else if (!(Number(qty) > 0)) miss.push('الكمية (لازم أكبر من صفر)');
+      if (!($('#iss-date') || {}).value) miss.push('تاريخ الإذن');
       if (miss.length) { out('iss-out', '<span style="color:#a12626">' + missTxt(miss) + '</span>'); return; }
-      rpc('rpc_stock_issue', { p_variant_code: code.trim(), p_qty: Number(qty), p_entry_date: ($('#iss-date') || {}).value || localToday(), p_note: note || '' }, 'إذن صرف').then(function (d) {
+      rpc('rpc_stock_issue', { p_variant_code: code.trim(), p_qty: Number(qty), p_entry_date: ($('#iss-date') || {}).value, p_note: note || '' }, 'إذن صرف').then(function (d) {
         if (!d) { out('iss-out', '<span style="color:#a12626">' + (FAILS.length ? FAILS[FAILS.length - 1].msg : 'فشل') + '</span>'); failPanel(); return; }
         out('iss-out', '<span style="color:#1c7c3c">تم الترحيل: ' + txt(d.code || d.ref) + '</span>');
       });
@@ -923,8 +925,9 @@
       var miss = [];
       if (!code) miss.push('كود الصنف');
       if (!qty) miss.push('الكمية'); else if (!(Number(qty) > 0)) miss.push('الكمية (لازم أكبر من صفر)');
+      if (!($('#rec-date') || {}).value) miss.push('تاريخ الإذن');
       if (miss.length) { out('rec-out', '<span style="color:#a12626">' + missTxt(miss) + '</span>'); return; }
-      rpc('rpc_stock_receipt', { p_variant_code: code.trim(), p_qty: Number(qty), p_rate: Number(rate || 0), p_entry_date: ($('#rec-date') || {}).value || localToday(), p_note: note || '' }, 'إذن استلام').then(function (d) {
+      rpc('rpc_stock_receipt', { p_variant_code: code.trim(), p_qty: Number(qty), p_rate: Number(rate || 0), p_entry_date: ($('#rec-date') || {}).value, p_note: note || '' }, 'إذن استلام').then(function (d) {
         if (!d) { out('rec-out', '<span style="color:#a12626">' + (FAILS.length ? FAILS[FAILS.length - 1].msg : 'فشل') + '</span>'); failPanel(); return; }
         out('rec-out', '<span style="color:#1c7c3c">تم الترحيل: ' + txt(d.code || d.ref) + '</span>');
       });
@@ -1000,7 +1003,7 @@
       zero();
       if (!d) return;
       var c = d.counts || {}, sa = d.sales || {};
-      DATA.fin = { sales: num(sa.total), cogs: num(sa.cogs), opex: num(d.expenses) };
+      DATA.fin = { sales: num(sa.total), cogs: num(sa.cogs), opex: num(d.expenses), gross: (sa.gross_profit != null ? num(sa.gross_profit) : null), net: (d.net_profit != null ? num(d.net_profit) : null) };
       DATA.counts = {
         customers: num(c.customers), suppliers: num(c.suppliers),
         items: num(c.variants || c.products), draftSales: num(c.draft_sales),
@@ -1053,7 +1056,8 @@
   /* الأرقام المحسوبة في ملف سيف تُحسب مرة واحدة عند البناء، فنعيد ضبطها بعد كل رسم */
   function patchFin() {
     var f = DATA.fin || {}, sales = Number(f.sales) || 0, cogs = Number(f.cogs) || 0, opex = Number(f.opex) || 0;
-    var gross = sales - cogs, net = gross - opex;
+    var gross = (f.gross != null && !isNaN(Number(f.gross))) ? Number(f.gross) : (sales - cogs);
+    var net = (f.net != null && !isNaN(Number(f.net))) ? Number(f.net) : (gross - opex);
     var fm = (window.money || function (v) { return (Number(v) || 0).toFixed(2) + ' ج.م'; });
     Array.prototype.forEach.call(document.querySelectorAll('.card.fin'), function (c) {
       var t = ((c.querySelector('.top span') || {}).textContent || '');
@@ -1244,12 +1248,16 @@
         var n = Number(t.replace(/,/g, '').replace(/\s*ج\.م$/, ''));
         return isNaN(n) ? null : n;
       };
+      var sortKey = function (html) {
+        var m = /data-k="([^"]*)"/.exec(String(html));
+        return m ? m[1] : plain(html);
+      };
       window.visibleRows = function () {
         var rows = L.rows.map(function (cells, id) { return { cells: cells, id: id }; });
         if (L.q) rows = rows.filter(function (x) { return x.cells.some(function (c) { return plain(c).indexOf(L.q) >= 0; }); });
         if (L.pill) rows = rows.filter(function (x) { return (L.d.pillCol != null && plain(x.cells[L.d.pillCol]) === L.pill) || (L.pill === 'نقطة بيع' && plain(x.cells[3]) === L.pill); });
         if (L.sort != null) rows.sort(function (a, b) {
-          var x = plain(a.cells[L.sort]), y = plain(b.cells[L.sort]);
+          var x = sortKey(a.cells[L.sort]), y = sortKey(b.cells[L.sort]);
           var nx = cellNum(x), ny = cellNum(y);
           if (nx != null && ny != null) return (nx - ny) * L.dir;
           return x.localeCompare(y, 'ar', { numeric: true }) * L.dir;
