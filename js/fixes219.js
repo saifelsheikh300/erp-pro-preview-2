@@ -81,8 +81,11 @@
       if (!h2 || (h2.textContent || '') !== title) return;
       var box = scr.querySelector('.stats');
       if (!box) return;
-      var dashes = (box.innerText.match(/—/g) || []).length;
-      if (dashes < 3) return;
+      var kids = box.children, allDash = kids.length > 0;
+      for (var i = 0; i < kids.length; i++) {
+        if ((kids[i].innerText || '').indexOf('—') < 0) { allDash = false; break; }
+      }
+      if (!allDash) return;
       var note = document.createElement('div');
       note.className = 'note';
       note.style.marginTop = '10px';
