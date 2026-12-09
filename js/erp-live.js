@@ -166,7 +166,7 @@
       cols: [['رقم الأمر', 180], ['المورد', 220], ['الحالة', 120], ['التاريخ', 130], ['الإجمالي', 130], ['المدفوع', 130], ['المتبقي', 130]],
       rows: function () {
         return PORD.map(function (r) {
-          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'order_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), dt(pick(r, ['doc_date', 'order_date', 'created_at'])), egp(pick(r, ['total', 'total_net'])), egp(r.amount_paid), egp(r.remaining)];
+          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'order_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), arDate(pick(r, ['doc_date', 'order_date', 'created_at'])), egp(pick(r, ['total', 'total_net'])), egp(r.amount_paid), egp(r.remaining)];
         });
       },
       emptyHTML: function () { return '<div class="note">مفيش أوامر شراء على الحي. الشاشة بتعرض الأوامر أول ما تتسجّل على الحي.</div>'; }
@@ -182,7 +182,7 @@
       cols: [['رقم الإذن', 180], ['المورد', 220], ['الحالة', 120], ['المستودع', 150], ['التاريخ', 130], ['الكمية', 110], ['الإجمالي', 130]],
       rows: function () {
         return PRCP.map(function (r) {
-          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'receipt_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), txt(pick(r, ['warehouse_name', 'warehouse'])), dt(pick(r, ['doc_date', 'receipt_date', 'created_at'])), q2(pick(r, ['total_qty', 'qty'])), egp(r.total_base)];
+          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'receipt_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), txt(pick(r, ['warehouse_name', 'warehouse'])), arDate(pick(r, ['doc_date', 'receipt_date', 'created_at'])), q2(pick(r, ['total_qty', 'qty'])), egp(r.total_base)];
         });
       },
       emptyHTML: function () { return '<div class="note">مفيش إذونات استلام على الحي. الشاشة بتعرض الإذونات أول ما تتسجّل على الحي.</div>'; }
@@ -199,7 +199,7 @@
       cols: [['رقم الفاتورة', 180], ['المورد', 220], ['الحالة', 120], ['التاريخ', 130], ['قبل الضريبة', 130], ['الضريبة', 110], ['الصافي', 130]],
       rows: function () {
         return PINV.map(function (r) {
-          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'invoice_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), dt(pick(r, ['doc_date', 'invoice_date', 'created_at'])), egp(r.total_base), egp(r.total_tax), egp(r.total_net)];
+          return ['<bdi dir="ltr">' + txt(pick(r, ['doc_no', 'invoice_no', 'number', 'id'])) + '</bdi>', txt(pick(r, ['supplier_name', 'supplier'])), udoc(pick(r, ['doc_status', 'status'])), arDate(pick(r, ['doc_date', 'invoice_date', 'created_at'])), egp(r.total_base), egp(r.total_tax), egp(r.total_net)];
         });
       },
       emptyHTML: function () { return '<div class="note">مفيش فواتير مشتريات على الحي. الشاشة بتعرض الفواتير أول ما تتسجّل على الحي.</div>'; }
@@ -230,7 +230,7 @@
         var pill = function (k, t) { return '<button data-mzs="' + k + '" class="' + (MZS === k ? 'on' : '') + '">' + t + '</button>'; };
         var body = rows.length ? '<table><thead><tr><th></th><th>رقم السند</th><th>الطرف</th><th>النوع</th><th>وسيلة الدفع</th><th>الحالة</th><th>التاريخ</th><th>المبلغ</th></tr></thead><tbody>' +
           rows.map(function (r) {
-            return '<tr><td style="width:34px"><input type="checkbox" aria-label="تحديد"></td><td><bdi dir="ltr">' + txt(r.voucherNo || r.id) + '</bdi></td><td>' + txt(r.partyName) + '</td><td>' + vType(r) + '</td><td>' + txt(r.paymentMethod) + '</td><td>' + udoc(r.status) + '</td><td>' + dt(r.entryDate) + '</td><td>' + n2(r.amount) + ' ج.م</td></tr>';
+            return '<tr><td style="width:34px"><input type="checkbox" aria-label="تحديد"></td><td><bdi dir="ltr">' + txt(r.voucherNo || r.id) + '</bdi></td><td>' + txt(r.partyName) + '</td><td>' + vType(r) + '</td><td>' + txt(r.paymentMethod) + '</td><td>' + udoc(r.status) + '</td><td>' + arDate(r.entryDate) + '</td><td>' + n2(r.amount) + ' ج.م</td></tr>';
           }).join('') + '</tbody></table>' +
           '<div class="mz-foot">عرض ' + (rows.length ? '1-' + rows.length : '0') + ' من ' + VOUCH.length + '</div>'
           : '<div class="mz-empty">مفيش سندات ' + (MZS ? MZS : 'قبض أو صرف') + ' مسجّلة على الحي. السند بيتعمل من زرار «سند جديد» بعد ما تدوس عليه بنفسك.</div>';
@@ -350,7 +350,8 @@
       html: function () {
         var rows = (TB && TB.rows) || [];
         var from = TBF || tbMonthStart(), to = TBT || tbToday();
-        var s = function (k) { return rows.reduce(function (a, r) { return a + Number(r[k] || 0); }, 0); };
+        var TT = (TB && TB.totals) || {};
+        var s = function (k) { return TT[k] != null ? Number(TT[k] || 0) : rows.reduce(function (a, r) { return a + Number(r[k] || 0); }, 0); };
         var body = rows.length ? '<table><thead><tr><th>الحساب</th><th>افتتاحي مدين</th><th>افتتاحي دائن</th><th>مدين</th><th>دائن</th><th>ختامي مدين</th><th>ختامي دائن</th></tr></thead><tbody>' +
           rows.map(function (r) {
             return '<tr><td><bdi dir="ltr">' + txt(r.accountCode) + '</bdi> — ' + txt(r.accountName) + '</td><td>' + n2(r.prevDebit) + '</td><td>' + n2(r.prevCredit) + '</td><td>' + n2(r.periodDebit) + '</td><td>' + n2(r.periodCredit) + '</td><td>' + n2(r.finalDebit) + '</td><td>' + n2(r.finalCredit) + '</td></tr>';
@@ -359,7 +360,8 @@
           '</tbody></table>'
           : '<div class="mz-empty">مفيش حركة على الحسابات في الفترة دي. غيّر التاريخ واضغط «عرض التقرير».</div>';
         return '<div class="mz">' +
-          '<div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>ميزان المراجعة</h2><span class="mz-count">' + q2(rows.length) + '</span></div></div>' +
+          '<div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>ميزان المراجعة</h2><span class="mz-count">' + q2(rows.length) + '</span>' +
+          (rows.length ? '<span class="mz-count" style="background:' + (TB && TB.balanced ? 'var(--green)' : 'var(--red)') + ';color:#fff">' + (TB && TB.balanced ? 'متوازن' : 'غير متوازن') + '</span>' : '') + '</div></div>' +
           '<div class="mz-card" style="margin-bottom:16px"><div class="cols" style="--n:3">' +
           field('من تاريخ', '<input class="ctl" id="tb-from" type="date" dir="ltr" value="' + from + '">') +
           field('إلى تاريخ', '<input class="ctl" id="tb-to" type="date" dir="ltr" value="' + to + '">') +
@@ -391,22 +393,103 @@
     });
   }
   function buildJrn() {
+    var cnt = function (name) {
+      return JRN.filter(function (r) { return jst(r) === name; }).length;
+    };
     LISTS['journal-entries'] = {
-      t: 'قيود اليومية', sec: 'المحاسبة', add: 'ميزان المراجعة', addTo: 'trial-balance',
+      t: 'قيود اليومية', sec: 'المحاسبة', add: 'قيد يومية جديد', date: 1,
+      pills: ['مسودة', 'معتمد', 'ملغي'], pillCol: 7,
       stats: [
         ['banknote', 'violet', n2(JRNT.debit_total) + ' ج.م', 'إجمالي المدين'],
-        ['circle-dollar-sign', 'blue', n2(JRNT.credit_total) + ' ج.م', 'إجمالي الدائن'],
-        ['layout-list', 'green', q2(JRNT.journals != null ? JRNT.journals : JRN.length), 'عدد القيود']
+        ['file-text', 'blue', q2(cnt('مسودة')), 'مسودة'],
+        ['circle-check', 'green', q2(cnt('معتمد')), 'معتمد'],
+        ['circle-x', '', q2(cnt('ملغي')), 'ملغي']
       ],
-      cols: [['رقم القيد', 170], ['النوع', 110], ['التاريخ', 120], ['رقم المرجع', 170], ['عدد السطور', 110], ['مدين', 130], ['دائن', 130], ['البيان', 200]],
+      cols: [['رقم القيد', 170], ['النوع', 110], ['التاريخ', 120], ['رقم المرجع', 130], ['إجمالي المدين', 130], ['إجمالي الدائن', 130], ['البيان', 190], ['الحالة', 100]],
       rows: function () {
         return JRN.map(function (r) {
-          return ['<bdi dir="ltr">' + txt(r.number) + '</bdi>', txt(r.source), dt(r.date), '<bdi dir="ltr">' + txt(r.reference) + '</bdi>', q2(r.linesCount), n2(r.totalDebit), n2(r.totalCredit), txt(r.description)];
+          return ['<bdi dir="ltr">' + txt(r.number) + '</bdi>', txt(r.source), arDate(r.date), '<bdi dir="ltr">' + txt(r.reference) + '</bdi>', n2(r.totalDebit), n2(r.totalCredit), txt(r.description), stBadge(jst(r))];
         });
       },
       emptyHTML: function () { return '<div class="note">مفيش قيود يومية على الحي. القيود بتتولد من المستندات أو من قيد يدوي.</div>'; }
     };
   }
+  document.addEventListener('click', function (e) {
+    var ex = e.target.closest && e.target.closest('[data-jrn-export]');
+    var rf = e.target.closest && e.target.closest('[data-jrn-refresh]');
+    if (ex) {
+      var head = ['رقم القيد', 'النوع', 'التاريخ', 'رقم المرجع', 'مدين', 'دائن', 'البيان', 'الحالة'];
+      var lines = [head.join(',')].concat(JRN.map(function (r) {
+        return ['"' + String(r.number || '') + '"', '"' + String(r.source || '') + '"', arDate(r.date), '"' + String(r.reference || '') + '"', Number(r.totalDebit || 0), Number(r.totalCredit || 0), '"' + String(r.description || '').replace(/"/g, '""') + '"', '"' + jst(r) + '"'].join(',');
+      }));
+      var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'journal-entries.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('تم تصدير ' + q2(JRN.length) + ' قيد');
+      return;
+    }
+    if (rf) {
+      rf.disabled = true;
+      loadJrn().then(function () { rf.disabled = false; try { openRoute('journal-entries'); } catch (err) {} toast('تم التحديث'); });
+    }
+  });
+
+  /* ---------- قائمة الدخل ---------- */
+  var IS = null, ISF = '', IST = '';
+  function isLoad(f, t) {
+    ISF = f; IST = t;
+    return rpc('rpc_income_statement', { p_start: f, p_end: t }, 'قائمة الدخل').then(function (d) { IS = d || null; });
+  }
+  function buildIs() {
+    PAGES['income-statement'] = {
+      t: 'قائمة الدخل', sec: 'التقارير', up: 'journal-entries',
+      html: function () {
+        var d = IS || {};
+        var n = function (k) { var v = Number(d[k] || 0); return v; };
+        var from = ISF || tbMonthStart(), to = IST || tbToday();
+        var zero = !n('totalRevenue') && !n('totalExpenses') && !n('totalSales');
+        var line = function (label, val, cls, sign) {
+          var v = n(val);
+          var shown = sign === 'minus' && v ? -v : v;
+          return '<tr class="' + (cls || '') + '"><td>' + label + '</td><td>' + n2(shown) + '</td></tr>';
+        };
+        var body = '<table><thead><tr><th>البيان</th><th style="width:200px">الفترة</th></tr></thead><tbody>' +
+          line('إجمالي المبيعات', 'totalSales') +
+          line('تكلفة المبيعات', 'cogs', '', 'minus') +
+          line('تسويات المخزون', 'inventoryAdjustments', '', 'minus') +
+          line('مجمل الربح', 'grossProfit', 'tb-tot') +
+          line('المصروفات التشغيلية', 'operatingExpenses', '', 'minus') +
+          line('إيرادات أخرى', 'otherRevenue') +
+          line('إجمالي الإيرادات', 'totalRevenue', 'tb-tot') +
+          line('إجمالي المصروفات', 'totalExpenses', 'tb-tot') +
+          line('صافي الربح قبل الضريبة', 'netProfitBeforeTax', 'tb-tot') +
+          (d.taxEnabled ? line('الضريبة', 'tax', '', 'minus') : '') +
+          '<tr class="tb-tot"><td><b>صافي الربح بعد الضريبة</b></td><td><b>' + n2(n('netProfitAfterTax')) + '</b></td></tr>' +
+          '</tbody></table>';
+        var profit = n('netProfitAfterTax');
+        return '<div class="mz">' +
+          '<div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>قائمة الدخل</h2></div></div>' +
+          '<div class="mz-card" style="margin-bottom:16px"><div class="cols" style="--n:3">' +
+          field('من تاريخ', '<input class="ctl" id="is-from" type="date" dir="ltr" value="' + from + '">') +
+          field('إلى تاريخ', '<input class="ctl" id="is-to" type="date" dir="ltr" value="' + to + '">') +
+          '<div style="display:flex;align-items:flex-end">' + btn('عرض التقرير', 'search', 'p', 'data-is="1"') + '</div>' +
+          '</div></div>' +
+          '<div class="mz-kpis">' +
+          '<div class="mz-kpi"><span>إجمالي الإيرادات</span><b>' + n2(n('totalRevenue')) + ' ج.م</b></div>' +
+          '<div class="mz-kpi"><span>إجمالي المصروفات</span><b style="color:var(--red)">' + n2(n('totalExpenses')) + ' ج.م</b></div>' +
+          '<div class="mz-kpi"><span>صافي الربح</span><b style="color:' + (profit < 0 ? 'var(--red)' : 'var(--green)') + '">' + n2(profit) + ' ج.م</b></div>' +
+          '</div>' +
+          '<div class="mz-card">' + body + (zero ? '<div class="note" style="margin-top:12px">مفيش حركة على الفترة دي. غيّر التاريخ واضغط «عرض التقرير».</div>' : '') + '</div></div>';
+      }
+    };
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-is]');
+    if (!b) return;
+    var f = (document.getElementById('is-from') || {}).value, t = (document.getElementById('is-to') || {}).value;
+    b.disabled = true;
+    isLoad(f || tbMonthStart(), t || tbToday()).then(function () { b.disabled = false; try { openRoute('income-statement'); } catch (err) {} });
+  });
 
   /* ---------- الشاشات ---------- */
   var STK = [], SER = [], REORDER = [], BATCH = null;
@@ -419,7 +502,7 @@
       cols: [['رقم المستند', 160], ['المستودع', 170], ['الحالة', 110], ['التاريخ', 140]],
       rows: function () {
         return STK.map(function (r) {
-          return ['<bdi dir="ltr">' + txt(r.doc_no || r.id) + '</bdi>', txt(r.warehouse_name), udoc(r.status), dt(r.created_at || r.started_at)];
+          return ['<bdi dir="ltr">' + txt(r.doc_no || r.id) + '</bdi>', txt(r.warehouse_name), udoc(r.status), arDate(r.created_at || r.started_at)];
         });
       },
       emptyHTML: function () { return '<div class="note">مفيش عمليات جرد على الحي. أول جرد بيتفتح من زر «جرد جديد».</div>'; }
@@ -475,7 +558,7 @@
           '<div style="display:flex;align-items:flex-end">' + btn('بحث', 'search', 'p', 'data-xl="batch"') + '</div></div></div>' +
           '<div class="card sec">' + (rows.length ?
             '<div class="tw"><table style="min-width:620px"><thead><tr><th>الصنف</th><th>المستودع</th><th>تاريخ الاستلام</th><th>الكمية</th><th>المتبقي</th><th>التكلفة</th></tr></thead><tbody>' +
-            rows.map(function (r) { return '<tr><td class="k">' + txt(r.product) + '</td><td>' + txt(r.warehouse) + '</td><td>' + dt(r.received_at) + '</td><td>' + q2(r.quantity_original) + '</td><td>' + q2(r.quantity_remaining) + '</td><td>' + n2(r.unit_cost) + '</td></tr>'; }).join('') +
+            rows.map(function (r) { return '<tr><td class="k">' + txt(r.product) + '</td><td>' + txt(r.warehouse) + '</td><td>' + arDate(r.received_at) + '</td><td>' + q2(r.quantity_original) + '</td><td>' + q2(r.quantity_remaining) + '</td><td>' + n2(r.unit_cost) + '</td></tr>'; }).join('') +
             '</tbody></table></div>'
             : '<div class="note">اكتب كود صنف فوق عشان تشوف تشغيلاته.</div>') + '</div>';
       }
@@ -700,12 +783,79 @@
     var nb = document.querySelector('.card.net b');
     if (nb) { nb.textContent = fm(net); nb.style.color = net < 0 ? 'var(--red)' : 'var(--green)'; }
   }
+  /* ---------- التاريخ: عرض عربي + إدخال نصي dd/mm/yyyy ---------- */
+  var AR_M = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function arDate(v) {
+    if (v == null || v === '') return '';
+    var x = String(v).trim();
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(x);
+    if (m) return Number(m[3]) + ' ' + AR_M[Number(m[2]) - 1] + ' ' + m[1];
+    m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(x);
+    if (m) return Number(m[1]) + ' ' + AR_M[Number(m[2]) - 1] + ' ' + m[3];
+    return txt(x);
+  }
+  function jst(r) { return String((r && (r.status || r.docStatus || r.documentStatus || r.state)) || '').trim(); }
+  function stBadge(v) {
+    if (!v) return '<span class="mut">—</span>';
+    try { if (typeof st === 'function') return st(v); } catch (e) {}
+    return '<span class="tag2 blue">' + txt(v) + '</span>';
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function isoToDmy(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function dmyToIso(s) {
+    s = String(s || '').trim().replace(/[.\-\s]+/g, '/');
+    var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+    if (!m) return '';
+    var d = +m[1], mo = +m[2], y = +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    var t = new Date(y, mo - 1, d);
+    if (t.getFullYear() !== y || t.getMonth() !== mo - 1 || t.getDate() !== d) return '';
+    return y + '-' + pad2(mo) + '-' + pad2(d);
+  }
+  function convertDates(root) {
+    [].forEach.call((root || document).querySelectorAll('input[type="date"]:not([data-mzd])'), function (inp) {
+      inp.setAttribute('data-mzd', '1');
+      var t = document.createElement('input');
+      t.type = 'text'; t.dir = 'ltr'; t.autocomplete = 'off';
+      t.className = (inp.className || 'ctl') + ' mzd-txt';
+      t.placeholder = 'dd/mm/yyyy';
+      t.setAttribute('inputmode', 'numeric');
+      t.value = isoToDmy(inp.value);
+      if (inp.id) t.id = inp.id + '-txt';
+      inp.style.display = 'none'; inp.tabIndex = -1;
+      inp.parentNode.insertBefore(t, inp.nextSibling);
+      t.addEventListener('input', function () {
+        var iso = dmyToIso(t.value);
+        if (iso) { inp.value = iso; inp.dispatchEvent(new Event('change', { bubbles: true })); }
+      });
+      t.addEventListener('blur', function () {
+        var iso = dmyToIso(t.value);
+        if (iso) { inp.value = iso; t.value = isoToDmy(iso); }
+        else { t.value = isoToDmy(inp.value); }
+      });
+    });
+  }
+  function watchDates() {
+    try { convertDates(document); } catch (e) {}
+    var host = document.getElementById('screen') || document.body;
+    if (!host || host.__mzdObs) return;
+    var tmr = null;
+    var mo = new MutationObserver(function () { clearTimeout(tmr); tmr = setTimeout(function () { try { convertDates(document); } catch (e) {} }, 40); });
+    mo.observe(host, { childList: true, subtree: true });
+    host.__mzdObs = mo;
+  }
+
+  /* ---------- قائمة التقارير في السايدبار ---------- */
+  function wireReports() {
+    try { if (typeof ROUTES2 !== 'undefined') ROUTES2['التقارير'] = { 'ميزان المراجعة': 'trial-balance', 'قائمة الدخل': 'income-statement' }; } catch (e) {}
+  }
+
   function wrapShow() {
     if (typeof window.show !== 'function' || window.show.__wrapped) return;
     var orig = window.show;
     window.show = function () {
       var r = orig.apply(this, arguments);
-      setTimeout(function () { try { patchFin(); markEmptyCharts(); } catch (e) {} }, 30);
+      setTimeout(function () { try { patchFin(); markEmptyCharts(); } catch (e) {} try { watchDates(); } catch (e) {} }, 30);
       return r;
     };
     window.show.__wrapped = true;
@@ -779,12 +929,12 @@
     sb.auth.getSession().then(function (s) {
       if (!s.data || !s.data.session) { gate(); return; }
       if (started) return; started = true;
-      buildScreens(); buildBuy(); buildFin(); buildCash(); buildJrn(); buildVoucherForm(); buildTb(); wireRoutes();
+      buildScreens(); buildBuy(); buildFin(); buildCash(); buildJrn(); buildVoucherForm(); buildTb(); buildIs(); wireReports(); wireRoutes();
       Promise.resolve().then(loadUser).then(hydrateHome).then(loadPurch).then(loadFin).then(loadCash).then(loadJrn).then(function () { return tbLoad(tbMonthStart(), tbToday()); }).then(function () {
         try { if (typeof show === 'function') show(typeof current === 'string' ? current : 'overview'); } catch (e) { console.warn('home rerender', e); }
         paintUser();
         try { if (typeof draw === 'function') draw(); } catch (e) {}
-        try { buildBuy(); buildFin(); buildCash(); buildJrn(); buildTb(); } catch (e) {}
+        try { buildBuy(); buildFin(); buildCash(); buildJrn(); buildTb(); buildIs(); } catch (e) {}
         markEmptyCharts();
         patchFin();
         failPanel();
@@ -796,6 +946,7 @@
   function init() {
     try { wrapOpen(); } catch (e) {}
     try { wrapShow(); } catch (e) { console.warn('openRoute wrap failed', e); }
+    try { watchDates(); } catch (e) {}
     boot();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
