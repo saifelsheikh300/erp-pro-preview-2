@@ -66,10 +66,11 @@
   }
 
   /* ---------- تحميل الأصناف ---------- */
-  var ITEMS = [], ITEMS_ERR = '';
+  var ITEMS = [], ITEMS_TOT = {}, VERIFY = {};
   function loadItems() {
     return rpc('rpc_items_list', { p_page: 1, p_size: 500, p_status: null }, 'الأصناف').then(function (d) {
       ITEMS = (d && d.rows) || [];
+      ITEMS_TOT = (d && d.totals) || {};
       return ITEMS;
     });
   }
@@ -86,17 +87,13 @@
     return 'متاح';
   }
   function itemsList() {
-    var low = 0, out = 0, val = 0;
-    ITEMS.forEach(function (r) {
-      if (Number(r.quantity || 0) <= 0) out++;
-      else if (r.is_low_stock) low++;
-      val += Number(r.stock_value || 0);
-    });
+    var low = Number(ITEMS_TOT.low_stock_count != null ? ITEMS_TOT.low_stock_count : 0), out = 0, val = Number(ITEMS_TOT.stock_value || 0);
+    ITEMS.forEach(function (r) { if (Number(r.quantity || 0) <= 0) out++; });
     LISTS['inv-items'] = {
       t: 'الأصناف', sec: 'المخزون',
       pills: ['الكل', 'متاح', 'قليل', 'ناقص'], pillCol: 7,
       stats: [
-        ['box', 'violet', q2(ITEMS.length), 'إجمالي الأصناف'],
+        ['box', 'violet', q2(ITEMS_TOT.count != null ? ITEMS_TOT.count : ITEMS.length), 'إجمالي الأصناف'],
         ['circle-alert', 'orange', q2(low), 'تحت حد الطلب'],
         ['circle-x', 'red', q2(out), 'ناقص'],
         ['banknote', 'green', n2(val), 'قيمة المخزون']
@@ -107,7 +104,7 @@
           return [
             '<bdi dir="ltr">' + txt(r.variant_code || r.product_code) + '</bdi>',
             txt(r.product_name) + (r.variant_label ? ' <small>' + r.variant_label + '</small>' : ''),
-            txt(r.category_name), txt(r.warehouse_name),
+            txt(r.category_name), r.warehouse_name || 'كل المستودعات',
             q2(r.quantity), n2(r.price), n2(r.cost), itemStatus(r)
           ];
         });
@@ -135,6 +132,7 @@
     LISTS['inv-adjust'] = {
       t: 'تسوية المخزون', sec: 'المخزون',
       note: 'التسوية بتكتب الرصيد الفعلي للصنف وبتفرق تلقائيًا عن رصيد الدفاتر.',
+      stats: [['check', 'green', VERIFY.ok ? 'سليم' : 'فيه فروق', 'فحص الأرصدة'], ['banknote', 'violet', n2(VERIFY.stock_value_ledger), 'قيمة المخزون بالدفاتر'], ['layers', 'blue', n2(VERIFY.stock_value_batches), 'قيمة الدفعات'], ['calculator', 'orange', n2(VERIFY.inventory_gl_balance), 'رصيد حساب المخزون']],
       cols: [['الصنف', 200], ['رصيد الدفاتر', 130], ['رصيد الدفعات', 130], ['الفرق', 110]],
       rows: function () {
         return (BATCH && BATCH.mismatch ? BATCH.mismatch : []).map(function (r) {
@@ -235,8 +233,8 @@
     },
     'inv-adjust': function () {
       return rpc('rpc_verify_stock', {}, 'فحص أرصدة المخزون').then(function (d) {
+        VERIFY = d || {};
         BATCH = { mismatch: (d && (d.mismatched_variants || d.rows)) || [] };
-        if (BATCH.mismatch.length === 1 && BATCH.mismatch[0].code === 'OK') BATCH.mismatch = [];
       });
     },
     'inv-serials': function () {
@@ -412,6 +410,7 @@
       if (started) return; started = true;
       buildScreens(); wireRoutes();
       Promise.resolve().then(loadUser).then(hydrateHome).then(function () {
+        try { if (typeof show === 'function') show(typeof current === 'string' ? current : 'overview'); } catch (e) { console.warn('home rerender', e); }
         try { if (typeof draw === 'function') draw(); } catch (e) {}
         failPanel();
         window.__liveOk = true;
