@@ -548,11 +548,11 @@
       html: function () {
         return formHead('إذن صرف / استلام مخزني', '') +
           '<div class="grid g2"><div class="card sec"><h4>إذن صرف</h4>' +
-          '<div class="cols">' + field('كود الصنف', input('مثال: ITM-001-1', '', 'id="iss-code"'), 1) + field('الكمية', input('0', '', 'id="iss-qty" inputmode="decimal"'), 1) + '</div>' +
+          '<div class="cols">' + field('كود الصنف', input('مثال: ITM-001-1', '', 'id="iss-code"'), 1) + field('الكمية', input('0', '', 'id="iss-qty" inputmode="decimal"'), 1) + field('تاريخ الإذن', '<input class="ctl" id="iss-date" type="date" dir="ltr" value="' + localToday() + '">', 1) + '</div>' +
           field('البيان', input('صرف لأمر تشغيل / تالف / هالك', '', 'id="iss-note"')) +
           '<div style="margin-top:14px">' + btn('ترحيل إذن الصرف', 'arrow-up-right', 'p', 'data-xl="issue"') + '</div><div id="iss-out" style="margin-top:10px;font-size:12px"></div></div>' +
           '<div class="card sec"><h4>إذن استلام</h4>' +
-          '<div class="cols">' + field('كود الصنف', input('مثال: ITM-001-1', '', 'id="rec-code"'), 1) + field('الكمية', input('0', '', 'id="rec-qty" inputmode="decimal"'), 1) + field('سعر التكلفة', input('0', '', 'id="rec-rate" inputmode="decimal"'), 1) + '</div>' +
+          '<div class="cols">' + field('كود الصنف', input('مثال: ITM-001-1', '', 'id="rec-code"'), 1) + field('الكمية', input('0', '', 'id="rec-qty" inputmode="decimal"'), 1) + field('سعر التكلفة', input('0', '', 'id="rec-rate" inputmode="decimal"'), 1) + field('تاريخ الإذن', '<input class="ctl" id="rec-date" type="date" dir="ltr" value="' + localToday() + '">', 1) + '</div>' +
           field('البيان', input('استلام مشتريات / مرتجع عميل', '', 'id="rec-note"')) +
           '<div style="margin-top:14px">' + btn('ترحيل إذن الاستلام', 'arrow-down-right', 'p', 'data-xl="receipt"') + '</div><div id="rec-out" style="margin-top:10px;font-size:12px"></div></div></div>' +
           '<div class="note">الترحيل بيكتب على الحي. مش هيتنفذ غير لما تضغط الزرار بنفسك.</div>';
@@ -656,7 +656,7 @@
     issue: function () {
       var code = ($('#iss-code') || {}).value, qty = ($('#iss-qty') || {}).value, note = ($('#iss-note') || {}).value;
       if (!code || !qty) { out('iss-out', '<span style="color:#a12626">اكتب كود الصنف والكمية</span>'); return; }
-      rpc('rpc_stock_issue', { p_variant_code: code.trim(), p_qty: Number(qty), p_note: note || '' }, 'إذن صرف').then(function (d) {
+      rpc('rpc_stock_issue', { p_variant_code: code.trim(), p_qty: Number(qty), p_entry_date: ($('#iss-date') || {}).value || localToday(), p_note: note || '' }, 'إذن صرف').then(function (d) {
         if (!d) { out('iss-out', '<span style="color:#a12626">' + (FAILS.length ? FAILS[FAILS.length - 1].msg : 'فشل') + '</span>'); failPanel(); return; }
         out('iss-out', '<span style="color:#1c7c3c">تم الترحيل: ' + txt(d.code || d.ref) + '</span>');
       });
@@ -664,7 +664,7 @@
     receipt: function () {
       var code = ($('#rec-code') || {}).value, qty = ($('#rec-qty') || {}).value, rate = ($('#rec-rate') || {}).value, note = ($('#rec-note') || {}).value;
       if (!code || !qty) { out('rec-out', '<span style="color:#a12626">اكتب كود الصنف والكمية</span>'); return; }
-      rpc('rpc_stock_receipt', { p_variant_code: code.trim(), p_qty: Number(qty), p_rate: Number(rate || 0), p_note: note || '' }, 'إذن استلام').then(function (d) {
+      rpc('rpc_stock_receipt', { p_variant_code: code.trim(), p_qty: Number(qty), p_rate: Number(rate || 0), p_entry_date: ($('#rec-date') || {}).value || localToday(), p_note: note || '' }, 'إذن استلام').then(function (d) {
         if (!d) { out('rec-out', '<span style="color:#a12626">' + (FAILS.length ? FAILS[FAILS.length - 1].msg : 'فشل') + '</span>'); failPanel(); return; }
         out('rec-out', '<span style="color:#1c7c3c">تم الترحيل: ' + txt(d.code || d.ref) + '</span>');
       });
@@ -680,7 +680,7 @@
     'apply-low': function () {
       var v = ($('#set-low') || {}).value;
       if (!v) return;
-      rpc('rpc_apply_default_low_stock_threshold', { p_threshold: Number(v) }, 'حد الطلب الافتراضي').then(function (d) {
+      rpc('rpc_apply_default_low_stock_threshold', {}, 'حد الطلب الافتراضي').then(function (d) {
         if (!d) { out('set-out', '<span style="color:#a12626">' + (FAILS.length ? FAILS[FAILS.length - 1].msg : 'فشل') + '</span>'); failPanel(); return; }
         out('set-out', '<span style="color:#1c7c3c">تم التطبيق</span>');
       });
