@@ -207,41 +207,40 @@
   }
 
 
-  /* ---------- المالية: سندات القبض والصرف (شاشة جديدة بمقاسات منظومة + هوية سيف) ---------- */
-  var VOUCH = [], MZV = 'all';
+  /* ---------- المالية: سندات القبض والصرف (بنية منظومة + هوية سيف) ---------- */
+  var VOUCH = [], MZS = null;
   function loadFin() {
     return rpc('rpc_payment_vouchers_list', { p_page: 1, p_size: 200 }, 'سندات القبض والصرف').then(function (d) {
       VOUCH = (d && d.vouchers) || [];
     });
   }
   function vType(r) { var t = String(r.voucherType || '').toLowerCase(); return t === 'receipt' ? 'قبض' : 'صرف'; }
-  function vList() {
-    return VOUCH.filter(function (r) { return MZV === 'all' || vType(r) === MZV; });
+  function vStat(r) { return DOC[String(r.status || '').trim()] || 'مسودة'; }
+  function vRows() {
+    return VOUCH.filter(function (r) { return !MZS || vStat(r) === MZS; });
   }
   function buildFin() {
     PAGES['vouchers'] = {
       t: 'سندات القبض والصرف', sec: 'المالية',
       html: function () {
-        var rows = vList();
-        var tot = rows.reduce(function (a, r) { return a + Number(r.amount || 0); }, 0);
+        var rows = vRows();
+        var sum = function (a) { return a.reduce(function (x, r) { return x + Number(r.amount || 0); }, 0); };
         var rec = VOUCH.filter(function (r) { return vType(r) === 'قبض'; });
         var pay = VOUCH.filter(function (r) { return vType(r) === 'صرف'; });
-        var sum = function (a) { return a.reduce(function (x, r) { return x + Number(r.amount || 0); }, 0); };
-        var pill = function (k, t) { return '<button data-mzv="' + k + '" class="' + (MZV === k ? 'on' : '') + '">' + t + '</button>'; };
-        var body = rows.length ? '<table><thead><tr><th>رقم السند</th><th>النوع</th><th>الطرف</th><th>المبلغ</th><th>طريقة الدفع</th><th>التاريخ</th><th>الحالة</th><th>البيان</th></tr></thead><tbody>' +
+        var pill = function (k, t) { return '<button data-mzs="' + k + '" class="' + (MZS === k ? 'on' : '') + '">' + t + '</button>'; };
+        var body = rows.length ? '<table><thead><tr><th></th><th>رقم السند</th><th>الطرف</th><th>النوع</th><th>وسيلة الدفع</th><th>الحالة</th><th>التاريخ</th><th>المبلغ</th></tr></thead><tbody>' +
           rows.map(function (r) {
-            return '<tr><td><bdi dir="ltr">' + txt(r.voucherNo || r.id) + '</bdi></td><td>' + vType(r) + '</td><td>' + txt(r.partyName) + '</td><td>' + n2(r.amount) + ' ج.م</td><td>' + txt(r.paymentMethod) + '</td><td>' + dt(r.entryDate) + '</td><td>' + udoc(r.status) + '</td><td>' + txt(r.notes) + '</td></tr>';
-          }).join('') + '</tbody></table>'
-          : '<div class="mz-empty">مفيش سندات ' + (MZV === 'قبض' ? 'قبض' : MZV === 'صرف' ? 'صرف' : 'قبض أو صرف') + ' مسجّلة على الحي. السند بيتعمل من زرار الإنشاء بعد ما تدوس عليه بنفسك.</div>';
+            return '<tr><td style="width:34px"><input type="checkbox" aria-label="تحديد"></td><td><bdi dir="ltr">' + txt(r.voucherNo || r.id) + '</bdi></td><td>' + txt(r.partyName) + '</td><td>' + vType(r) + '</td><td>' + txt(r.paymentMethod) + '</td><td>' + udoc(r.status) + '</td><td>' + dt(r.entryDate) + '</td><td>' + n2(r.amount) + ' ج.م</td></tr>';
+          }).join('') + '</tbody></table>' +
+          '<div class="mz-foot">عرض ' + (rows.length ? '1-' + rows.length : '0') + ' من ' + VOUCH.length + '</div>'
+          : '<div class="mz-empty">مفيش سندات ' + (MZS ? MZS : 'قبض أو صرف') + ' مسجّلة على الحي. السند بيتعمل من زرار «سند جديد» بعد ما تدوس عليه بنفسك.</div>';
         return '<div class="mz">' +
-          '<div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>سندات القبض والصرف</h2><span class="mz-count">' + q2(rows.length) + '</span></div></div>' +
-          '<div class="mz-pills">' + pill('all', 'الكل') + pill('قبض', 'سندات القبض') + pill('صرف', 'سندات الصرف') + '</div>' +
-          '<div class="mz-kpis">' +
-          '<div class="mz-kpi"><span>إجمالي السندات</span><b>' + q2(VOUCH.length) + '</b></div>' +
-          '<div class="mz-kpi"><span>إجمالي المبالغ</span><b>' + n2(sum(VOUCH)) + ' ج.م</b></div>' +
-          '<div class="mz-kpi"><span>سندات قبض</span><b>' + n2(sum(rec)) + ' ج.م</b></div>' +
-          '<div class="mz-kpi"><span>سندات صرف</span><b>' + n2(sum(pay)) + ' ج.م</b></div>' +
+          '<div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>سندات القبض والصرف</h2><span class="mz-count">' + q2(VOUCH.length) + '</span></div></div>' +
+          '<div class="mz-kpis two">' +
+          '<div class="mz-kpi"><span>إجمالي المحصّل</span><b class="pos">' + n2(sum(rec)) + ' ج.م</b></div>' +
+          '<div class="mz-kpi"><span>إجمالي المدفوعات</span><b class="neg">' + n2(sum(pay)) + ' ج.م</b></div>' +
           '</div>' +
+          '<div class="mz-pills">' + pill('مسودة', 'مسودة') + pill('معتمد', 'معتمد') + pill('ملغي', 'ملغي') + '</div>' +
           '<div class="mz-card">' + body + '</div></div>';
       }
     };
@@ -253,12 +252,12 @@
     } catch (e) {}
   }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-mzv]');
+    var b = e.target.closest && e.target.closest('[data-mzs]');
     if (!b) return;
-    MZV = b.getAttribute('data-mzv');
+    var k = b.getAttribute('data-mzs');
+    MZS = (MZS === k) ? null : k;
     try { show('vouchers'); } catch (err) {}
   });
-
 
   /* ---------- المالية: الحسابات البنكية والخزائن (نفس تصميم سيف، داتا حقيقية) ---------- */
   var CASH = [];
@@ -282,6 +281,32 @@
         }).join('') : '<div class="note">مفيش حسابات بنكية أو خزائن مسجّلة على الحي.</div>';
         return '<div class="phead"><div class="ptitle"><h2>الحسابات البنكية والخزائن</h2><span class="count">' + q2(CASH.length) + '</span></div></div>' + cards;
       }
+    };
+  }
+
+
+  /* ---------- المحاسبة: قيود اليومية (نفس تصميم سيف، داتا حقيقية) ---------- */
+  var JRN = [], JRNT = {};
+  function loadJrn() {
+    return rpc('rpc_journals_list', { p_page: 1, p_size: 200 }, 'قيود اليومية').then(function (d) {
+      JRN = (d && d.rows) || []; JRNT = (d && d.totals) || {};
+    });
+  }
+  function buildJrn() {
+    LISTS['journal-entries'] = {
+      t: 'قيود اليومية', sec: 'المحاسبة',
+      stats: [
+        ['banknote', 'violet', n2(JRNT.debit_total) + ' ج.م', 'إجمالي المدين'],
+        ['circle-dollar-sign', 'blue', n2(JRNT.credit_total) + ' ج.م', 'إجمالي الدائن'],
+        ['layout-list', 'green', q2(JRNT.journals != null ? JRNT.journals : JRN.length), 'عدد القيود']
+      ],
+      cols: [['رقم القيد', 170], ['النوع', 110], ['التاريخ', 120], ['رقم المرجع', 170], ['عدد السطور', 110], ['مدين', 130], ['دائن', 130], ['البيان', 200]],
+      rows: function () {
+        return JRN.map(function (r) {
+          return ['<bdi dir="ltr">' + txt(r.number) + '</bdi>', txt(r.source), dt(r.date), '<bdi dir="ltr">' + txt(r.reference) + '</bdi>', q2(r.linesCount), n2(r.totalDebit), n2(r.totalCredit), txt(r.description)];
+        });
+      },
+      emptyHTML: function () { return '<div class="note">مفيش قيود يومية على الحي. القيود بتتولد من المستندات أو من قيد يدوي.</div>'; }
     };
   }
 
@@ -656,12 +681,12 @@
     sb.auth.getSession().then(function (s) {
       if (!s.data || !s.data.session) { gate(); return; }
       if (started) return; started = true;
-      buildScreens(); buildBuy(); buildFin(); buildCash(); wireRoutes();
-      Promise.resolve().then(loadUser).then(hydrateHome).then(loadPurch).then(loadFin).then(loadCash).then(function () {
+      buildScreens(); buildBuy(); buildFin(); buildCash(); buildJrn(); wireRoutes();
+      Promise.resolve().then(loadUser).then(hydrateHome).then(loadPurch).then(loadFin).then(loadCash).then(loadJrn).then(function () {
         try { if (typeof show === 'function') show(typeof current === 'string' ? current : 'overview'); } catch (e) { console.warn('home rerender', e); }
         paintUser();
         try { if (typeof draw === 'function') draw(); } catch (e) {}
-        try { buildBuy(); buildFin(); buildCash(); } catch (e) {}
+        try { buildBuy(); buildFin(); buildCash(); buildJrn(); } catch (e) {}
         markEmptyCharts();
         patchFin();
         failPanel();
