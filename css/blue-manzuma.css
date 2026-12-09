@@ -52,3 +52,5 @@
 /* الرسمة جوه بروازها ونازلة لتحت شوية (أولوية على الستايل الداخلي) */
 #screen .plot{margin-top:20px}
 #screen .plot svg{overflow:hidden}
+#pane .plot{margin-top:20px}
+#pane .plot svg{overflow:hidden}
