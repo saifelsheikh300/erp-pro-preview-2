@@ -383,6 +383,18 @@
     });
   }
 
+
+  /* ---------- اسم المستخدم والشركة في الشيل ---------- */
+  function paintUser() {
+    var nm = (DATA.user && DATA.user.name) || '', co = (DATA.user && DATA.user.company) || '';
+    [].forEach.call(document.querySelectorAll('h1,h2,h3'), function (el) {
+      if (nm && el.textContent.indexOf('صباح الخير') === 0) el.textContent = 'صباح الخير، ' + nm;
+    });
+    [].forEach.call(document.querySelectorAll('span,div,b,small'), function (el) {
+      if (co && el.children.length === 0 && el.textContent.trim() === 'اسم الشركة') el.textContent = co;
+    });
+  }
+
   /* ---------- بوابة الدخول ---------- */
   function gate(msg) {
     if (document.getElementById('xl-gate')) return;
@@ -429,6 +441,7 @@
       buildScreens(); wireRoutes();
       Promise.resolve().then(loadUser).then(hydrateHome).then(function () {
         try { if (typeof show === 'function') show(typeof current === 'string' ? current : 'overview'); } catch (e) { console.warn('home rerender', e); }
+        paintUser();
         try { if (typeof draw === 'function') draw(); } catch (e) {}
         failPanel();
         window.__liveOk = true;
