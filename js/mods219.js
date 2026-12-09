@@ -156,6 +156,8 @@
         ['p_max_salary', 'أعلى راتب', 'num'], ['p_notes', 'ملاحظات', 'area']]
       }
     },
+    'qm': { rpc: null, t: 'الجودة', icon: 'shield', custom: 'qm' },
+    'trial-balance': { rpc: null, t: 'ميزان المراجعة', icon: 'scale', custom: 'trialBalance' },
     'reports': { rpc: null, t: 'مركز التقارير', icon: 'file-text', custom: 'reports' },
     'stores': { rpc: null, t: 'الربط مع المتاجر', icon: 'shopping-bag', custom: 'stores' },
     'company': { rpc: null, t: 'معلومات الشركة', icon: 'building-2', custom: 'company' },
@@ -933,6 +935,8 @@
     if (!m) return;
     m219Reveal();
     if (m.custom === 'payrollRun') { window.__m219cur = key; return showPayrollRun(key); }
+    if (m.custom === 'qm') { window.__m219cur = key; if (window.__showQualityReal) return window.__showQualityReal(); return; }
+    if (m.custom === 'trialBalance') { window.__m219cur = key; var hh0 = document.querySelector('header h1'); if (hh0) hh0.textContent = 'ميزان المراجعة'; return showTrialBalance(); }
     if (m.custom === 'reports') { window.__m219cur = key; return showReports(); }
     if (m.custom === 'stores') { window.__m219cur = key; return showStores(); }
     if (m.custom === 'company') { window.__m219cur = key; return showCompany(); }
@@ -1331,7 +1335,10 @@
     'الجودة': 'qm-inspections', 'الجودة*': 'qm-inspections',
     'طلبات الموظفين': 'hr-requests',
     'العملاء المحتملون': 'crm-leads',
-    'قيود اليومية': 'journals'
+    'قيود اليومية': 'journals',
+    'الجودة': 'qm',
+    'ميزان المراجعة': 'trial-balance',
+    'العناوين': 'addresses'
   };
 
   /* ===== ميزان المراجعة ===== */
@@ -2107,8 +2114,10 @@
           if (k === 'code') return '<span dir="ltr">' + esc(String(m219Val(r, ['code']) || '—')) + '</span>';
           if (k === 'label') return esc(String(m219Val(r, ['label_ar', 'label', 'name_ar', 'name']) || '—'));
           if (k === 'type') {
-            var t = String(m219Val(r, ['tax_type', 'type']) || '');
-            var ar = t === 'sale' ? 'بيع' : t === 'purchase' ? 'شراء' : t === 'both' ? 'بيع وشراء' : (t || '—');
+            var t = String(m219Val(r, ['tax_type', 'type']) || '').trim();
+            var MAPT = { sale: 'بيع', purchase: 'شراء', both: 'بيع وشراء', sales: 'بيع', buy: 'شراء',
+                         T1: 'بيع', T2: 'شراء', T3: 'بيع وشراء', '1': 'بيع', '2': 'شراء' };
+            var ar = MAPT[t] || (t || '—');
             return esc(ar);
           }
           if (k === 'rate') {
@@ -3715,7 +3724,8 @@
     document.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('button[data-todo]');
       if (!b) return;
-      var key = LABEL2KEY[(b.textContent || '').trim()];
+      var lbl = (b.textContent || '').replace(/قريبًا/g, '').replace(/\*/g, '').trim();
+      var key = LABEL2KEY[lbl];
       if (!key) return;
       e.preventDefault();
       e.stopPropagation();
