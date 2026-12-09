@@ -158,6 +158,7 @@
     },
     'reports': { rpc: null, t: 'مركز التقارير', icon: 'file-text', custom: 'reports' },
     'stores': { rpc: null, t: 'الربط مع المتاجر', icon: 'shopping-bag', custom: 'stores' },
+    'company': { rpc: null, t: 'معلومات الشركة', icon: 'building-2', custom: 'company' },
     'settings': { rpc: null, t: 'الإعدادات', icon: 'settings', custom: 'settings' },
     'backup': {
       rpc: null, t: 'النسخ الاحتياطي', icon: 'database', custom: 'backup'
@@ -930,6 +931,7 @@
     if (m.custom === 'payrollRun') { window.__m219cur = key; return showPayrollRun(key); }
     if (m.custom === 'reports') { window.__m219cur = key; return showReports(); }
     if (m.custom === 'stores') { window.__m219cur = key; return showStores(); }
+    if (m.custom === 'company') { window.__m219cur = key; return showCompany(); }
     if (m.custom === 'settings') { window.__m219cur = key; return showSettings(); }
     if (m.custom === 'backup') { window.__m219cur = key; return showBackup(); }
     if (m.custom === 'leaveBalance') { window.__m219cur = key; return showLeaveBalance(); }
@@ -1568,6 +1570,106 @@
     var role = String(prof.role || (window.LIVE && window.LIVE.user && window.LIVE.user.role) || '').trim().toLowerCase();
     return ['admin', 'owner', 'superadmin', 'super_admin', 'مدير', 'أدمن', 'مسؤول'].indexOf(role) >= 0;
   }
+  /* ===== معلومات الشركة ===== */
+  var COMPANY_API = {
+    getRpc: 'rpc_company_get',
+    saveRpc: 'rpc_company_save',
+    getArgs: function () { return {}; },
+    saveArgs: function (f) {
+      return {
+        p_name: f.name, p_name_en: f.name_en, p_address: f.address, p_phone: f.phone,
+        p_tax_registration_number: f.tax_registration_number, p_commercial_register: f.commercial_register,
+        p_logo_url: f.logo_url, p_activity_code: f.activity_code
+      };
+    }
+  };
+  var COMPANY_FIELDS = [
+    { k: 'name', t: 'اسم الشركة', ph: 'الاسم بالعربي' },
+    { k: 'name_en', t: 'الاسم بالإنجليزي', ph: 'Company name' },
+    { k: 'phone', t: 'التليفون', ph: '01xxxxxxxxx' },
+    { k: 'address', t: 'العنوان', ph: 'المحافظة والشارع' },
+    { k: 'tax_registration_number', t: 'الرقم الضريبي', ph: '' },
+    { k: 'commercial_register', t: 'السجل التجاري', ph: '' },
+    { k: 'activity_code', t: 'كود النشاط', ph: '' },
+    { k: 'logo_url', t: 'رابط الشعار', ph: 'https://' }
+  ];
+  var COMPANY = { vals: null, busy: false };
+
+  function showCompany() {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    window.__m219cur = 'company';
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>معلومات الشركة</h2></div>' +
+      '<div class="acts"><button class="btn g" data-coback>' + icon('arrow-right', 14) + ' رجوع للإعدادات</button>' +
+      btn('حفظ', 'check', 'p', 'data-cosave') + '</div></div>' +
+      '<div class="card sec"><h4>بيانات الشركة اللي بتظهر على الفواتير والتقارير</h4>' +
+      '<div id="coBox"><div class="mut" style="font-size:12px">بيجيب البيانات…</div></div>' +
+      '<div id="coMsg" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:12px"></div></div>';
+
+    var box = scr.querySelector('#coBox');
+    var msg = scr.querySelector('#coMsg');
+    var saveBtn = scr.querySelector('[data-cosave]');
+
+    function showMsg(kind, text) {
+      msg.style.display = 'block';
+      if (kind === 'ok') { msg.style.background = '#f2fbf5'; msg.style.color = '#0a6b2e'; }
+      else if (kind === 'err') { msg.style.background = '#fff6f6'; msg.style.color = '#a01b1b'; }
+      else { msg.style.background = '#f7f7fa'; msg.style.color = '#3a3a44'; }
+      msg.textContent = text;
+    }
+
+    function paint() {
+      box.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">' +
+        COMPANY_FIELDS.map(function (f) {
+          var v = COMPANY.vals && COMPANY.vals[f.k] !== null && COMPANY.vals[f.k] !== undefined ? String(COMPANY.vals[f.k]) : '';
+          return '<label style="display:block"><div class="mut" style="font-size:11px;margin-bottom:4px">' + f.t + '</div>' +
+            '<input class="ctl" data-cof="' + f.k + '" value="' + esc(v) + '" placeholder="' + esc(f.ph || '') + '" style="height:32px;width:100%"></label>';
+        }).join('') + '</div>';
+      box.querySelectorAll('[data-cof]').forEach(function (el) {
+        el.addEventListener('input', function () {
+          if (!COMPANY.vals) COMPANY.vals = {};
+          COMPANY.vals[el.getAttribute('data-cof')] = el.value;
+        });
+      });
+    }
+
+    async function load() {
+      COMPANY.busy = true; saveBtn.disabled = true;
+      var r = await window.__sb.rpc(COMPANY_API.getRpc, COMPANY_API.getArgs());
+      COMPANY.busy = false; saveBtn.disabled = false;
+      if (r.error) {
+        box.innerHTML = '<div class="mut" style="font-size:12px">تعذّر جلب بيانات الشركة.</div>';
+        showMsg('err', r.error.message);
+        return;
+      }
+      var d = r.data;
+      if (Array.isArray(d)) d = d[0] || {};
+      if (d && typeof d === 'object' && d.company && typeof d.company === 'object') d = d.company;
+      COMPANY.vals = (d && typeof d === 'object') ? d : {};
+      paint();
+      if (!Object.keys(COMPANY.vals).length) showMsg('info', 'مفيش بيانات شركة مسجّلة لحد الآن — اكتب البيانات واحفظ.');
+    }
+
+    saveBtn.addEventListener('click', async function () {
+      if (COMPANY.busy) return;
+      var f = {};
+      COMPANY_FIELDS.forEach(function (x) {
+        var v = COMPANY.vals ? COMPANY.vals[x.k] : '';
+        f[x.k] = (v === null || v === undefined) ? null : String(v).trim();
+      });
+      COMPANY.busy = true; saveBtn.disabled = true;
+      showMsg('info', 'بيحفظ…');
+      var r = await window.__sb.rpc(COMPANY_API.saveRpc, COMPANY_API.saveArgs(f));
+      COMPANY.busy = false; saveBtn.disabled = false;
+      if (r.error) { showMsg('err', r.error.message); return; }
+      showMsg('ok', 'اتحفظت بيانات الشركة.');
+    });
+
+    var back = scr.querySelector('[data-coback]');
+    if (back) back.addEventListener('click', function () { show('settings'); });
+    load();
+  }
+
   /* ===== الربط مع المتاجر ===== */
   var STORE_PLATFORMS = [
     { k: 'salla', t: 'سلة', d: 'متاجر سلة السعودية' },
@@ -1812,6 +1914,9 @@
       '<div class="acts">' + btn('النسخ الاحتياطي المجدول', 'database', 'g', 'data-m219backup') + '</div></div>' +
       '<div style="display:flex;flex-direction:column;gap:10px;max-width:780px">' +
       /* 1) تنزيل */
+      '<div class="card sec"><h4>بيانات الشركة</h4>' +
+      '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">الاسم والعنوان والرقم الضريبي والسجل التجاري — اللي بيظهر على الفواتير والتقارير.</div>' +
+      '<div class="acts">' + btn('معلومات الشركة', 'building-2', 'g', 'data-cocompany') + '</div></div>' +
       '<div class="card sec"><h4>١. نسخة احتياطية على جهازك</h4>' +
       '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">بتنزّل ملف واحد فيه كل بيانات البرنامج. احتفظ بيه في مكان آمن — ده اللي هترجع منه لو حصلت مشكلة.</div>' +
       '<div class="acts">' + btn('تنزيل نسخة احتياطية', 'download', 'p', 'data-bkdl') + '</div>' +
@@ -1844,6 +1949,8 @@
         '<div id="bkWipeMsg" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:12px"></div></div>' : '') +
       '</div>';
 
+    var coBtn = scr.querySelector('[data-cocompany]');
+    if (coBtn) coBtn.addEventListener('click', function () { show('company'); });
     var dlBtn = scr.querySelector('[data-bkdl]');
     var pickBtn = scr.querySelector('[data-bkpick]');
     var rsBtn = scr.querySelector('[data-bkrestore]');
