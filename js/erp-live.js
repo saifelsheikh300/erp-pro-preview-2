@@ -320,29 +320,47 @@
   function hydrateHome() {
     var to = new Date(), from = new Date(to.getFullYear(), to.getMonth() - 11, 1);
     var iso = function (x) { return x.toISOString().slice(0, 10); };
+    var num = function (v) { var n = Number(v); return isNaN(n) ? 0 : n; };
+    var zero = function () {
+      DATA.fin = { sales: 0, cogs: 0, opex: 0 };
+      DATA.counts = { customers: 0, suppliers: 0, items: 0, draftSales: 0, draftBuy: 0, materials: 0 };
+      DATA.receivables = 0; DATA.payables = 0; DATA.openOrders = 0;
+      DATA.customers = []; DATA.suppliers = []; DATA.overdueSales = []; DATA.overdueBuy = [];
+      DATA.sales = DATA.sales.map(function () { return 0; });
+      DATA.purchases = DATA.purchases.map(function () { return 0; });
+      DATA.aging = { labels: DATA.aging.labels, ar: [0, 0, 0, 0, 0], ap: [0, 0, 0, 0, 0] };
+      DATA.cash = []; DATA.expenses = []; DATA.salesGroups = []; DATA.buyGroups = [];
+      DATA.salesStatus = []; DATA.buyStatus = [];
+      DATA.stock = { value: 0, items: 0, low: 0, out: 0, inQty: DATA.stock.inQty.map(function () { return 0; }), outQty: DATA.stock.outQty.map(function () { return 0; }), warehouses: [], top: [], groups: [] };
+    };
     return rpc('rpc_dashboard_summary', { p_from: iso(from), p_to: iso(to) }, 'لوحة التحكم').then(function (d) {
-      if (!d) {
-        DATA.fin = { sales: 0, cogs: 0, opex: 0 };
-        DATA.counts = { customers: 0, suppliers: 0, items: 0, draftSales: 0, draftBuy: 0, materials: 0 };
-        DATA.receivables = 0; DATA.payables = 0; DATA.openOrders = 0;
-        DATA.customers = []; DATA.suppliers = []; DATA.overdueSales = []; DATA.overdueBuy = [];
-        DATA.sales = DATA.sales.map(function () { return 0; });
-        DATA.purchases = DATA.purchases.map(function () { return 0; });
-        return;
+      zero();
+      if (!d) return;
+      var c = d.counts || {}, sa = d.sales || {};
+      DATA.fin = { sales: num(sa.total), cogs: num(sa.cogs), opex: num(d.expenses) };
+      DATA.counts = {
+        customers: num(c.customers), suppliers: num(c.suppliers),
+        items: num(c.variants || c.products), draftSales: num(c.draft_sales),
+        draftBuy: num(c.draft_purchase), materials: 0
+      };
+      DATA.receivables = num(d.receivables); DATA.payables = num(d.payables);
+      DATA.openOrders = num(c.open_orders);
+      if (d.cash_total != null) DATA.cash = [['النقدية المتاحة', num(d.cash_total)]];
+      if (Array.isArray(d.top_customers) && d.top_customers.length) {
+        DATA.customers = d.top_customers.map(function (x) { return [x.name || x.customer_name || '—', num(x.total || x.amount)]; });
       }
-      var c = d.counts || {};
-      DATA.fin = { sales: Number(d.sales || 0), cogs: Number(d.cogs || 0), opex: Number(d.expenses || 0) };
-      DATA.counts = { customers: Number(c.customers || 0), suppliers: Number(c.suppliers || 0), items: Number(c.items || 0), draftSales: Number(c.draftSales || 0), draftBuy: Number(c.draftBuy || 0), materials: Number(c.materials || 0) };
-      DATA.receivables = Number(d.receivables || 0);
-      DATA.payables = Number(d.payables || 0);
-      DATA.openOrders = Number(c.openOrders || 0);
-      DATA.cash = (d.cash_total != null) ? [['النقدية', Number(d.cash_total)]] : [];
-      if (Array.isArray(d.top_customers) && d.top_customers.length) DATA.customers = d.top_customers.map(function (x) { return [x.name || x.customer_name, Number(x.total || x.amount || 0)]; });
-      if (Array.isArray(d.overdue_sales)) DATA.overdueSales = d.overdue_sales.map(function (x) { return [x.name || x.customer_name, Number(x.total || x.amount || 0), Number(x.days || 0)]; });
-      if (Array.isArray(d.overdue_purchase)) DATA.overdueBuy = d.overdue_purchase.map(function (x) { return [x.name || x.supplier_name, Number(x.total || x.amount || 0), Number(x.days || 0)]; });
-      if (Array.isArray(d.series) && d.series.length === 12) {
-        DATA.sales = d.series.map(function (x) { return Number(x.sales || 0); });
-        DATA.purchases = d.series.map(function (x) { return Number(x.purchases || 0); });
+      if (Array.isArray(d.overdue_sales)) {
+        DATA.overdueSales = d.overdue_sales.map(function (x) { return [x.name || x.customer_name || '—', num(x.total || x.amount), num(x.days)]; });
+      }
+      if (Array.isArray(d.overdue_purchase)) {
+        DATA.overdueBuy = d.overdue_purchase.map(function (x) { return [x.name || x.supplier_name || '—', num(x.total || x.amount), num(x.days)]; });
+      }
+      if (Array.isArray(d.series) && d.series.length) {
+        DATA.sales = d.series.map(function (x) { return num(x.sales); });
+        DATA.purchases = d.series.map(function (x) { return num(x.purchases); });
+      }
+      if (Array.isArray(d.top_products) && d.top_products.length) {
+        DATA.stock.top = d.top_products.map(function (x) { return [x.name || x.product_name || '—', num(x.total || x.amount)]; });
       }
     });
   }
