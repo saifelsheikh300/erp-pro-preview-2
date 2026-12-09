@@ -1,12 +1,12 @@
-/* fixes219.js — توجيه شاشات نقاط البيع + عرض نوع قالب الضريبة بالعربي */
+/* fixes219.js — POS routing, POS board watchdog, tax type label, raw rpc name scrub */
 (function () {
   'use strict';
 
-  /* ===== 1) توجيه قائمة نقاط البيع للشاشات الحقيقية ===== */
   var POS_MAP = {
     'شاشة البيع': 'pos-sale',
     'فتح نقطة البيع': 'pos-terminals',
     'إقفال نقطة البيع': 'pos-sessions',
+    'فاتورة نقاط البيع': 'pos-invoices',
     'فواتير نقاط البيع': 'pos-invoices',
     'سجل دمج الفواتير': 'pos-merges',
     'إعدادات نقاط البيع': 'pos-settings'
@@ -14,10 +14,8 @@
 
   function mark(b) {
     try {
-      Array.prototype.forEach.call(document.querySelectorAll('#nav .on, #nav .current, #nav .parent'), function (x) {
-        x.classList.remove('on', 'current', 'parent');
-        x.removeAttribute('aria-current');
-      });
+      var on = document.querySelectorAll('#nav .on, #nav .current, #nav .parent');
+      for (var i = 0; i < on.length; i++) { on[i].classList.remove('on', 'current', 'parent'); on[i].removeAttribute('aria-current'); }
       b.classList.add('current');
       b.setAttribute('aria-current', 'page');
       var sub = b.closest('.sub');
@@ -45,29 +43,59 @@
     if (hh) hh.textContent = 'نقاط البيع / ' + label;
   }, true);
 
-  /* ===== 2) نوع قالب الضريبة: تحويل الكود لعربي في العرض ===== */
+  /* type codes shown as Arabic in any table */
   var TYPE_AR = { T1: 'بيع', T2: 'شراء', T3: 'بيع وشراء', '1': 'بيع', '2': 'شراء', sale: 'بيع', purchase: 'شراء', both: 'بيع وشراء', sales: 'بيع' };
-  function fixTaxTypes(root) {
+  function fixTypes(root) {
     var cells = root.querySelectorAll('td');
     for (var i = 0; i < cells.length; i++) {
       var el = cells[i];
       if (el.children.length) continue;
       var t = (el.textContent || '').trim();
-      var ar = TYPE_AR[t];
-      if (ar && t !== ar) el.textContent = ar;
+      if (TYPE_AR[t] && TYPE_AR[t] !== t) el.textContent = TYPE_AR[t];
     }
   }
-  function watch() {
-    var scr = document.getElementById('screen');
-    if (!scr) { setTimeout(watch, 400); return; }
+
+  function scrub(root) {
     try {
-      new MutationObserver(function () {
-        var h = document.querySelector('#screen h2');
-        if (!h || (h.textContent || '').indexOf('قوالب الضرائب') < 0) return;
-        fixTaxTypes(document.getElementById('screen'));
-      }).observe(scr, { childList: true, subtree: true });
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      var n, todo = [];
+      while ((n = walker.nextNode())) {
+        var v = n.nodeValue || '';
+        if (v.indexOf('من rpc_pos_settings') >= 0) todo.push([n, v.replace('من rpc_pos_settings', 'الإعدادات المحفوظة في قاعدة البيانات')]);
+      }
+      for (var i = 0; i < todo.length; i++) todo[i][0].nodeValue = todo[i][1];
     } catch (e) {}
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(watch, 600); });
-  else setTimeout(watch, 600);
+
+  function watchdog() {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    var h = scr.querySelector('h2') || scr.querySelector('h3');
+    var title = h ? (h.textContent || '') : '';
+    var isPosBoard = title.indexOf('أجهزة نقاط البيع') >= 0 || title.indexOf('ورديات الكاشير') >= 0;
+    if (!isPosBoard) return;
+    if (scr.getAttribute('data-pos-watch') === title) return;
+    scr.setAttribute('data-pos-watch', title);
+    setTimeout(function () {
+      var h2 = scr.querySelector('h2') || scr.querySelector('h3');
+      if (!h2 || (h2.textContent || '') !== title) return;
+      var box = scr.querySelector('.stats');
+      if (!box) return;
+      var dashes = (box.innerText.match(/—/g) || []).length;
+      if (dashes < 3) return;
+      var note = document.createElement('div');
+      note.className = 'note';
+      note.style.marginTop = '10px';
+      note.innerHTML = '<span>مفيش بيانات وصلت من الخادم للشاشة دي. اضغط «تحديث» فوق. لو فضلت فاضية، الجلسة محتاجة تسجيل دخول.</span>';
+      box.parentNode.insertBefore(note, box.nextSibling);
+    }, 6000);
+  }
+
+  setInterval(function () {
+    var s = document.getElementById('screen');
+    if (!s) return;
+    scrub(s);
+    fixTypes(s);
+    watchdog();
+  }, 1500);
 })();
