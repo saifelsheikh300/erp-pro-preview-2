@@ -239,8 +239,8 @@
         return '<div class="mz">' +
           '<div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>سندات القبض والصرف</h2><span class="mz-count">' + q2(VOUCH.length) + '</span></div><div class="acts">' + btn('سند جديد', 'plus', 'p', 'data-go="voucher-new"') + '</div></div>' +
           '<div class="mz-kpis two">' +
-          '<div class="mz-kpi"><span>محصّل السندات المعروضة</span><b class="pos">' + n2(sum(rec)) + ' ج.م</b></div>' +
-          '<div class="mz-kpi"><span>مدفوعات السندات المعروضة</span><b class="neg">' + n2(sum(pay)) + ' ج.م</b></div>' +
+          '<div class="mz-kpi"><span>إجمالي المحصّل (للصفحة الحالية)</span><b class="pos">' + n2(sum(rec)) + ' ج.م</b></div>' +
+          '<div class="mz-kpi"><span>إجمالي المدفوعات (للصفحة الحالية)</span><b class="neg">' + n2(sum(pay)) + ' ج.م</b></div>' +
           '</div>' +
           '<div class="note" style="margin:8px 0 0">الرقمين دول مجموع السندات المعروضة على الشاشة (' + q2(VOUCH.length) + ' من ' + q2(VOUCHT) + ')، مش إجمالي كل السندات.</div>' +
           '<div class="mz-pills">' + pill('مسودة', 'مسودة') + pill('معتمد', 'معتمد') + pill('ملغي', 'ملغي') + '</div>' +
@@ -698,7 +698,7 @@
     /* تسوية المخزون */
     LISTS['inv-adjust'] = {
       t: 'تسوية المخزون', sec: 'المخزون',
-      note: 'التسوية بتكتب الرصيد الفعلي للصنف وبتفرق تلقائيًا عن رصيد الدفاتر. عمود «الفرق» محسوب في الواجهة من رصيد الأصناف ورصيد الدفاتر اللي راجعين من الدالة؛ باقي الأرقام من الدالة مباشرة.',
+      note: 'التسوية بتكتب الرصيد الفعلي للصنف وبتفرق تلقائيًا عن رصيد الدفاتر. عمود «الفرق» محسوب في الواجهة للصفحة الحالية من رصيد الأصناف ورصيد الدفاتر اللي راجعين من الدالة؛ باقي الأرقام من الدالة مباشرة.',
       stats: [['check', 'green', VERIFY.ok ? 'سليم' : 'فيه فروق', 'فحص الأرصدة'], ['banknote', 'violet', n2(VERIFY.stock_value_ledger), 'قيمة المخزون بالدفاتر'], ['boxes', 'blue', n2(VERIFY.stock_value_batches), 'قيمة الدفعات'], ['calculator', 'orange', n2(VERIFY.inventory_gl_balance), 'رصيد حساب المخزون']],
       cols: [['الصنف', 200], ['رصيد الدفاتر', 130], ['رصيد الدفعات', 130], ['الفرق', 110]],
       rows: function () {
@@ -767,11 +767,11 @@
     /* المستودعات */
     LISTS['inv-warehouses'] = {
       t: 'المستودعات', sec: 'المخزون',
-      note: 'كارت «قيمة المخزون» محسوب على المستودعات المعروضة على الشاشة، مش إجمالي الحي.',
+      note: 'كارت «قيمة المخزون» محسوب للصفحة الحالية (المستودعات المعروضة)، مش إجمالي الحي. الإجمالي الكلي هييجي من دالة الداتابيز.',
       stats: [
         ['box', 'violet', q2(WH.length), 'مستودعات'],
         ['building-2', 'blue', q2(WH.filter(function (w) { return String(w.branchType || '') === 'مخزن'; }).length), 'مخازن'],
-        ['banknote', 'green', n2(WH.reduce(function (a, w) { return a + Number(w.stockValue || 0); }, 0)) + ' ج.م', 'قيمة المخزون (المعروض)']
+        ['banknote', 'green', n2(WH.reduce(function (a, w) { return a + Number(w.stockValue || 0); }, 0)) + ' ج.م', 'قيمة المخزون (للصفحة الحالية)']
       ],
       cols: [['الكود', 110], ['الاسم', 180], ['الفرع', 160], ['النوع', 110], ['قيمة المخزون', 130], ['عدد الأصناف', 110], ['مدير المخزن', 140]],
       rows: function () {
