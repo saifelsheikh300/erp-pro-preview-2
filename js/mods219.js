@@ -156,6 +156,7 @@
         ['p_max_salary', 'أعلى راتب', 'num'], ['p_notes', 'ملاحظات', 'area']]
       }
     },
+    'settings': { rpc: null, t: 'الإعدادات', icon: 'settings', custom: 'settings' },
     'backup': {
       rpc: null, t: 'النسخ الاحتياطي', icon: 'database', custom: 'backup'
     },
@@ -918,6 +919,7 @@
     var m = MODULES[key];
     if (!m) return;
     if (m.custom === 'payrollRun') { window.__m219cur = key; return showPayrollRun(key); }
+    if (m.custom === 'settings') { window.__m219cur = key; return showSettings(); }
     if (m.custom === 'backup') { window.__m219cur = key; return showBackup(); }
     if (m.custom === 'leaveBalance') { window.__m219cur = key; return showLeaveBalance(); }
     if (m.custom === 'payrollSheet') { window.__m219cur = key; return showPayrollSheet(); }
@@ -1431,6 +1433,225 @@
   };
   var BKCOLS = ['startedAt', 'started_at', 'finishedAt', 'finished_at', 'status', 'fileName', 'file_name',
     'fileSize', 'file_size', 'tablesCount', 'tables_count', 'trigger', 'error'];
+
+  /* ============================================================
+     نقطة الاتصال الوحيدة بالباك إند — النسخ الاحتياطي والاسترجاع
+     الدوال الحقيقية لسه بتتبني عند الباك إند.
+     لما توصل: غيّر الأسماء (وarg builder لو مختلف) هنا وبس، مفيش أي مكان تاني.
+     ============================================================ */
+  var BACKUP_API = {
+    exportRpc: 'rpc_backup_export',
+    restoreRpc: 'rpc_backup_restore',
+    exportArgs: function () { return {}; },
+    restoreArgs: function (payload) { return { p_payload: payload }; }
+  };
+  async function backupCall(kind, payload) {
+    if (kind === 'export') return window.__sb.rpc(BACKUP_API.exportRpc, BACKUP_API.exportArgs());
+    return window.__sb.rpc(BACKUP_API.restoreRpc, BACKUP_API.restoreArgs(payload));
+  }
+  var BKUI = { fileName: '', text: '', payload: null, busy: false, result: null };
+
+  function bkStamp() {
+    var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+  function bkBytes(n) {
+    n = Number(n || 0);
+    if (n < 1024) return n + ' بايت';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' كيلوبايت';
+    return (n / 1024 / 1024).toFixed(2) + ' ميجابايت';
+  }
+  function bkSaveFile(name, text) {
+    var blob = new Blob([text], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 2000);
+  }
+  function bkFriendly(err) {
+    var msg = String(err || '');
+    if (/could not find the function|schema cache/i.test(msg)) return 'النسخ الاحتياطي لسه مش متفعّل على السيرفر — الدوال في الطريق.';
+    return msg;
+  }
+  function bkCounts(data) {
+    if (!data) return [];
+    var src = data.tables || data.rowCounts || data.row_counts || data.counts;
+    if (!src) return [];
+    var out = [];
+    if (Array.isArray(src)) {
+      src.forEach(function (x) {
+        if (x && typeof x === 'object') out.push({ t: x.table || x.table_name || x.name || '', n: x.rows || x.row_count || x.count || 0 });
+      });
+    } else if (typeof src === 'object') {
+      Object.keys(src).forEach(function (k) { out.push({ t: k, n: src[k] }); });
+    }
+    return out.filter(function (x) { return x.t; });
+  }
+  function showSettings() {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    window.__m219cur = 'settings';
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>الإعدادات</h2></div>' +
+      '<div class="acts">' + btn('النسخ الاحتياطي المجدول', 'database', 'g', 'data-m219backup') + '</div></div>' +
+      '<div class="cols" style="--n:2;align-items:start">' +
+      /* النسخ */
+      '<div class="card sec"><h4>نسخة احتياطية على جهازك</h4>' +
+      '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">بتنزّل ملف واحد فيه كل بيانات البرنامج. احتفظ بيه في مكان آمن — ده اللي هترجع منه لو حصلت مشكلة.</div>' +
+      btn('تنزيل نسخة احتياطية', 'download', 'p', 'data-bkdl') +
+      '<div id="bkdlMsg" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:12px"></div></div>' +
+      /* الاسترجاع */
+      '<div class="card sec"><h4>استرجاع من ملف</h4>' +
+      '<div style="font-size:11.5px;line-height:1.8;margin-bottom:10px;color:#a01b1b;background:#fff6f6;border:1px solid #e7b7b7;border-radius:8px;padding:8px 10px">' +
+      'الاسترجاع بيمسح كل البيانات الحالية ويحط مكانها اللي في الملف. مفيش رجوع بعد التأكيد.</div>' +
+      '<input type="file" id="bkfile" accept=".json,application/json" style="display:none">' +
+      '<div class="acts" style="display:flex;gap:8px;flex-wrap:wrap">' +
+      btn('اختيار ملف', 'upload', 'g', 'data-bkpick') +
+      btn('استرجاع البيانات', 'rotate-ccw', 'p', 'data-bkrestore') + '</div>' +
+      '<div id="bkfileInfo" class="mut" style="font-size:11.5px;margin-top:8px">مفيش ملف مختار.</div>' +
+      '<div id="bkrsMsg" style="display:none;margin-top:10px;padding:10px;border-radius:8px;font-size:12px"></div>' +
+      '<div id="bkrsProgress" style="display:none;margin-top:10px;font-size:12px;display:none">' +
+      '<div style="display:flex;gap:8px;align-items:center"><span id="bkspin" style="width:15px;height:15px;border:2px solid #e5e7eb;border-top-color:#6d28d9;border-radius:50%;animation:m219spin .7s linear infinite"></span>' +
+      '<span id="bkstage">بيجهّز…</span></div></div>' +
+      '<div id="bkrsResult" style="margin-top:10px"></div></div>' +
+      '</div>';
+
+    var dlBtn = scr.querySelector('[data-bkdl]');
+    var pickBtn = scr.querySelector('[data-bkpick]');
+    var rsBtn = scr.querySelector('[data-bkrestore]');
+    var fileEl = scr.querySelector('#bkfile');
+    var info = scr.querySelector('#bkfileInfo');
+    var dlMsg = scr.querySelector('#bkdlMsg');
+    var rsMsg = scr.querySelector('#bkrsMsg');
+    var prog = scr.querySelector('#bkrsProgress');
+    var stage = scr.querySelector('#bkstage');
+    var result = scr.querySelector('#bkrsResult');
+
+    function refresh() {
+      rsBtn.disabled = !BKUI.payload || BKUI.busy;
+      dlBtn.disabled = BKUI.busy;
+      info.textContent = BKUI.fileName
+        ? 'الملف المختار: ' + BKUI.fileName + ' — ' + bkBytes(BKUI.text.length) + '.'
+        : 'مفيش ملف مختار.';
+    }
+    refresh();
+
+    dlBtn.addEventListener('click', async function () {
+      dlBtn.disabled = true;
+      dlMsg.style.display = 'block';
+      dlMsg.style.background = '#f7f7fa'; dlMsg.style.color = '#3a3a44';
+      dlMsg.textContent = 'بيجهّز النسخة…';
+      var r = await backupCall('export');
+      dlBtn.disabled = false;
+      if (r.error) {
+        dlMsg.style.background = '#fff6f6'; dlMsg.style.color = '#a01b1b';
+        dlMsg.textContent = 'تعذّر تنزيل النسخة: ' + bkFriendly(r.error.message);
+        return;
+      }
+      var data = r.data || {};
+      var payload = data.payload !== undefined ? data.payload : (data.backup !== undefined ? data.backup : data);
+      var text = typeof payload === 'string' ? payload : JSON.stringify(payload);
+      var name = 'erp-backup-' + bkStamp() + '.json';
+      bkSaveFile(name, text);
+      dlMsg.style.background = '#f2fbf5'; dlMsg.style.color = '#0a6b2e';
+      dlMsg.textContent = 'تم تنزيل الملف: ' + name + ' — ' + bkBytes(text.length) + '.';
+    });
+
+    pickBtn.addEventListener('click', function () { fileEl.click(); });
+    fileEl.addEventListener('change', function () {
+      var f = fileEl.files && fileEl.files[0];
+      BKUI.fileName = ''; BKUI.text = ''; BKUI.payload = null;
+      result.innerHTML = '';
+      rsMsg.style.display = 'none';
+      if (!f) { refresh(); return; }
+      var rd = new FileReader();
+      rd.onload = function () {
+        var txt = String(rd.result || '');
+        try {
+          var parsed = JSON.parse(txt);
+          BKUI.payload = parsed;
+          BKUI.text = txt;
+          BKUI.fileName = f.name;
+        } catch (e) {
+          BKUI.payload = null; BKUI.text = txt; BKUI.fileName = f.name;
+          rsMsg.style.display = 'block';
+          rsMsg.style.background = '#fff6f6'; rsMsg.style.color = '#a01b1b';
+          rsMsg.textContent = 'الملف ده مش ملف نسخة احتياطية صالح (مش JSON سليم).';
+        }
+        refresh();
+      };
+      rd.readAsText(f);
+    });
+
+    rsBtn.addEventListener('click', function () {
+      if (!BKUI.payload || BKUI.busy) return;
+      var over = document.createElement('div');
+      over.className = 'over';
+      over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="تأكيد الاسترجاع" style="max-width:520px">' +
+        '<header><h4>تأكيد الاسترجاع</h4><button data-x aria-label="إغلاق">' + icon('x') + '</button></header>' +
+        '<div class="mb"><div style="font-size:12.5px;line-height:1.9">' +
+        'هتسترجع البيانات من الملف <b>' + esc(BKUI.fileName) + '</b>.<br>' +
+        '<span style="color:#a01b1b;font-weight:600">كل البيانات الحالية هتتمسح وهتتحل مكانها بيانات الملف.</span><br>' +
+        'مفيش رجوع بعد التأكيد، ومينفعش حد يستخدم البرنامج وقتها.</div></div>' +
+        '<div class="mf">' + btn('تأكيد الاسترجاع', 'rotate-ccw', 'p', 'data-rsok') + btn('إلغاء', '', '', 'data-x') + '</div></div>';
+      document.body.append(over);
+      over.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (e.target === over || e.target.closest('[data-x]')) return over.remove();
+        if (!e.target.closest('[data-rsok]')) return;
+        over.remove();
+        runRestore();
+      });
+    });
+
+    async function runRestore() {
+      BKUI.busy = true;
+      refresh();
+      rsMsg.style.display = 'none';
+      result.innerHTML = '';
+      prog.style.display = 'block';
+      var t0 = Date.now();
+      stage.textContent = 'بيقرا الملف…';
+      var tick = setInterval(function () {
+        var secs = Math.round((Date.now() - t0) / 1000);
+        stage.textContent = 'بيسترجع البيانات على السيرفر… (' + secs + ' ث)';
+      }, 1000);
+      await new Promise(function (res) { setTimeout(res, 350); });
+      stage.textContent = 'بيبعت البيانات للسيرفر…';
+      var r = await backupCall('restore', BKUI.payload);
+      clearInterval(tick);
+      prog.style.display = 'none';
+      BKUI.busy = false;
+      refresh();
+      var secs = ((Date.now() - t0) / 1000).toFixed(1);
+      if (r.error) {
+        rsMsg.style.display = 'block';
+        rsMsg.style.background = '#fff6f6'; rsMsg.style.color = '#a01b1b';
+        rsMsg.textContent = 'الاسترجاع فشل بعد ' + secs + ' ثانية: ' + bkFriendly(r.error.message) + ' — البيانات القديمة زي ما هي.';
+        return;
+      }
+      var data = r.data || {};
+      var counts = bkCounts(data);
+      rsMsg.style.display = 'block';
+      rsMsg.style.background = '#f2fbf5'; rsMsg.style.color = '#0a6b2e';
+      rsMsg.textContent = 'تم الاسترجاع بنجاح في ' + secs + ' ثانية.';
+      if (counts.length) {
+        var total = counts.reduce(function (a, b) { return a + Number(b.n || 0); }, 0);
+        result.innerHTML = '<div class="mut" style="font-size:11.5px;margin-bottom:6px">عدد الصفوف اللي اتكتبت في كل جدول (' +
+          counts.length + ' جدول، إجمالي ' + total.toLocaleString('en-US') + ' صف):</div>' +
+          '<div class="tw" style="max-height:320px;overflow:auto"><table><thead><tr><th>الجدول</th><th>الصفوف</th></tr></thead><tbody>' +
+          counts.map(function (c) {
+            return '<tr><td class="k" dir="ltr" style="text-align:right">' + esc(c.t) + '</td><td dir="ltr" style="text-align:right">' +
+              Number(c.n || 0).toLocaleString('en-US') + '</td></tr>';
+          }).join('') + '</tbody></table></div>';
+      } else {
+        result.innerHTML = '<details><summary class="mut" style="font-size:11.5px;cursor:pointer">تفاصيل من السيرفر</summary>' +
+          '<pre dir="ltr" style="font-size:11px;white-space:pre-wrap;max-height:240px;overflow:auto;margin-top:6px">' +
+          esc(JSON.stringify(data, null, 2)) + '</pre></details>';
+      }
+    }
+  }
 
   function showBackup() {
     var scr = document.getElementById('screen');
@@ -1972,6 +2193,7 @@
   LABEL2KEY['مراكز التكلفة'] = 'cost-centers';
   LABEL2KEY['الأصناف'] = 'items';
   LABEL2KEY['الجرد'] = 'stocktakes';
+  LABEL2KEY['الإعدادات'] = 'settings';
 
   /* ===== أرصدة الإجازات: عرض + تسوية + إقفال سنة ===== */
   var LB_COLS = [['employeeName', 'الموظف'], ['departmentName', 'القسم'], ['leaveTypeName', 'نوع الإجازة'],
