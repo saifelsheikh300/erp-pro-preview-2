@@ -259,6 +259,32 @@
     try { show('vouchers'); } catch (err) {}
   });
 
+
+  /* ---------- المالية: الحسابات البنكية والخزائن (نفس تصميم سيف، داتا حقيقية) ---------- */
+  var CASH = [];
+  function loadCash() {
+    return rpc('rpc_cash_accounts', { p_page: 1, p_size: 200 }, 'الحسابات البنكية والخزائن').then(function (d) {
+      CASH = Array.isArray(d) ? d : ((d && (d.rows || d.accounts)) || []);
+    });
+  }
+  function buildCash() {
+    PAGES['bank-accounts'] = {
+      t: 'الحسابات البنكية والخزائن', sec: 'المالية',
+      html: function () {
+        var cards = CASH.length ? CASH.map(function (a) {
+          var tone = a.type === 'بنك' ? 'green' : 'violet';
+          return '<div class="card sec bankc"><div class="row1"><span class="chip violet">' + icon(a.type === 'بنك' ? 'landmark' : 'banknote', 14) + '</span>' +
+            '<div><b>' + txt(a.name) + '</b> <span class="tag2 ' + tone + '">' + txt(a.type) + '</span>' +
+            '<small>' + (a.bankName ? txt(a.bankName) : 'خزينة نقدية') + (a.accountNumber ? ' - ' + txt(a.accountNumber) : '') + '</small></div>' +
+            '<div class="acts">' + (a.active ? '<span class="tag2 green">مفعّل</span>' : '<span class="tag2 red">معطّل</span>') + '</div></div>' +
+            '<div class="kv"><span>الرصيد الحالي</span><b><bdi dir="ltr">' + Number(a.currentBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</bdi> جنيه مصري</b></div>' +
+            '<div class="kv"><span>الرصيد الافتتاحي</span><b><bdi dir="ltr">' + Number(a.openingBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</bdi> جنيه مصري</b></div></div>';
+        }).join('') : '<div class="note">مفيش حسابات بنكية أو خزائن مسجّلة على الحي.</div>';
+        return '<div class="phead"><div class="ptitle"><h2>الحسابات البنكية والخزائن</h2><span class="count">' + q2(CASH.length) + '</span></div></div>' + cards;
+      }
+    };
+  }
+
   /* ---------- الشاشات ---------- */
   var STK = [], SER = [], REORDER = [], BATCH = null;
   function buildScreens() {
@@ -630,12 +656,12 @@
     sb.auth.getSession().then(function (s) {
       if (!s.data || !s.data.session) { gate(); return; }
       if (started) return; started = true;
-      buildScreens(); buildBuy(); buildFin(); wireRoutes();
-      Promise.resolve().then(loadUser).then(hydrateHome).then(loadPurch).then(loadFin).then(function () {
+      buildScreens(); buildBuy(); buildFin(); buildCash(); wireRoutes();
+      Promise.resolve().then(loadUser).then(hydrateHome).then(loadPurch).then(loadFin).then(loadCash).then(function () {
         try { if (typeof show === 'function') show(typeof current === 'string' ? current : 'overview'); } catch (e) { console.warn('home rerender', e); }
         paintUser();
         try { if (typeof draw === 'function') draw(); } catch (e) {}
-        try { buildBuy(); buildFin(); } catch (e) {}
+        try { buildBuy(); buildFin(); buildCash(); } catch (e) {}
         markEmptyCharts();
         patchFin();
         failPanel();
