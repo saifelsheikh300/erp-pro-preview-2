@@ -75,3 +75,5 @@
 .mz .mz-kpi b.pos{color:#0f9d58}
 .mz .mz-kpi b.neg{color:#d93025}
 .mz .mz-foot{font-size:12px;color:#667085;padding:14px 4px 4px;border-top:1px solid #eef0f3;margin-top:2px}
+
+.mz tr.tb-tot td{font-weight:700;background:#f8f9fb}
