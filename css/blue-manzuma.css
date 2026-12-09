@@ -54,26 +54,3 @@
 #screen .plot svg{overflow:hidden}
 #pane .plot{margin-top:20px}
 #pane .plot svg{overflow:hidden}
-
-/* ===== لوحة التحكم: تنظيم ومقاسات منظومة + هوية سيف ===== */
-#screen .card.hero{border-radius:13px;padding:18px 20px;margin:0 0 20px;border:1px solid #dcd8ee}
-#screen .card.hero .quick{border-radius:9px;padding:10px}
-#screen .head{margin:0 0 10px;gap:18px}
-#screen .head h3{font-size:16px;font-weight:750;letter-spacing:-.14px}
-#screen .head .kicker{margin:0 0 5px}
-#screen .grid.g6{gap:9px;margin:0 0 24px}
-#screen .card.op{border-radius:10px;padding:13px;gap:9px}
-#screen .grid.g4{gap:16px;margin:0 0 24px}
-#screen .card.kpi{border-radius:16px;padding:20px 20px 16px;border:1px solid #e4e7ec;box-shadow:0 14px 34px rgba(15,23,42,.043);display:flex;flex-direction:column;justify-content:flex-start}
-#screen .card.kpi>span{font-size:12px;font-weight:500;letter-spacing:-.12px;color:#667085;margin:0 0 6px}
-#screen .card.kpi>b{font-size:21.6px;font-weight:600;letter-spacing:-.432px;line-height:1.2}
-#screen .grid.g2{gap:16px;margin:0 0 24px}
-#screen .card.chart{border-radius:16px;padding:18px 20px 14px;border:1px solid #e4e7ec;box-shadow:0 14px 34px rgba(15,23,42,.043)}
-#screen .card.chart h4{font-size:15px;font-weight:700;margin:0 0 4px}
-#screen .card.chart .desc{margin:0 0 10px}
-#screen .flow{gap:16px}
-#screen .card.fin{border-radius:14px;padding:20px 24px;border:1px solid #eef0f3}
-#screen .card.fin .val{font-size:20.8px;font-weight:700;margin:4px 0 0}
-#screen .card.fin .top>span{font-size:11.6px;font-weight:600;letter-spacing:.58px;color:#667085}
-#screen .card.net{border-radius:10px;padding:20px}
-#screen>div{display:block}
