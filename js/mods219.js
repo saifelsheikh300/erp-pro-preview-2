@@ -909,6 +909,12 @@
     paint(key);
   }
 
+  function m219Reveal() {
+    var home = document.getElementById('home');
+    if (home) home.hidden = true;
+    var scr = document.getElementById('screen');
+    if (scr) scr.hidden = false;
+  }
   function show(key) {
     if (!document.getElementById('m219spinCss')) {
       var stl = document.createElement('style');
@@ -918,6 +924,7 @@
     }
     var m = MODULES[key];
     if (!m) return;
+    m219Reveal();
     if (m.custom === 'payrollRun') { window.__m219cur = key; return showPayrollRun(key); }
     if (m.custom === 'settings') { window.__m219cur = key; return showSettings(); }
     if (m.custom === 'backup') { window.__m219cur = key; return showBackup(); }
@@ -2835,6 +2842,16 @@
       openForm(window.__m219cur);
     }, true);
     window.__mods219show = show;
+    document.addEventListener('click', function (e) {
+      var f = e.target.closest && e.target.closest('.foot > div');
+      if (!f) return;
+      if ((f.textContent || '').trim() !== 'الإعدادات') return;
+      e.preventDefault();
+      e.stopPropagation();
+      var h1 = document.querySelector('header h1');
+      if (h1) h1.textContent = 'الإعدادات';
+      show('settings');
+    }, true);
     document.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-m219backup]');
       if (!b) return;
