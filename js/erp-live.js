@@ -96,7 +96,7 @@
         ['box', 'violet', q2(ITEMS_TOT.count != null ? ITEMS_TOT.count : ITEMS.length), 'إجمالي الأصناف'],
         ['circle-alert', 'orange', q2(low), 'تحت حد الطلب'],
         ['circle-x', 'red', q2(out), 'ناقص'],
-        ['banknote', 'green', n2(val), 'قيمة المخزون']
+        ['banknote', 'green', n2(val) + ' ج.م', 'قيمة المخزون']
       ],
       cols: [['رمز الصنف', 150], ['اسم الصنف', 230], ['المجموعة', 130], ['المخزن', 130], ['الكمية', 90], ['سعر البيع', 110], ['التكلفة', 110], ['الحالة', 100]],
       rows: function () {
@@ -105,7 +105,7 @@
             '<bdi dir="ltr">' + txt(r.variant_code || r.product_code) + '</bdi>',
             txt(r.product_name) + (r.variant_label ? ' <small>' + r.variant_label + '</small>' : ''),
             txt(r.category_name), r.warehouse_name || 'كل المستودعات',
-            q2(r.quantity), n2(r.price), n2(r.cost), itemStatus(r)
+            q2(r.quantity), n2(r.price) + ' ج.م', n2(r.cost) + ' ج.م', itemStatus(r)
           ];
         });
       }
