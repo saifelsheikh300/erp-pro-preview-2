@@ -1258,6 +1258,8 @@
         if (L.pill) rows = rows.filter(function (x) { return (L.d.pillCol != null && plain(x.cells[L.d.pillCol]) === L.pill) || (L.pill === 'نقطة بيع' && plain(x.cells[3]) === L.pill); });
         if (L.sort != null) rows.sort(function (a, b) {
           var x = sortKey(a.cells[L.sort]), y = sortKey(b.cells[L.sort]);
+          var blank = function (v) { return v === '' || v === '—' || v === '-' || v === 'null' || v === 'undefined'; };
+          if (blank(x) !== blank(y)) return (blank(x) ? 1 : -1) * L.dir;
           var nx = cellNum(x), ny = cellNum(y);
           if (nx != null && ny != null) return (nx - ny) * L.dir;
           return x.localeCompare(y, 'ar', { numeric: true }) * L.dir;
