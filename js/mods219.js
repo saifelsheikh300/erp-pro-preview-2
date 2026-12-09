@@ -161,6 +161,7 @@
     'company': { rpc: null, t: 'معلومات الشركة', icon: 'building-2', custom: 'company' },
     'users': { rpc: null, t: 'المستخدمون', icon: 'users', custom: 'users' },
     'taxes': { rpc: null, t: 'قوالب الضرائب', icon: 'percent', custom: 'taxes' },
+    'geo': { rpc: null, t: 'الدول والمدن', icon: 'globe', custom: 'geo' },
     'settings': { rpc: null, t: 'الإعدادات', icon: 'settings', custom: 'settings' },
     'backup': {
       rpc: null, t: 'النسخ الاحتياطي', icon: 'database', custom: 'backup'
@@ -936,6 +937,7 @@
     if (m.custom === 'company') { window.__m219cur = key; return showCompany(); }
     if (m.custom === 'users') { window.__m219cur = key; return showUsers(); }
     if (m.custom === 'taxes') { window.__m219cur = key; return showTaxes(); }
+    if (m.custom === 'geo') { window.__m219cur = key; return showGeo(); }
     if (m.custom === 'settings') { window.__m219cur = key; return showSettings(); }
     if (m.custom === 'backup') { window.__m219cur = key; return showBackup(); }
     if (m.custom === 'leaveBalance') { window.__m219cur = key; return showLeaveBalance(); }
@@ -1574,6 +1576,189 @@
     var role = String(prof.role || (window.LIVE && window.LIVE.user && window.LIVE.user.role) || '').trim().toLowerCase();
     return ['admin', 'owner', 'superadmin', 'super_admin', 'مدير', 'أدمن', 'مسؤول'].indexOf(role) >= 0;
   }
+  /* ===== الدول والمدن ===== */
+  var GEO_API = {
+    countriesRpc: 'rpc_countries_list',
+    countriesArgs: function () { return {}; },
+    countrySaveRpc: 'rpc_country_save',
+    countrySaveArgs: function (c) { return { p_country: c }; },
+    citiesRpc: 'rpc_cities_list',
+    citiesArgs: function (countryId) { return { p_country_id: countryId }; },
+    citySaveRpc: 'rpc_city_save',
+    citySaveArgs: function (c) { return { p_city: c }; }
+  };
+  var GEO = { countries: null, cities: null, sel: null, err: null, cerr: null, busy: false, cbusy: false };
+
+  function showGeo() {
+    var scr = document.getElementById('screen');
+    if (!scr) return;
+    window.__m219cur = 'geo';
+    scr.innerHTML = '<div class="phead"><div class="ptitle"><h2>الدول والمدن</h2>' +
+      '<span class="count" id="geoCnt">—</span></div>' +
+      '<div class="acts"><button class="btn g" data-geoback>' + icon('arrow-right', 14) + ' رجوع للإعدادات</button>' +
+      btn('دولة جديدة', 'plus', 'p', 'data-geonewcountry') + '</div></div>' +
+      '<div class="card sec"><h4>الدول</h4>' +
+      '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">اختار دولة من الجدول تشوف مدنها وتضيف عليها.</div>' +
+      '<div id="geoCountries"><div class="mut" style="font-size:12px">بيجيب الدول…</div></div></div>' +
+      '<div class="card sec" id="geoCitiesCard"><h4 id="geoCitiesTitle">المدن</h4>' +
+      '<div id="geoCities"><div class="mut" style="font-size:12px">اختار دولة الأول.</div></div></div>';
+
+    var cbox = scr.querySelector('#geoCountries');
+    var cityBox = scr.querySelector('#geoCities');
+    var cityTitle = scr.querySelector('#geoCitiesTitle');
+    var cnt = scr.querySelector('#geoCnt');
+
+    function paintCountries() {
+      if (GEO.busy) { cbox.innerHTML = '<div class="mut" style="font-size:12px">بيجيب الدول…</div>'; return; }
+      if (GEO.err) { cbox.innerHTML = m219Err(GEO.err); return; }
+      var rows = GEO.countries || [];
+      cnt.textContent = rows.length ? rows.length + ' دولة' : 'فاضي';
+      if (!rows.length) {
+        cbox.innerHTML = m219Empty('مفيش دول مسجّلة', 'أضف أول دولة بالزرار فوق: الكود والاسم وعملة التعامل.', 'globe');
+        return;
+      }
+      cbox.innerHTML = m219Table(
+        [{ k: 'code', t: 'الكود' }, { k: 'name', t: 'الدولة' }, { k: 'dial', t: 'كود الاتصال' }, { k: 'cur', t: 'العملة' }, { k: 'active', t: 'الحالة' }],
+        rows,
+        function (r, k) {
+          if (k === 'code') return '<span dir="ltr">' + esc(String(m219Val(r, ['code']) || '—')) + '</span>';
+          if (k === 'name') return esc(String(m219Val(r, ['name_ar', 'name', 'name_en']) || '—'));
+          if (k === 'dial') return '<span dir="ltr">' + esc(String(m219Val(r, ['dial_code', 'phone_code']) || '—')) + '</span>';
+          if (k === 'cur') return '<span dir="ltr">' + esc(String(m219Val(r, ['currency_code', 'currency']) || '—')) + '</span>';
+          var a = m219Val(r, ['is_active', 'active']);
+          return a === false ? '<span class="chip red">موقوف</span>' : '<span class="chip green">مفعّل</span>';
+        }
+      );
+      cbox.querySelectorAll('[data-row]').forEach(function (tr) {
+        var r = rows[Number(tr.getAttribute('data-row'))];
+        var id = m219Val(r, ['id']);
+        if (GEO.sel && String(id) === String(GEO.sel)) tr.style.background = '#f6f5fb';
+        tr.style.cursor = 'pointer';
+        tr.addEventListener('click', function () {
+          GEO.sel = id;
+          GEO.cities = null; GEO.cerr = null;
+          paintCountries();
+          loadCities();
+        });
+      });
+    }
+
+    function paintCities() {
+      if (!GEO.sel) {
+        cityTitle.textContent = 'المدن';
+        cityBox.innerHTML = '<div class="mut" style="font-size:12px">اختار دولة من الجدول فوق.</div>';
+        return;
+      }
+      var cRow = (GEO.countries || []).filter(function (r) { return String(m219Val(r, ['id'])) === String(GEO.sel); })[0] || {};
+      var cName = String(m219Val(cRow, ['name_ar', 'name']) || '');
+      cityTitle.innerHTML = 'مدن ' + esc(cName) +
+        ' <button class="btn p" data-geonewcity style="margin-inline-start:8px;height:26px;font-size:11px">' +
+        icon('plus', 12) + ' مدينة جديدة</button>';
+      if (GEO.cbusy) { cityBox.innerHTML = '<div class="mut" style="font-size:12px">بيجيب المدن…</div>'; return; }
+      if (GEO.cerr) { cityBox.innerHTML = m219Err(GEO.cerr); return; }
+      var rows = GEO.cities || [];
+      if (!rows.length) {
+        cityBox.innerHTML = m219Empty('مفيش مدن لهذه الدولة', 'أضف أول مدينة بالزرار جنب العنوان.', 'map-pin');
+        return;
+      }
+      cityBox.innerHTML = m219Table(
+        [{ k: 'name', t: 'المدينة' }, { k: 'en', t: 'الاسم بالإنجليزي' }, { k: 'active', t: 'الحالة' }],
+        rows,
+        function (r, k) {
+          if (k === 'name') return esc(String(m219Val(r, ['name_ar', 'name']) || '—'));
+          if (k === 'en') return esc(String(m219Val(r, ['name_en', 'name']) || '—'));
+          var a = m219Val(r, ['is_active', 'active']);
+          return a === false ? '<span class="chip red">موقوفة</span>' : '<span class="chip green">مفعّلة</span>';
+        }
+      );
+    }
+
+    async function loadCountries() {
+      GEO.busy = true; GEO.err = null; paintCountries();
+      var r = await window.__sb.rpc(GEO_API.countriesRpc, GEO_API.countriesArgs());
+      GEO.busy = false;
+      if (r.error) { GEO.err = r.error.message; GEO.countries = []; }
+      else {
+        var d = r.data;
+        if (d && !Array.isArray(d)) d = d.rows || d.countries || d.data || [];
+        GEO.countries = Array.isArray(d) ? d : [];
+      }
+      paintCountries(); paintCities();
+    }
+    async function loadCities() {
+      if (!GEO.sel) return;
+      GEO.cbusy = true; GEO.cerr = null; paintCities();
+      var r = await window.__sb.rpc(GEO_API.citiesRpc, GEO_API.citiesArgs(GEO.sel));
+      GEO.cbusy = false;
+      if (r.error) { GEO.cerr = r.error.message; GEO.cities = []; }
+      else {
+        var d = r.data;
+        if (d && !Array.isArray(d)) d = d.rows || d.cities || d.data || [];
+        GEO.cities = Array.isArray(d) ? d : [];
+      }
+      paintCities();
+    }
+
+    function geoForm(kind, row, after) {
+      var v = row || {};
+      var isC = kind === 'city';
+      var over = document.createElement('div');
+      over.className = 'over';
+      over.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-label="' + (isC ? 'مدينة' : 'دولة') + '" style="max-width:520px">' +
+        '<header><h4>' + (row ? 'تعديل ' + (isC ? 'مدينة' : 'دولة') : (isC ? 'مدينة جديدة' : 'دولة جديدة')) + '</h4>' +
+        '<button data-x aria-label="إغلاق">' + icon('x') + '</button></header><div class="mb">' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+        (isC ? '' : '<label><div class="mut" style="font-size:11px;margin-bottom:4px">الكود</div><input class="ctl" id="geoC1" value="' + esc(String(m219Val(v, ['code']) || '')) + '" style="height:32px;width:100%"></label>') +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">الاسم بالعربي</div><input class="ctl" id="geoN1" value="' + esc(String(m219Val(v, ['name_ar', 'name']) || '')) + '" style="height:32px;width:100%"></label>' +
+        '<label><div class="mut" style="font-size:11px;margin-bottom:4px">الاسم بالإنجليزي</div><input class="ctl" id="geoN2" dir="ltr" value="' + esc(String(m219Val(v, ['name_en']) || '')) + '" style="height:32px;width:100%"></label>' +
+        (isC ? '' :
+          '<label><div class="mut" style="font-size:11px;margin-bottom:4px">كود الاتصال</div><input class="ctl" id="geoD1" dir="ltr" value="' + esc(String(m219Val(v, ['dial_code']) || '')) + '" style="height:32px;width:100%"></label>' +
+          '<label><div class="mut" style="font-size:11px;margin-bottom:4px">كود العملة</div><input class="ctl" id="geoCUR" dir="ltr" value="' + esc(String(m219Val(v, ['currency_code']) || '')) + '" style="height:32px;width:100%"></label>') +
+        '</div><div style="margin-top:12px"><label style="display:flex;gap:6px;align-items:center;font-size:12px">' +
+        '<input type="checkbox" id="geoAct"' + (m219Val(v, ['is_active', 'active']) === false ? '' : ' checked') + '> ' + (isC ? 'مفعّلة' : 'مفعّلة') + '</label></div>' +
+        '<div id="geoErr" style="display:none;margin-top:10px"></div></div>' +
+        '<div class="mf">' + btn('حفظ', 'check', 'p', 'data-geook') + btn('إلغاء', '', '', 'data-x') + '</div></div>';
+      document.body.append(over);
+      over.addEventListener('click', async function (e) {
+        e.stopPropagation();
+        if (e.target === over || e.target.closest('[data-x]')) { over.remove(); return; }
+        if (!e.target.closest('[data-geook]')) return;
+        var errBox = over.querySelector('#geoErr');
+        var nameAr = over.querySelector('#geoN1').value.trim();
+        if (!nameAr) { errBox.style.display = 'block'; errBox.innerHTML = m219Err('الاسم بالعربي مطلوب.'); return; }
+        var payload = { name_ar: nameAr, name_en: over.querySelector('#geoN2').value.trim() || null, is_active: over.querySelector('#geoAct').checked };
+        if (isC) {
+          payload.country_id = GEO.sel;
+        } else {
+          var code = over.querySelector('#geoC1').value.trim();
+          if (!code) { errBox.style.display = 'block'; errBox.innerHTML = m219Err('الكود مطلوب.'); return; }
+          payload.code = code;
+          payload.dial_code = over.querySelector('#geoD1').value.trim() || null;
+          payload.currency_code = over.querySelector('#geoCUR').value.trim() || null;
+        }
+        if (row && m219Val(row, ['id'])) payload.id = m219Val(row, ['id']);
+        var okb = over.querySelector('[data-geook]');
+        okb.disabled = true;
+        var r = isC
+          ? await window.__sb.rpc(GEO_API.citySaveRpc, GEO_API.citySaveArgs(payload))
+          : await window.__sb.rpc(GEO_API.countrySaveRpc, GEO_API.countrySaveArgs(payload));
+        okb.disabled = false;
+        if (r.error) { errBox.style.display = 'block'; errBox.innerHTML = m219Err(r.error.message); return; }
+        over.remove();
+        after();
+      });
+    }
+
+    scr.querySelector('[data-geonewcountry]').addEventListener('click', function () { geoForm('country', null, loadCountries); });
+    scr.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-geonewcity]')) return;
+      geoForm('city', null, loadCities);
+    });
+    var back = scr.querySelector('[data-geoback]');
+    if (back) back.addEventListener('click', function () { show('settings'); });
+    loadCountries();
+  }
+
   /* ===== جدول عام بسيط ===== */
   function m219Empty(title, note, ic) {
     return '<div style="text-align:center;padding:24px 12px">' +
@@ -2186,7 +2371,8 @@
       '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">الاسم والعنوان والرقم الضريبي والسجل التجاري — اللي بيظهر على الفواتير والتقارير.</div>' +
       '<div class="acts">' + btn('معلومات الشركة', 'building-2', 'g', 'data-cocompany') +
       btn('المستخدمون', 'users', 'g', 'data-cousers') +
-      btn('قوالب الضرائب', 'percent', 'g', 'data-cotaxes') + '</div></div>' +
+      btn('قوالب الضرائب', 'percent', 'g', 'data-cotaxes') +
+      btn('الدول والمدن', 'globe', 'g', 'data-cogeo') + '</div></div>' +
       '<div class="card sec"><h4>١. نسخة احتياطية على جهازك</h4>' +
       '<div class="mut" style="font-size:11.5px;line-height:1.8;margin-bottom:10px">بتنزّل ملف واحد فيه كل بيانات البرنامج. احتفظ بيه في مكان آمن — ده اللي هترجع منه لو حصلت مشكلة.</div>' +
       '<div class="acts">' + btn('تنزيل نسخة احتياطية', 'download', 'p', 'data-bkdl') + '</div>' +
@@ -2225,6 +2411,8 @@
     if (uBtn) uBtn.addEventListener('click', function () { show('users'); });
     var tBtn = scr.querySelector('[data-cotaxes]');
     if (tBtn) tBtn.addEventListener('click', function () { show('taxes'); });
+    var gBtn = scr.querySelector('[data-cogeo]');
+    if (gBtn) gBtn.addEventListener('click', function () { show('geo'); });
     var dlBtn = scr.querySelector('[data-bkdl]');
     var pickBtn = scr.querySelector('[data-bkpick]');
     var rsBtn = scr.querySelector('[data-bkrestore]');
