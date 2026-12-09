@@ -1633,7 +1633,7 @@
     function paintCards() {
       cards.innerHTML = REPORTS.map(function (r) {
         var on = RPT.active === r.k;
-        return '<button class="card mcard" data-rpt="' + r.k + '" style="text-align:start;cursor:pointer;display:block;width:100%' +
+        return '<button class="card mcard" data-rpt="' + r.k + '" style="text-align:start;cursor:pointer' +
           (on ? ';border-color:#6d28d9;box-shadow:0 0 0 2px #ede9fe' : '') + '">' +
           '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">' +
           '<span class="chip violet">' + icon(r.icon || 'file-text', 14) + '</span>' +
