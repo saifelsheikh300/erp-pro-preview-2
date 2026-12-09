@@ -1460,6 +1460,7 @@
     return window.__sb.rpc(BACKUP_API.restoreRpc, BACKUP_API.restoreArgs(payload));
   }
   var BKUI = { fileName: '', text: '', payload: null, busy: false, result: null };
+  var bkOnDownloaded = null;
 
   function bkStamp() {
     var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
@@ -1657,6 +1658,7 @@
       var secs = ((Date.now() - t0) / 1000).toFixed(1);
       msgEl.textContent = 'تم تنزيل الملف: ' + name + ' — ' + bkBytes(bytes) + ptxt + ' (في ' + secs + ' ث).';
       BKUI.downloaded = true;
+      if (typeof bkOnDownloaded === 'function') { try { bkOnDownloaded(); } catch (e) {} }
       if (onOk) onOk();
       return true;
     }
@@ -1788,11 +1790,13 @@
     var wState = wipeCard.querySelector('#bkwDLState');
     var wMsg = wipeCard.querySelector('#bkWipeMsg');
     function wRefresh() {
+      if (!document.getElementById('bkwipeCard')) return;
       var typed = (wWord.value || '').trim() === 'تفريغ';
       wBtn.disabled = !(BKUI.downloaded && typed) || BKUI.busy;
       wState.textContent = BKUI.downloaded ? 'تم تنزيل نسخة ✓' : 'لسه متنزّلتش';
       wState.style.color = BKUI.downloaded ? '#0a6b2e' : '';
     }
+    bkOnDownloaded = wRefresh;
     wRefresh();
     wDl.addEventListener('click', async function () {
       wDl.disabled = true;
