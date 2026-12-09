@@ -270,7 +270,7 @@
   }
   function accOptions(sel) {
     return '<option value="">اختر الحساب...</option>' + ACC.map(function (a) {
-      return '<option value="' + txt(a.code) + '"' + (a.code === sel ? ' selected' : '') + '>' + txt(a.code) + ' — ' + txt(a.name) + '</option>';
+      return '<option value="' + txt(a.name) + '"' + (a.name === sel ? ' selected' : '') + '>' + txt(a.code) + ' — ' + txt(a.name) + '</option>';
     }).join('');
   }
   function localToday() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
