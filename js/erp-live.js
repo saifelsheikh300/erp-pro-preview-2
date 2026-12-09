@@ -925,7 +925,7 @@
     rawOpen = window.openRoute;
     window.openRoute = function (r, title) {
       var load = LOADERS[r];
-      var go = function () { rawOpen(r, title); setTimeout(failPanel, 30); };
+      var go = function () { try { buildScreens(); } catch (e) {} rawOpen(r, title); setTimeout(failPanel, 30); };
       if (!load) return go();
       var host = $('#screen');
       if (host) { host.hidden = false; host.innerHTML = '<div class="card sec"><p class="mut">جارٍ تحميل البيانات…</p></div>'; }
