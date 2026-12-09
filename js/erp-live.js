@@ -384,6 +384,22 @@
   }
 
 
+
+  /* ---------- حالة «مفيش بيانات» جوه الرسمة ---------- */
+  function markEmptyCharts() {
+    if (typeof charts === 'undefined' || !Array.isArray(charts)) return;
+    [].forEach.call(document.querySelectorAll('[data-chart]'), function (p) {
+      var c = charts[p.getAttribute('data-chart')]; if (!c || !c[1]) return;
+      var o = c[1], zero = false;
+      if (Array.isArray(o.items)) zero = o.items.every(function (i) { return !Number(i[1]); });
+      else if (Array.isArray(o.series)) zero = o.series.every(function (s) { return (s.v || []).every(function (v) { return !Number(v); }); });
+      p.classList.toggle('empty-plot', zero);
+      var has = p.querySelector('.no-data');
+      if (zero && !has) p.insertAdjacentHTML('beforeend', '<div class="no-data">مفيش بيانات للفترة دي</div>');
+      if (!zero && has) has.remove();
+    });
+  }
+
   /* ---------- اسم المستخدم والشركة في الشيل ---------- */
   function paintUser() {
     var nm = (DATA.user && DATA.user.name) || '', co = (DATA.user && DATA.user.company) || '';
@@ -443,6 +459,7 @@
         try { if (typeof show === 'function') show(typeof current === 'string' ? current : 'overview'); } catch (e) { console.warn('home rerender', e); }
         paintUser();
         try { if (typeof draw === 'function') draw(); } catch (e) {}
+        markEmptyCharts();
         failPanel();
         window.__liveOk = true;
       });
