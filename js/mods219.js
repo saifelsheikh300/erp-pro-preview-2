@@ -1442,10 +1442,10 @@
   var BACKUP_API = {
     exportRpc: 'rpc_backup_export',
     restoreRpc: 'rpc_backup_restore',
-    wipeRpc: 'rpc_backup_wipe',
+    wipeRpc: 'rpc_backup_format',
     exportArgs: function () { return {}; },
     restoreArgs: function (payload) { return { p_payload: payload }; },
-    wipeArgs: function () { return {}; }
+    wipeArgs: function () { return { p_confirm: 'FORMAT' }; }
   };
   async function backupCall(kind, payload) {
     if (kind === 'export') return window.__sb.rpc(BACKUP_API.exportRpc, BACKUP_API.exportArgs());
@@ -1477,6 +1477,27 @@
     var msg = String(err || '');
     if (/could not find the function|schema cache/i.test(msg)) return 'النسخ الاحتياطي لسه مش متفعّل على السيرفر — الدوال في الطريق.';
     return msg;
+  }
+  function bkPayloadCounts(p) {
+    if (!p || typeof p !== 'object') return [];
+    var cand = p.counts || p.row_counts || p.rowCounts || p.tables_counts || null;
+    var out = [];
+    if (cand && typeof cand === 'object' && !Array.isArray(cand)) {
+      Object.keys(cand).forEach(function (k) { out.push({ t: k, n: cand[k] }); });
+      return out;
+    }
+    if (Array.isArray(cand)) {
+      cand.forEach(function (x) { if (x && typeof x === 'object') out.push({ t: x.table || x.name || '', n: x.rows || x.count || 0 }); });
+      return out.filter(function (x) { return x.t; });
+    }
+    var t = p.tables || p.data;
+    if (t && typeof t === 'object' && !Array.isArray(t)) {
+      Object.keys(t).forEach(function (k) {
+        var v = t[k];
+        out.push({ t: k, n: Array.isArray(v) ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : 0) });
+      });
+    }
+    return out;
   }
   function bkCounts(data) {
     if (!data) return [];
@@ -1574,7 +1595,13 @@
       var name = 'erp-backup-' + bkStamp() + '.json';
       bkSaveFile(name, text);
       msgEl.style.background = '#f2fbf5'; msgEl.style.color = '#0a6b2e';
-      msgEl.textContent = 'تم تنزيل الملف: ' + name + ' — ' + bkBytes(text.length) + '.';
+      var pc = bkPayloadCounts(payload);
+      var ptxt = '';
+      if (pc.length) {
+        var pt = pc.reduce(function (a, b) { return a + Number(b.n || 0); }, 0);
+        ptxt = ' — ' + pc.length + ' جدول، ' + pt.toLocaleString('en-US') + ' صف';
+      }
+      msgEl.textContent = 'تم تنزيل الملف: ' + name + ' — ' + bkBytes(text.length) + ptxt + '.';
       BKUI.downloaded = true;
       if (onOk) onOk();
       return true;
@@ -1659,6 +1686,7 @@
       }
       var data = r.data || {};
       var counts = bkCounts(data);
+      if (!counts.length) counts = bkPayloadCounts(BKUI.payload);
       rsMsg.style.display = 'block';
       rsMsg.style.background = '#f2fbf5'; rsMsg.style.color = '#0a6b2e';
       rsMsg.textContent = 'تم الاسترجاع بنجاح في ' + secs + ' ثانية.';
