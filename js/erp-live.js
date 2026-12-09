@@ -513,6 +513,132 @@
     isLoad(f || tbMonthStart(), t || tbToday()).then(function () { b.disabled = false; try { openRoute('income-statement'); } catch (err) {} });
   });
 
+  /* ---------- شاشات المخزون المربوطة (مستودعات · طلبات مواد · تحميل مندوب · عهدة) ---------- */
+  var WH = [], MREQ = [], MREQT = {}, RCROWS = [], RCUST = {}, REPS = [];
+  function loadWarehouses() {
+    return rpc('rpc_warehouses_list', { p_page: 1, p_size: 200 }, 'المستودعات').then(function (d) { WH = (d && d.rows) || []; });
+  }
+  function loadMaterialRequests() {
+    return rpc('rpc_material_requests_list', { p_page: 1, p_size: 100 }, 'طلبات المواد').then(function (d) {
+      MREQ = (d && d.rows) || []; MREQT = (d && d.totals) || {};
+    });
+  }
+  function loadRepCustody() {
+    return rpc('rpc_rep_custody_list', { p_page: 1, p_size: 100 }, 'تسوية عهدة المناديب').then(function (d) {
+      RCROWS = (d && d.rows) || []; RCUST = (d && d.totals) || {};
+    });
+  }
+  function loadReps() {
+    return rpc('rpc_sales_persons_list', { p_page: 1, p_size: 200 }, 'المناديب').then(function (d) { REPS = (d && d.rows) || []; }, function () { REPS = []; });
+  }
+  function whSelect(id) {
+    return '<select class="ctl" id="' + id + '"><option value="">اختر المخزن...</option>' + WH.map(function (w) {
+      return '<option value="' + txt(w.id) + '">' + txt(w.code) + ' — ' + txt(w.name) + '</option>';
+    }).join('') + '</select>';
+  }
+  function repSelect(id) {
+    return '<select class="ctl" id="' + id + '"><option value="">اختر المندوب...</option>' + REPS.map(function (p) {
+      return '<option value="' + txt(p.id) + '">' + txt(pick(p, ['name', 'fullName', 'agentName', 'personName', 'code'])) + '</option>';
+    }).join('') + '</select>';
+  }
+  var LINE_LABELS = { code: ['كود الصنف', 'مثال: 01010007'], qty: ['الكمية', '0'], notes: ['ملاحظات السطر', '—'], cost: ['سعر التكلفة', '0'], price: ['سعر البيع', '0'] };
+  function lineRow(prefix, keys) {
+    return '<div class="cols" data-lrow style="--n:' + (keys.length + 1) + '">' + keys.map(function (k) {
+      var l = LINE_LABELS[k];
+      return field(l[0], input(l[1], '', 'data-lk="' + k + '"' + (k === 'qty' || k === 'cost' || k === 'price' ? ' inputmode="decimal"' : '')));
+    }).join('') + '<div style="display:flex;align-items:flex-end"><button class="b sq g" data-lrm aria-label="حذف السطر">✕</button></div></div>';
+  }
+  function readLines(hostId, keys) {
+    var host = document.getElementById(hostId);
+    if (!host) return [];
+    var rows = [].slice.call(host.querySelectorAll('[data-lrow]')), out = [];
+    rows.forEach(function (row) {
+      var o = {}, any = false;
+      keys.forEach(function (k) {
+        var el = row.querySelector('[data-lk="' + k + '"]');
+        var v = el ? String(el.value || '').trim() : '';
+        if (k === 'code') { o.variant_code = v; if (v) any = true; }
+        else if (k === 'qty') { o.qty = Number(v || 0); if (Number(v || 0)) any = true; }
+        else if (k === 'cost') { o.unit_cost = Number(v || 0); }
+        else if (k === 'price') { o.unit_price = Number(v || 0); }
+        else { o.notes = v; }
+      });
+      if (any && o.variant_code) out.push(o);
+    });
+    return out;
+  }
+  function lineMsg(id, txt2, ok) {
+    var o = document.getElementById(id);
+    if (o) { o.style.color = ok ? '#1c7c3c' : '#a12626'; o.textContent = txt2; }
+  }
+  onClick(function (e) {
+    var add = e.target.closest && e.target.closest('[data-addline]');
+    if (add) {
+      var p = add.getAttribute('data-addline');
+      var host = document.getElementById(p + '-lines');
+      var keys = p === 'rl' ? ['code', 'qty', 'cost', 'price'] : (p === 'cs' ? ['code', 'qty'] : ['code', 'qty', 'notes']);
+      if (host) host.insertAdjacentHTML('beforeend', lineRow(p, keys));
+      return;
+    }
+    var rm = e.target.closest && e.target.closest('[data-lrm]');
+    if (rm) { var row = rm.closest('[data-lrow]'); if (row && row.parentElement.children.length > 1) row.remove(); return; }
+  });
+  onClick(function (e) {
+    var b = e.target.closest && e.target.closest('[data-mrsave]');
+    if (!b) return;
+    var wh = (document.getElementById('mr-wh') || {}).value, lines = readLines('mr-lines', ['code', 'qty', 'notes']);
+    if (!wh) { lineMsg('mr-out', 'اختر المخزن'); return; }
+    if (!lines.length) { lineMsg('mr-out', 'لازم سطر واحد على الأقل بكود صنف وكمية'); return; }
+    b.disabled = true; lineMsg('mr-out', 'جاري الحفظ...', true);
+    window.__sb.rpc('rpc_material_request_save', {
+      p_date: (document.getElementById('mr-date') || {}).value || localToday(),
+      p_warehouse_id: wh, p_status: 'مسودة',
+      p_notes: (document.getElementById('mr-notes') || {}).value || '', p_lines: lines
+    }).then(function (r) {
+      b.disabled = false;
+      if (r.error) { lineMsg('mr-out', 'مرفوض: ' + r.error.message); return; }
+      lineMsg('mr-out', 'تم حفظ الطلب: ' + txt((r.data && (r.data.requestNo || r.data.id)) || ''), true);
+      loadMaterialRequests().then(function () { try { openRoute('inv-material-requests'); } catch (err) {} });
+    }, function (err) { b.disabled = false; lineMsg('mr-out', 'فشل: ' + (err && err.message ? err.message : err)); });
+  });
+  onClick(function (e) {
+    var b = e.target.closest && e.target.closest('[data-rlsave]');
+    if (!b) return;
+    var rep = (document.getElementById('rl-rep') || {}).value, wh = (document.getElementById('rl-wh') || {}).value;
+    var lines = readLines('rl-lines', ['code', 'qty', 'cost', 'price']);
+    if (!rep) { lineMsg('rl-out', 'اختر المندوب'); return; }
+    if (!wh) { lineMsg('rl-out', 'اختر المخزن'); return; }
+    if (!lines.length) { lineMsg('rl-out', 'لازم سطر واحد على الأقل بكود صنف وكمية'); return; }
+    b.disabled = true; lineMsg('rl-out', 'جاري الترحيل...', true);
+    window.__sb.rpc('rpc_rep_load_create', {
+      p_rep_id: rep, p_warehouse_id: wh, p_lines: lines,
+      p_load_date: (document.getElementById('rl-date') || {}).value || localToday(),
+      p_notes: (document.getElementById('rl-notes') || {}).value || ''
+    }).then(function (r) {
+      b.disabled = false;
+      if (r.error) { lineMsg('rl-out', 'مرفوض: ' + r.error.message); return; }
+      lineMsg('rl-out', 'تم التحميل: ' + txt((r.data && (r.data.loadNo || r.data.id)) || ''), true);
+    }, function (err) { b.disabled = false; lineMsg('rl-out', 'فشل: ' + (err && err.message ? err.message : err)); });
+  });
+  onClick(function (e) {
+    var b = e.target.closest && e.target.closest('[data-cssave]');
+    if (!b) return;
+    var rep = (document.getElementById('cs-rep') || {}).value, lines = readLines('cs-lines', ['code', 'qty']);
+    if (!rep) { lineMsg('cs-out', 'اختر المندوب'); return; }
+    if (!lines.length) { lineMsg('cs-out', 'لازم سطر واحد على الأقل بكود صنف وكمية'); return; }
+    b.disabled = true; lineMsg('cs-out', 'جاري الحفظ...', true);
+    window.__sb.rpc('rpc_rep_custody_settle', {
+      p_rep_id: rep, p_lines: lines,
+      p_settle_date: (document.getElementById('cs-date') || {}).value || localToday(),
+      p_notes: (document.getElementById('cs-notes') || {}).value || ''
+    }).then(function (r) {
+      b.disabled = false;
+      if (r.error) { lineMsg('cs-out', 'مرفوض: ' + r.error.message); return; }
+      lineMsg('cs-out', 'تم حفظ التسوية', true);
+      loadRepCustody().then(function () { try { openRoute('inv-rep-custody'); } catch (err) {} });
+    }, function (err) { b.disabled = false; lineMsg('cs-out', 'فشل: ' + (err && err.message ? err.message : err)); });
+  });
+
   /* ---------- الشاشات ---------- */
   var STK = [], SER = [], REORDER = [], BATCH = null;
   function buildScreens() {
@@ -577,7 +703,7 @@
         var rows = (BATCH && BATCH.rows) || [];
         return '<div class="phead"><div class="ptitle"><h2>التشغيلات</h2></div></div>' +
           '<div class="card sec"><div class="cols">' + field('كود الصنف', input('اكتب كود الصنف واضغط بحث', '', 'id="bt-code"'), 1) +
-          '<div style="display:flex;align-items:flex-end">' + btn('بحث', 'search', 'p', 'data-xl="batch"') + '</div></div></div>' +
+          '<div style="display:flex;align-items:flex-end">' + btn('بحث', 'search', 'p', 'data-xl="batch"') + '</div></div><div id="bt-out" style="margin-top:10px;font-size:12px"></div></div>' +
           '<div class="card sec">' + (rows.length ?
             '<div class="tw"><table style="min-width:620px"><thead><tr><th>الصنف</th><th>المستودع</th><th>تاريخ الاستلام</th><th>الكمية</th><th>المتبقي</th><th>التكلفة</th></tr></thead><tbody>' +
             rows.map(function (r) { return '<tr><td class="k">' + txt(r.product) + '</td><td>' + txt(r.warehouse) + '</td><td>' + arDate(r.received_at) + '</td><td>' + q2(r.quantity_original) + '</td><td>' + q2(r.quantity_remaining) + '</td><td>' + n2(r.unit_cost) + '</td></tr>'; }).join('') +
@@ -598,22 +724,106 @@
       },
       emptyHTML: function () { return '<div class="note">مفيش صنف تحت حد الطلب دلوقتي.</div>'; }
     };
-    /* المستودعات — محتاجة دالة قائمة */
-    PAGES['inv-warehouses'] = {
+    /* المستودعات */
+    LISTS['inv-warehouses'] = {
       t: 'المستودعات', sec: 'المخزون',
-      html: function () { return needsDb('المستودعات', 'عندنا دالة إضافة مستودع (rpc_add_warehouse) بس مفيش دالة بترجّع قائمة المستودعات، فمش ممكن نعرض اللي موجود ولا نضيف من غير ما نشوف.', 'rpc_warehouses_list(p_search, p_page, p_size)'); }
+      stats: [
+        ['box', 'violet', q2(WH.length), 'مستودعات'],
+        ['building-2', 'blue', q2(WH.filter(function (w) { return String(w.branchType || '') === 'مخزن'; }).length), 'مخازن'],
+        ['banknote', 'green', n2(WH.reduce(function (a, w) { return a + Number(w.stockValue || 0); }, 0)) + ' ج.م', 'قيمة المخزون']
+      ],
+      cols: [['الكود', 110], ['الاسم', 180], ['الفرع', 160], ['النوع', 110], ['قيمة المخزون', 130], ['عدد الأصناف', 110], ['مدير المخزن', 140]],
+      rows: function () {
+        return WH.map(function (w) {
+          return ['<bdi dir="ltr">' + txt(w.code) + '</bdi>', txt(w.name), txt(w.branchName), txt(w.branchType), n2(w.stockValue), q2(w.variantsCount), txt(w.managerName)];
+        });
+      },
+      emptyHTML: function () { return '<div class="note">مفيش مستودعات مسجّلة على الحي.</div>'; }
     };
-    PAGES['inv-material-requests'] = {
-      t: 'طلبات المواد', sec: 'المخزون',
-      html: function () { return needsDb('طلبات المواد', 'مفيش دالة طلبات مواد في العقد. فيه rpc_create_purchase_request للأمر الشرائي، ومش نفس المستند.', 'rpc_material_requests_list + rpc_material_request_save'); }
+    /* طلبات المواد */
+    LISTS['inv-material-requests'] = {
+      t: 'طلبات المواد', sec: 'المخزون', add: 'طلب مواد جديد', addTo: 'inv-material-request-new',
+      stats: [
+        ['file-text', 'violet', q2(MREQT.count), 'طلبات'],
+        ['layout-list', 'blue', q2(MREQT.lines), 'سطور'],
+        ['boxes', 'green', q2(MREQT.qty), 'إجمالي الكميات']
+      ],
+      cols: [['رقم الطلب', 150], ['التاريخ', 130], ['المخزن', 170], ['الحالة', 110], ['عدد السطور', 110], ['إجمالي الكمية', 120], ['ملاحظات', 180]],
+      rows: function () {
+        return MREQ.map(function (r) {
+          return ['<bdi dir="ltr">' + txt(pick(r, ['requestNo', 'request_no', 'doc_no', 'number', 'id'])) + '</bdi>', arDate(pick(r, ['requestDate', 'date', 'created_at'])), txt(pick(r, ['warehouseName', 'warehouse_name', 'warehouse'])), udoc(pick(r, ['status'])), q2(pick(r, ['linesCount', 'lines_count'])), q2(pick(r, ['totalQty', 'total_qty'])), txt(pick(r, ['notes']))];
+        });
+      },
+      emptyHTML: function () { return '<div class="note">مفيش طلبات مواد على الحي. أول طلب بيتعمل من زر «طلب مواد جديد».</div>'; }
     };
+    PAGES['inv-material-request-new'] = {
+      t: 'طلب مواد جديد', sec: 'المخزون', up: 'inv-material-requests',
+      html: function () {
+        return '<div class="mz"><div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>طلب مواد جديد</h2></div></div>' +
+          '<div class="mz-card"><div class="cols" style="--n:3">' +
+          field('المخزن', whSelect('mr-wh'), 1) +
+          field('التاريخ', '<input class="ctl" id="mr-date" type="date" dir="ltr" value="' + localToday() + '">', 1) +
+          field('ملاحظات', input('ملاحظات الطلب', '', 'id="mr-notes"')) +
+          '</div>' +
+          '<h4 style="margin:18px 0 8px">سطور الطلب</h4>' +
+          '<div id="mr-lines">' + lineRow('mr', ['code', 'qty', 'notes']) + '</div>' +
+          '<div style="margin-top:10px">' + btn('إضافة سطر', 'plus', 'g', 'data-addline="mr"') + '</div>' +
+          '<div style="margin-top:16px;display:flex;gap:10px;align-items:center">' + btn('حفظ الطلب', 'save', 'p', 'data-mrsave="1"') + '<span id="mr-out" style="font-size:12px"></span></div>' +
+          '<div class="note" style="margin-top:12px">الحفظ بيتم لما تدوس «حفظ الطلب» بس.</div>' +
+          '</div></div>';
+      }
+    };
+    /* تحميل المندوب */
     PAGES['inv-rep-load'] = {
       t: 'تحميل المندوب', sec: 'المخزون',
-      html: function () { return needsDb('تحميل المندوب', 'تحميل مخزون على مندوب أو مركبة محتاج دالة بتحرّك المخزون من مستودع لمندوب. مفيش دالة بالشكل ده.', 'rpc_rep_load_create(p_rep_id, p_warehouse_id, p_lines jsonb)'); }
+      html: function () {
+        return '<div class="mz"><div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>تحميل مخزون على مندوب</h2></div></div>' +
+          '<div class="mz-card"><div class="cols" style="--n:3">' +
+          field('المندوب', repSelect('rl-rep'), 1) +
+          field('المخزن', whSelect('rl-wh'), 1) +
+          field('تاريخ التحميل', '<input class="ctl" id="rl-date" type="date" dir="ltr" value="' + localToday() + '">', 1) +
+          field('ملاحظات', input('ملاحظات التحميل', '', 'id="rl-notes"')) +
+          '</div>' +
+          '<h4 style="margin:18px 0 8px">الأصناف المحمّلة</h4>' +
+          '<div id="rl-lines">' + lineRow('rl', ['code', 'qty', 'cost', 'price']) + '</div>' +
+          '<div style="margin-top:10px">' + btn('إضافة سطر', 'plus', 'g', 'data-addline="rl"') + '</div>' +
+          '<div style="margin-top:16px;display:flex;gap:10px;align-items:center">' + btn('ترحيل التحميل', 'save', 'p', 'data-rlsave="1"') + '<span id="rl-out" style="font-size:12px"></span></div>' +
+          '<div class="note" style="margin-top:12px">الترحيل بيمسك مخزون من المستودع ويحطه في عهدة المندوب.</div>' +
+          '</div></div>';
+      }
     };
-    PAGES['inv-rep-custody'] = {
-      t: 'تسوية عهدة المندوبين', sec: 'المخزون',
-      html: function () { return needsDb('تسوية عهدة المندوبين', 'تسوية العهدة بتحتاج رصيد عهدة كل مندوب من الداتابيز، ومفيش دالة بترجّعه.', 'rpc_rep_custody_list + rpc_rep_custody_settle'); }
+    /* تسوية عهدة المناديب */
+    LISTS['inv-rep-custody'] = {
+      t: 'تسوية عهدة المندوبين', sec: 'المخزون', add: 'تسوية جديدة', addTo: 'inv-rep-custody-new',
+      stats: [
+        ['users', 'violet', q2(RCUST.count), 'مناديب عليهم عهدة'],
+        ['boxes', 'blue', q2(RCUST.qtyLoaded), 'كمية محمّلة'],
+        ['circle-check', 'green', q2(RCUST.qtySettled), 'كمية مسوّاة'],
+        ['circle-alert', 'orange', q2(RCUST.qtyRemaining), 'كمية متبقية']
+      ],
+      cols: [['المندوب', 180], ['الكمية المحمّلة', 130], ['المسوّاة', 120], ['المتبقية', 120], ['قيمة المتبقي', 140], ['آخر تحميل', 140]],
+      rows: function () {
+        return RCROWS.map(function (r) {
+          return [txt(pick(r, ['repName', 'rep_name', 'name'])), q2(pick(r, ['qtyLoaded', 'qty_loaded'])), q2(pick(r, ['qtySettled', 'qty_settled'])), q2(pick(r, ['qtyRemaining', 'qty_remaining'])), n2(pick(r, ['valueRemaining', 'value_remaining'])), arDate(pick(r, ['lastLoadDate', 'last_load_date', 'loadDate']))];
+        });
+      },
+      emptyHTML: function () { return '<div class="note">مفيش عهد مفتوحة على المناديب دلوقتي.</div>'; }
+    };
+    PAGES['inv-rep-custody-new'] = {
+      t: 'تسوية عهدة جديدة', sec: 'المخزون', up: 'inv-rep-custody',
+      html: function () {
+        return '<div class="mz"><div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>تسوية عهدة مندوب</h2></div></div>' +
+          '<div class="mz-card"><div class="cols" style="--n:3">' +
+          field('المندوب', repSelect('cs-rep'), 1) +
+          field('تاريخ التسوية', '<input class="ctl" id="cs-date" type="date" dir="ltr" value="' + localToday() + '">', 1) +
+          field('ملاحظات', input('ملاحظات التسوية', '', 'id="cs-notes"')) +
+          '</div>' +
+          '<h4 style="margin:18px 0 8px">الأصناف المسوّاة</h4>' +
+          '<div id="cs-lines">' + lineRow('cs', ['code', 'qty']) + '</div>' +
+          '<div style="margin-top:10px">' + btn('إضافة سطر', 'plus', 'g', 'data-addline="cs"') + '</div>' +
+          '<div style="margin-top:16px;display:flex;gap:10px;align-items:center">' + btn('حفظ التسوية', 'save', 'p', 'data-cssave="1"') + '<span id="cs-out" style="font-size:12px"></span></div>' +
+          '</div></div>';
+      }
     };
     PAGES['inv-settings'] = {
       t: 'إعدادات المخزون', sec: 'المخزون',
@@ -629,6 +839,12 @@
   /* ---------- تحميل الشاشات ---------- */
   var LOADERS = {
     'voucher-new': function () { return ACC_OK ? null : loadAccounts(); },
+    'inv-warehouses': function () { return loadWarehouses(); },
+    'inv-material-requests': function () { return Promise.all([loadMaterialRequests(), WH.length ? null : loadWarehouses()]); },
+    'inv-material-request-new': function () { return Promise.all([loadWarehouses()]); },
+    'inv-rep-load': function () { return Promise.all([loadWarehouses(), loadReps()]); },
+    'inv-rep-custody': function () { return Promise.all([loadRepCustody(), loadReps()]); },
+    'inv-rep-custody-new': function () { return Promise.all([loadReps()]); },
     'inv-items': function () { return loadItems().then(itemsList); },
     'inv-stocktake': function () {
       return rpc('rpc_stocktakes_list', { p_limit: 100, p_offset: 0 }, 'الجرد').then(function (d) { STK = (d && d.rows) || []; });
@@ -671,7 +887,7 @@
     },
     batch: function () {
       var code = ($('#bt-code') || {}).value;
-      if (!code) return;
+      if (!code) { var o = document.getElementById('bt-out'); if (o) { o.style.color = '#a12626'; o.textContent = 'اكتب كود الصنف الأول'; } return; }
       rpc('rpc_inventory_batches', { p_variant_code: code.trim() }, 'التشغيلات').then(function (d) {
         BATCH = { rows: (d && d.rows) || [] };
         openRoute('inv-batches');
