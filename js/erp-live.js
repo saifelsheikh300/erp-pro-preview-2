@@ -1233,8 +1233,35 @@
     });
   }
 
+  /* ترتيب الأعمدة: الأرقام والمبالغ تترتب رقميًا مش كنص */
+  function installSort() {
+    try {
+      if (typeof window.visibleRows !== 'function') return;
+      if (typeof L === 'undefined' || typeof plain !== 'function') return;
+      var cellNum = function (v) {
+        var t = String(v).trim();
+        if (!/^-?[\d,]+(\.\d+)?\s*(ج\.م)?$/.test(t)) return null;
+        var n = Number(t.replace(/,/g, '').replace(/\s*ج\.م$/, ''));
+        return isNaN(n) ? null : n;
+      };
+      window.visibleRows = function () {
+        var rows = L.rows.map(function (cells, id) { return { cells: cells, id: id }; });
+        if (L.q) rows = rows.filter(function (x) { return x.cells.some(function (c) { return plain(c).indexOf(L.q) >= 0; }); });
+        if (L.pill) rows = rows.filter(function (x) { return (L.d.pillCol != null && plain(x.cells[L.d.pillCol]) === L.pill) || (L.pill === 'نقطة بيع' && plain(x.cells[3]) === L.pill); });
+        if (L.sort != null) rows.sort(function (a, b) {
+          var x = plain(a.cells[L.sort]), y = plain(b.cells[L.sort]);
+          var nx = cellNum(x), ny = cellNum(y);
+          if (nx != null && ny != null) return (nx - ny) * L.dir;
+          return x.localeCompare(y, 'ar', { numeric: true }) * L.dir;
+        });
+        return rows;
+      };
+    } catch (e) { console.warn('sort patch', e); }
+  }
+
   function init() {
     try { wrapOpen(); } catch (e) {}
+    try { installSort(); } catch (e) {}
     try { wrapShow(); } catch (e) { console.warn('openRoute wrap failed', e); }
     try { watchDates(); } catch (e) {}
     boot();
