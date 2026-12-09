@@ -330,6 +330,59 @@
   }
 
 
+  /* ---------- المحاسبة: ميزان المراجعة (بنية منظومة + هوية سيف) ---------- */
+  var TB = null, TBF = null, TBT = null;
+  function tbToday() {
+    var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function tbMonthStart() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01';
+  }
+  function tbLoad(from, to) {
+    TBF = from; TBT = to;
+    return rpc('rpc_trial_balance', { p_start_date: from, p_end_date: to }, 'ميزان المراجعة').then(function (d) { TB = d || null; });
+  }
+  function buildTb() {
+    PAGES['trial-balance'] = {
+      t: 'ميزان المراجعة', sec: 'المحاسبة', up: 'journal-entries',
+      html: function () {
+        var rows = (TB && TB.rows) || [];
+        var from = TBF || tbMonthStart(), to = TBT || tbToday();
+        var s = function (k) { return rows.reduce(function (a, r) { return a + Number(r[k] || 0); }, 0); };
+        var body = rows.length ? '<table><thead><tr><th>الحساب</th><th>افتتاحي مدين</th><th>افتتاحي دائن</th><th>مدين</th><th>دائن</th><th>ختامي مدين</th><th>ختامي دائن</th></tr></thead><tbody>' +
+          rows.map(function (r) {
+            return '<tr><td><bdi dir="ltr">' + txt(r.accountCode) + '</bdi> — ' + txt(r.accountName) + '</td><td>' + n2(r.prevDebit) + '</td><td>' + n2(r.prevCredit) + '</td><td>' + n2(r.periodDebit) + '</td><td>' + n2(r.periodCredit) + '</td><td>' + n2(r.finalDebit) + '</td><td>' + n2(r.finalCredit) + '</td></tr>';
+          }).join('') +
+          '<tr class="tb-tot"><td>الإجمالي</td><td>' + n2(s('prevDebit')) + '</td><td>' + n2(s('prevCredit')) + '</td><td>' + n2(s('periodDebit')) + '</td><td>' + n2(s('periodCredit')) + '</td><td>' + n2(s('finalDebit')) + '</td><td>' + n2(s('finalCredit')) + '</td></tr>' +
+          '</tbody></table>'
+          : '<div class="mz-empty">مفيش حركة على الحسابات في الفترة دي. غيّر التاريخ واضغط «عرض التقرير».</div>';
+        return '<div class="mz">' +
+          '<div class="mz-head"><div style="display:flex;align-items:center;gap:10px"><h2>ميزان المراجعة</h2><span class="mz-count">' + q2(rows.length) + '</span></div></div>' +
+          '<div class="mz-card" style="margin-bottom:16px"><div class="cols" style="--n:3">' +
+          field('من تاريخ', '<input class="ctl" id="tb-from" type="date" dir="ltr" value="' + from + '">') +
+          field('إلى تاريخ', '<input class="ctl" id="tb-to" type="date" dir="ltr" value="' + to + '">') +
+          '<div style="display:flex;align-items:flex-end">' + btn('عرض التقرير', 'search', 'p', 'data-tb="1"') + '</div>' +
+          '</div></div>' +
+          '<div class="mz-kpis">' +
+          '<div class="mz-kpi"><span>حركة المدين خلال الفترة</span><b>' + n2(s('periodDebit')) + ' ج.م</b></div>' +
+          '<div class="mz-kpi"><span>حركة الدائن خلال الفترة</span><b>' + n2(s('periodCredit')) + ' ج.م</b></div>' +
+          '<div class="mz-kpi"><span>ختامي (مدين)</span><b>' + n2(s('finalDebit')) + ' ج.م</b></div>' +
+          '<div class="mz-kpi"><span>ختامي (دائن)</span><b>' + n2(s('finalCredit')) + ' ج.م</b></div>' +
+          '</div>' +
+          '<div class="mz-card">' + body + '</div></div>';
+      }
+    };
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-tb]');
+    if (!b) return;
+    var f = (document.getElementById('tb-from') || {}).value, t = (document.getElementById('tb-to') || {}).value;
+    b.disabled = true;
+    tbLoad(f || tbMonthStart(), t || tbToday()).then(function () { b.disabled = false; try { show('trial-balance'); } catch (err) {} });
+  });
+
   /* ---------- المحاسبة: قيود اليومية (نفس تصميم سيف، داتا حقيقية) ---------- */
   var JRN = [], JRNT = {};
   function loadJrn() {
@@ -339,7 +392,7 @@
   }
   function buildJrn() {
     LISTS['journal-entries'] = {
-      t: 'قيود اليومية', sec: 'المحاسبة',
+      t: 'قيود اليومية', sec: 'المحاسبة', add: 'ميزان المراجعة', addTo: 'trial-balance',
       stats: [
         ['banknote', 'violet', n2(JRNT.debit_total) + ' ج.م', 'إجمالي المدين'],
         ['circle-dollar-sign', 'blue', n2(JRNT.credit_total) + ' ج.م', 'إجمالي الدائن'],
@@ -726,12 +779,12 @@
     sb.auth.getSession().then(function (s) {
       if (!s.data || !s.data.session) { gate(); return; }
       if (started) return; started = true;
-      buildScreens(); buildBuy(); buildFin(); buildCash(); buildJrn(); buildVoucherForm(); wireRoutes();
-      Promise.resolve().then(loadUser).then(hydrateHome).then(loadPurch).then(loadFin).then(loadCash).then(loadJrn).then(function () {
+      buildScreens(); buildBuy(); buildFin(); buildCash(); buildJrn(); buildVoucherForm(); buildTb(); wireRoutes();
+      Promise.resolve().then(loadUser).then(hydrateHome).then(loadPurch).then(loadFin).then(loadCash).then(loadJrn).then(function () { return tbLoad(tbMonthStart(), tbToday()); }).then(function () {
         try { if (typeof show === 'function') show(typeof current === 'string' ? current : 'overview'); } catch (e) { console.warn('home rerender', e); }
         paintUser();
         try { if (typeof draw === 'function') draw(); } catch (e) {}
-        try { buildBuy(); buildFin(); buildCash(); buildJrn(); } catch (e) {}
+        try { buildBuy(); buildFin(); buildCash(); buildJrn(); buildTb(); } catch (e) {}
         markEmptyCharts();
         patchFin();
         failPanel();
