@@ -29,6 +29,7 @@
     'ملغي': 'ملغي', 'cancelled': 'ملغي', 'canceled': 'ملغي', 'void': 'ملغي', 'مرتجع': 'ملغي', 'مرفوض': 'ملغي'
   };
   var DOCCOL = { 'مسودة': 'orange', 'معتمد': 'blue', 'مرحّل': 'green', 'ملغي': 'red' };
+  function onClick(fn) { document.addEventListener('click', fn, true); }
   function udoc(v) {
     var u = DOC[String(v || '').trim()] || 'مسودة';
     return '<span class="tag2 ' + (DOCCOL[u] || '') + '">' + u + '</span>';
@@ -251,7 +252,7 @@
       }
     } catch (e) {}
   }
-  document.addEventListener('click', function (e) {
+  onClick(function (e) {
     var b = e.target.closest && e.target.closest('[data-mzs]');
     if (!b) return;
     var k = b.getAttribute('data-mzs');
@@ -280,7 +281,7 @@
   function buildVoucherForm() {
     PAGES['voucher-new'] = { t: 'سند جديد', sec: 'المالية', up: 'vouchers', html: voucherForm };
   }
-  document.addEventListener('click', function (e) {
+  onClick(function (e) {
     var b = e.target.closest && e.target.closest('[data-xvoucher]');
     if (!b) return;
     var g = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
@@ -377,7 +378,7 @@
       }
     };
   }
-  document.addEventListener('click', function (e) {
+  onClick(function (e) {
     var b = e.target.closest && e.target.closest('[data-tb]');
     if (!b) return;
     var f = (document.getElementById('tb-from') || {}).value, t = (document.getElementById('tb-to') || {}).value;
@@ -414,7 +415,7 @@
       emptyHTML: function () { return '<div class="note">مفيش قيود يومية على الحي. القيود بتتولد من المستندات أو من قيد يدوي.</div>'; }
     };
   }
-  document.addEventListener('click', function (e) {
+  onClick(function (e) {
     var ex = e.target.closest && e.target.closest('[data-jrn-export]');
     var rf = e.target.closest && e.target.closest('[data-jrn-refresh]');
     if (ex) {
@@ -483,7 +484,7 @@
       }
     };
   }
-  document.addEventListener('click', function (e) {
+  onClick(function (e) {
     var b = e.target.closest && e.target.closest('[data-is]');
     if (!b) return;
     var f = (document.getElementById('is-from') || {}).value, t = (document.getElementById('is-to') || {}).value;
@@ -663,7 +664,7 @@
       });
     }
   };
-  document.addEventListener('click', function (e) {
+  onClick(function (e) {
     var b = e.target.closest('[data-xl]'); if (!b) return;
     e.preventDefault();
     var f = ACTS[b.getAttribute('data-xl')]; if (f) f(b);
