@@ -1,0 +1,1 @@
+<!doctype html><meta charset="utf-8"><title>ERP Pro</title><script>(async()=>{const N=10;const out=[];for(let i=1;i<=N;i++){const r=await fetch('p'+String(i).padStart(2,'0')+'.txt',{cache:'no-store'});if(!r.ok){document.body.textContent='missing part '+i;return}out.push(await r.text())}const html=out.join('');document.open();document.write(html);document.close()})();</script>
